@@ -296,7 +296,16 @@ func render(sections []section, mapper *contacts.Mapper, o options) (string, int
 // at all: a LinkedIn mention is picked from a dropdown while typing, and the
 // profile URL is there to check that the person picked is the one who sits in
 // the chamber.
+//
+// A sitting of one vote gets the vote's own post, see loneVoteBlocks, unless
+// that does not fit: its title and co-signers are not cut, so a post too long
+// for LinkedIn falls back to the one-entry digest, whose subject can be.
 func renderSitting(s sitting, mapper *contacts.Mapper, o options, limit int) (string, int) {
+	if loneVote(s) != nil {
+		if post, comment, tags := loneVoteBlocks(s, mapper, o); chars(post) <= limit {
+			return blocks(post, comment, tags), 0
+		}
+	}
 	post, comment, tags, _ := sittingBlocks(s, mapper, o, 0)
 	cut := 0
 	if chars(post) > limit {
@@ -316,9 +325,15 @@ func renderSitting(s sitting, mapper *contacts.Mapper, o options, limit int) (st
 				s.heading(), n, shortestSubject, limit)
 		}
 	}
+	return blocks(post, comment, tags), cut
+}
+
+// blocks joins a post, its first comment and its tagging list under their
+// markers.
+func blocks(post, comment, tags string) string {
 	return "━━━ Post ━━━\n" + post +
 		"\n━━━ First comment ━━━\n" + comment +
-		"\n━━━ Tag by hand ━━━\n" + tags, cut
+		"\n━━━ Tag by hand ━━━\n" + tags
 }
 
 // entry is one numbered item of a post: a whole business, or the one vote of
@@ -567,10 +582,6 @@ func plural(n int, one, many string) string {
 // sittingBlocks renders the three blocks, with every subject cut to at most
 // maxSubject characters (0 for no limit), and says how many it cut.
 func sittingBlocks(s sitting, mapper *contacts.Mapper, o options, maxSubject int) (post, comment, tags string, cut int) {
-	if g := loneVote(s); g != nil {
-		post, comment, tags = loneVoteBlocks(s, mapper, o)
-		return post, comment, tags, 0
-	}
 	var p, c, t strings.Builder
 	fmt.Fprintf(&p, "🗳️ %s\n\n%s\n", s.heading(), statsLine(s.Groups))
 	var attributions []string

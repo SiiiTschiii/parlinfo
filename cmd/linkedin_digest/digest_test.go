@@ -245,6 +245,26 @@ func TestRenderPostsALoneVoteAsItsOwnPost(t *testing.T) {
 	}
 }
 
+func TestRenderSittingFallsBackToADigestWhenALoneVoteDoesNotFit(t *testing.T) {
+	group := testfixtures.SingleVoteAngenommen()
+	group[0].Title = strings.Repeat("Sehr langer Titel ", 30)
+	s := sitting{Body: "Gemeinderat Stadt Zürich", Date: group[0].Date, Groups: [][]votes.Vote{group}}
+	full, _, _ := loneVoteBlocks(s, nil, options{})
+	// Too short for the vote's own post, and for the title uncut.
+	limit := 400
+	if chars(full) <= limit {
+		t.Fatalf("the lone-vote post is %d characters, which fits %d", chars(full), limit)
+	}
+
+	got, cut := renderSitting(s, nil, options{}, limit)
+
+	post, _, _ := strings.Cut(strings.TrimPrefix(got, "━━━ Post ━━━\n"), "\n━━━ First comment ━━━\n")
+	if !strings.Contains(post, "1. ✅ Angenommen") || cut != 1 || chars(post) > limit {
+		t.Errorf("a lone vote over the limit should become a one-entry digest with its title cut to fit %d, got %d characters, %d cut:\n%s",
+			limit, chars(post), cut, post)
+	}
+}
+
 func TestGroupSubjectDropsTheFilingDate(t *testing.T) {
 	got := groupSubject(testfixtures.VoteWithMentions())
 
