@@ -568,7 +568,7 @@ func plural(n int, one, many string) string {
 // maxSubject characters (0 for no limit), and says how many it cut.
 func sittingBlocks(s sitting, mapper *contacts.Mapper, o options, maxSubject int) (post, comment, tags string, cut int) {
 	if g := loneVote(s); g != nil {
-		post, comment, tags = loneVoteBlocks(g, mapper, o)
+		post, comment, tags = loneVoteBlocks(s, mapper, o)
 		return post, comment, tags, 0
 	}
 	var p, c, t strings.Builder
@@ -641,15 +641,24 @@ func loneVote(s sitting) []votes.Vote {
 	return s.Groups[0]
 }
 
-// loneVoteBlocks renders a sitting of one vote as the other platforms post that
-// vote: the long-form body the Facebook post and the Instagram caption carry,
-// with its Fraktion breakdown and the business's next step. A digest of one
-// entry would say less than the vote's own post, under a count of one.
+// loneVoteBlocks renders a sitting of one vote with the sitting's heading and
+// count, like every digest, so a reader sees the post covers the whole day;
+// below them comes the vote as the other platforms post it: the long-form body
+// the Facebook post and the Instagram caption carry, with its Fraktion
+// breakdown and the business's next step. A numbered list of one entry would
+// say less than the vote's own post.
+//
+// The body's own headline ("Nationalrat | Abstimmung vom …") is left out: the
+// sitting's heading already names the body and the day.
 //
 // The vote's source links go in the first comment, labelled as on Facebook,
 // for the reason renderSitting keeps every link out of the post.
-func loneVoteBlocks(g []votes.Vote, mapper *contacts.Mapper, o options) (post, comment, tags string) {
-	post = strings.TrimRight(voteformat.LongFormBody(g, voteformat.Tags{}), "\n") + "\n"
+func loneVoteBlocks(s sitting, mapper *contacts.Mapper, o options) (post, comment, tags string) {
+	g := s.Groups[0]
+	body := voteformat.LongFormBody(g, voteformat.Tags{})
+	body = strings.TrimPrefix(body, "🗳️ "+voteformat.PostHeadline(g)+"\n\n")
+	post = fmt.Sprintf("🗳️ %s\n\n%s\n\n", s.heading(), statsLine(s.Groups)) +
+		strings.TrimRight(body, "\n") + "\n"
 	if next := voteformat.NextStepLine(g); next != "" {
 		post += "\n" + next + "\n"
 	}

@@ -201,9 +201,9 @@ func TestRenderPostsEachSittingOnItsOwn(t *testing.T) {
 	got, _ := render(sections, nil, options{})
 
 	// Each post has its own first comment.
-	want := "══════ Beitrag 1 von 2 ══════\n\n━━━ Post ━━━\n🗳️ [^\\n]*Abstimmung vom 15.06.2025" +
+	want := "══════ Beitrag 1 von 2 ══════\n\n━━━ Post ━━━\n🗳️ Gemeinderat Stadt Zürich \\| Sitzung vom 15.06.2025\n\n1 Geschäft" +
 		"(.|\n)*✅ Angenommen(.|\n)*━━━ First comment ━━━\n🔗 " +
-		"(.|\n)*══════ Beitrag 2 von 2 ══════\n\n━━━ Post ━━━\n🗳️ [^\\n]*Abstimmung vom 22.06.2025" +
+		"(.|\n)*══════ Beitrag 2 von 2 ══════\n\n━━━ Post ━━━\n🗳️ Gemeinderat Stadt Zürich \\| Sitzung vom 22.06.2025\n\n1 Geschäft" +
 		"(.|\n)*❌ Abgelehnt(.|\n)*━━━ First comment ━━━\n🔗 "
 	if !regexp.MustCompile(want).MatchString(got) {
 		t.Errorf("render() did not give each sitting a post of its own, in date order:\n%s", got)
@@ -222,12 +222,15 @@ func TestRenderPostsALoneVoteAsItsOwnPost(t *testing.T) {
 
 	post, rest, _ := strings.Cut(strings.TrimPrefix(got, "━━━ Post ━━━\n"), "\n━━━ First comment ━━━\n")
 	comment, tags, _ := strings.Cut(rest, "\n━━━ Tag by hand ━━━\n")
-	// The post is the vote's own, as Facebook carries it, without its links.
-	if want := voteformat.LongFormBody(group, voteformat.Tags{}); !strings.HasPrefix(post, strings.TrimRight(want, "\n")) {
-		t.Errorf("post = %q\nwant it to start with the long-form body %q", post, want)
+	// The sitting's heading and count, so the post reads as the whole day,
+	// then the vote as Facebook carries it, without its own headline or links.
+	body := strings.TrimPrefix(voteformat.LongFormBody(group, voteformat.Tags{}), "🗳️ "+voteformat.PostHeadline(group)+"\n\n")
+	want := "🗳️ Gemeinderat Stadt Zürich | Sitzung vom 15.06.2025\n\n1 Geschäft: 1 angenommen, 0 abgelehnt.\n\n" + strings.TrimRight(body, "\n")
+	if !strings.HasPrefix(post, want) {
+		t.Errorf("post = %q\nwant it to start with %q", post, want)
 	}
-	if strings.Contains(post, "http") || strings.Contains(post, "Geschäft:") {
-		t.Errorf("post carries a link or a digest count:\n%s", post)
+	if strings.Contains(post, "Abstimmung vom") || strings.Contains(post, "http") {
+		t.Errorf("post repeats the vote's headline or carries a link:\n%s", post)
 	}
 	for _, l := range voteformat.GroupLinks(group) {
 		if !strings.Contains(comment, l.URL) {
