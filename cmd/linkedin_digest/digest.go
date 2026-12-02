@@ -567,6 +567,10 @@ func plural(n int, one, many string) string {
 // sittingBlocks renders the three blocks, with every subject cut to at most
 // maxSubject characters (0 for no limit), and says how many it cut.
 func sittingBlocks(s sitting, mapper *contacts.Mapper, o options, maxSubject int) (post, comment, tags string, cut int) {
+	if g := loneVote(s); g != nil {
+		post, comment, tags = loneVoteBlocks(g, mapper, o)
+		return post, comment, tags, 0
+	}
 	var p, c, t strings.Builder
 	fmt.Fprintf(&p, "🗳️ %s\n\n%s\n", s.heading(), statsLine(s.Groups))
 	var attributions []string
@@ -612,11 +616,6 @@ func sittingBlocks(s sitting, mapper *contacts.Mapper, o options, maxSubject int
 		}
 	}
 	if o.Site != "" {
-		every := "Jede Abstimmung"
-		if ps[0].heading != "" {
-			every = "Alle " + plural(len(s.Groups), "Geschäft", "Geschäfte")
-		}
-		fmt.Fprintf(&p, "\n%s einzeln, auf dem Social-Media-Kanal nach Wahl: Link im ersten Kommentar.\n", every)
 		fmt.Fprintf(&c, "Alle Abstimmungen einzeln: %s\n", o.Site)
 	}
 	// The credit travels with the links: two sources' terms require it, and
@@ -631,6 +630,52 @@ func sittingBlocks(s sitting, mapper *contacts.Mapper, o options, maxSubject int
 		t.WriteString("Nobody named in these votes has a verified LinkedIn profile on file.\n")
 	}
 	return p.String(), c.String(), t.String(), cut
+}
+
+// loneVote is the group of a sitting that held a single vote, and nil for any
+// other sitting. An election is never one: its roll call is not a vote.
+func loneVote(s sitting) []votes.Vote {
+	if len(s.Groups) != 1 || len(s.Groups[0]) != 1 || votes.IsWahlgeschaeftGroup(s.Groups[0]) {
+		return nil
+	}
+	return s.Groups[0]
+}
+
+// loneVoteBlocks renders a sitting of one vote as the other platforms post that
+// vote: the long-form body the Facebook post and the Instagram caption carry,
+// with its Fraktion breakdown and the business's next step. A digest of one
+// entry would say less than the vote's own post, under a count of one.
+//
+// The vote's source links go in the first comment, labelled as on Facebook,
+// for the reason renderSitting keeps every link out of the post.
+func loneVoteBlocks(g []votes.Vote, mapper *contacts.Mapper, o options) (post, comment, tags string) {
+	post = strings.TrimRight(voteformat.LongFormBody(g, voteformat.Tags{}), "\n") + "\n"
+	if next := voteformat.NextStepLine(g); next != "" {
+		post += "\n" + next + "\n"
+	}
+
+	var c strings.Builder
+	links := voteformat.GroupLinks(g)
+	for _, l := range links {
+		c.WriteString(l.Line(len(links) > 1) + "\n")
+	}
+	if o.Site != "" {
+		fmt.Fprintf(&c, "Alle Abstimmungen einzeln: %s\n", o.Site)
+	}
+	if a := g[0].Attribution; a != "" {
+		c.WriteString(a + "\n")
+	}
+
+	var t strings.Builder
+	if mapper != nil {
+		for _, m := range mapper.Mentions(groupSubject(g), "linkedin") {
+			fmt.Fprintf(&t, "%s: %s\n", m.Name, strings.Join(m.URLs, ", "))
+		}
+	}
+	if t.Len() == 0 {
+		t.WriteString("Nobody named in this vote has a verified LinkedIn profile on file.\n")
+	}
+	return post, c.String(), t.String()
 }
 
 // highlightEntry is one highlighted vote: its result, the business, and which
