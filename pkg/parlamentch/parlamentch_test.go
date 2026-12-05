@@ -49,10 +49,17 @@ func newTestClient(t *testing.T) (*Client, *[]string) {
 		case "/Vote":
 			name = "votes.json"
 		case "/Vote/$count":
-			// Only the Pelzinitiative's business has a second bill.
+			// Only the Pelzinitiative's business has a second bill. Asked for
+			// all its votes, it has 31; 26.033 has only the one fetched.
+			f := r.URL.Query().Get("$filter")
 			n := "0"
-			if strings.Contains(r.URL.Query().Get("$filter"), "BusinessNumber eq 20250059 ") {
+			switch {
+			case strings.Contains(f, "BusinessNumber eq 20250059 "):
 				n = "4"
+			case strings.HasSuffix(f, "BusinessNumber eq 20250059"):
+				n = "31"
+			case strings.HasSuffix(f, "BusinessNumber eq 20260033"):
+				n = "1"
 			}
 			_, _ = w.Write([]byte(n))
 			return
@@ -303,6 +310,35 @@ func TestGroupByAffair_LabelsBillsAndUnusualMeanings(t *testing.T) {
 	for id, w := range want {
 		if subtitles[id] != w {
 			t.Errorf("%s subtitle = %q, want %q", id, subtitles[id], w)
+		}
+	}
+}
+
+// A post prints the numbers its votes are looked up by, and how many of the
+// business's votes it leaves out; see voteformat.SelectionLine.
+func TestGroupByAffair_NumbersAndCountsTheVotes(t *testing.T) {
+	c, _ := newTestClient(t)
+	groups := fetchAndGroup(t, c)
+
+	type got struct {
+		number string
+		count  int
+	}
+	have := make(map[string]got)
+	for _, g := range groups {
+		for _, v := range g {
+			have[v.SourceID] = got{v.Number, v.Affair.VoteCount}
+		}
+	}
+	want := map[string]got{
+		"38953": {"33215", 31},
+		"38954": {"33216", 31},
+		"38971": {"33233", 31},
+		"38963": {"33225", 1},
+	}
+	for id, w := range want {
+		if have[id] != w {
+			t.Errorf("%s: number, count = %v, want %v", id, have[id], w)
 		}
 	}
 }

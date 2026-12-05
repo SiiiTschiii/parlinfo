@@ -135,13 +135,14 @@ func overviewAltPrefix(index int, v votes.Vote) string {
 	return fmt.Sprintf("%d.", index)
 }
 
-// resultAlt describes vote i's result card: when it was taken, its label and
-// verdict, then its counts and Fraktion breakdown. The timestamp is the one the
-// card prints in its corner; a result card posted on its own reply has nothing
-// else to date it by.
+// resultAlt describes vote i's result card: when it was taken and on which
+// business, its label and verdict, then its counts and Fraktion breakdown. The
+// stamp is the one the card prints in its corner, the vote number moved into
+// the label; a result card posted on its own reply has nothing else to date or
+// place it by.
 func resultAlt(group []votes.Vote, i int) string {
 	v := group[i]
-	label := voteformat.SubVoteLabel(v, i, len(group))
+	label := voteformat.NumberedSubVoteLabel(v, i, len(group))
 	switch {
 	case auswahlOutcome(v) != "":
 		label = auswahlOutcome(v) + ": " + label
@@ -149,7 +150,7 @@ func resultAlt(group []votes.Vote, i int) string {
 		label = fmt.Sprintf("%s %s: %s", voteformat.GetVoteResultEmoji(voteformat.Verdict(v)), voteformat.GetVoteResultText(v.Language, voteformat.Verdict(v)), label)
 	}
 
-	if stamp := voteformat.FormatVoteDateTime(v.Date); stamp != "" {
+	if stamp := joinStamp(voteformat.FormatVoteDateTime(v.Date), voteformat.CitedAffair(v)); stamp != "" {
 		label = stamp + "\n" + label
 	}
 	if q := strings.TrimSpace(v.Question); q != "" {

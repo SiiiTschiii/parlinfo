@@ -309,6 +309,9 @@ func (c *Client) label(group []votes.Vote) bool {
 			sub += " (" + yesLabels[c.language()] + ": " + l.meaningYes + ")"
 		}
 		group[i].Subtitle = strings.TrimSpace(sub)
+		// Selected by its Subject, so it is one of the few votes of its
+		// business that are posted, and the post says how many are not.
+		group[i].Affair.VoteCount = c.voteCount(group[i].Affair.ID)
 
 		// The Bulletin's count is the check on the reading above. Where it
 		// disagrees, or is not out yet for a vote whose reading needed one, the
@@ -407,6 +410,29 @@ func shareBulletinURL(group []votes.Vote) {
 	for i := range group {
 		group[i].BulletinURL = best
 	}
+}
+
+// voteCount is how many votes the Nationalrat has taken on a business, in all
+// its sessions, or 0 when the service cannot say. A failure costs the post its
+// SelectionLine, not the post.
+func (c *Client) voteCount(affairID string) int {
+	id, err := strconv.ParseInt(affairID, 10, 64)
+	if err != nil {
+		return 0
+	}
+	if n, ok := c.voteCounts[id]; ok {
+		return n
+	}
+	n, err := c.count("/Vote", fmt.Sprintf("Language eq '%s' and BusinessNumber eq %d", c.odataLanguage(), id))
+	if err != nil {
+		log.Printf("⚠️  parlamentch: could not count the votes on business %d: %v", id, err)
+		// Remembered, so the group's other votes do not each wait out the
+		// retries again for a line the post can do without.
+		c.voteCounts[id] = 0
+		return 0
+	}
+	c.voteCounts[id] = n
+	return n
 }
 
 // hasSeveralBills reports whether a business holds more than one bill, which
@@ -624,6 +650,10 @@ func (c *Client) toVote(r voteDTO) votes.Vote {
 	id := strconv.FormatInt(r.ID, 10)
 	affairURL := BusinessURL(c.language(), r.BusinessNumber)
 	title := strings.TrimSpace(r.BusinessTitle)
+	registration := ""
+	if r.RegistrationNumber > 0 {
+		registration = strconv.FormatInt(r.RegistrationNumber, 10)
+	}
 	protocol := ""
 	if r.IdLegislativePeriod > 0 {
 		protocol = ProtocolURL(r.IdLegislativePeriod, r.RegistrationNumber)
@@ -636,6 +666,7 @@ func (c *Client) toVote(r voteDTO) votes.Vote {
 		Language:     c.jurisdiction.Language,
 		SessionID:    strconv.FormatInt(r.IdSession, 10),
 		Sequence:     strconv.FormatInt(r.RegistrationNumber, 10),
+		Number:       registration,
 		Date:         parseODataDate(r.VoteEnd),
 		Title:        title,
 		Subtitle:     strings.TrimSpace(deref(r.Subject)),

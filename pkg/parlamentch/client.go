@@ -79,6 +79,10 @@ type Client struct {
 	// now is the clock the wait for the Bulletin is measured against.
 	now func() time.Time
 
+	// voteCounts caches how many votes the chamber took on each business, by
+	// BusinessNumber. See Client.voteCount.
+	voteCounts map[int64]int
+
 	// billCounts caches how many numbered bills a business holds, by
 	// BusinessNumber, as billOf last read them.
 	billCounts map[int64]int
@@ -102,6 +106,7 @@ func New(jurisdiction votes.Jurisdiction) *Client {
 		multiBill:     make(map[int64]bool),
 		bulletins:     make(map[string]bulletinEntry),
 		now:           time.Now,
+		voteCounts:    make(map[int64]int),
 		authors:       make(map[int64]authorship),
 		council:       CouncilNationalrat,
 	}
