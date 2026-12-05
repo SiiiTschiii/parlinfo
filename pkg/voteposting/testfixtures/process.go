@@ -43,6 +43,7 @@ func ProcessNationalratMotion() []votes.Vote {
 		Body:         "Nationalrat",
 		SessionID:    "5202",
 		Sequence:     "28344",
+		Number:       "28344",
 		Date:         time.Date(2024, 3, 7, 13, 51, 42, 0, time.UTC),
 		Title:        title,
 		Type:         "Normal",

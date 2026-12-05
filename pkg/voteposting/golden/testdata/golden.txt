@@ -3726,9 +3726,9 @@ Daten: OpenParlData.ch
 
 ---- X (limit 280) ----
 [post 0]
-🗳️  Nationalrat | Abstimmung vom 07.03.2024 (13:51)
+🗳️  Nationalrat | Abstimmung Nr. 28344 vom 07.03.2024 (13:51)
 
-Motion
+Motion 24.3004
 ✅ Angenommen: Abschaffung der Alterskinderrenten und gleichzeitige Erhöhung der Ergänzungsleistungen für Eltern mit Unterhaltspflichten
 
 👇 Details im Thread
@@ -3753,9 +3753,9 @@ GLP 10/0/0/0
 
 ---- X (limit 2000) ----
 [post 0]
-🗳️  Nationalrat | Abstimmung vom 07.03.2024 (13:51)
+🗳️  Nationalrat | Abstimmung Nr. 28344 vom 07.03.2024 (13:51)
 
-Motion
+Motion 24.3004
 ✅ Angenommen: Abschaffung der Alterskinderrenten und gleichzeitige Erhöhung der Ergänzungsleistungen für Eltern mit Unterhaltspflichten
 
 👇 Details im Thread
@@ -3779,9 +3779,9 @@ GLP 10/0/0/0
 
 ---- Bluesky ----
 [post 0]
-🗳️ Nationalrat | Abstimmung vom 07.03.2024 (13:51)
+🗳️ Nationalrat | Abstimmung Nr. 28344 vom 07.03.2024 (13:51)
 
-Motion
+Motion 24.3004
 ✅ Angenommen: Abschaffung der Alterskinderrenten und gleichzeitige Erhöhung der Ergänzungsleistungen für Eltern mit Unterhaltspflichten
 
 👇 Details im Thread
@@ -3809,9 +3809,9 @@ GLP 10/0/0/0
 ---- Instagram ----
 [images] 2
 [caption]
-🗳️ Nationalrat | Abstimmung vom 07.03.2024 (13:51)
+🗳️ Nationalrat | Abstimmung Nr. 28344 vom 07.03.2024 (13:51)
 
-Motion
+Motion 24.3004
 Abschaffung der Alterskinderrenten und gleichzeitige Erhöhung der Ergänzungsleistungen für Eltern mit Unterhaltspflichten
 
 ✅ Angenommen
@@ -3834,9 +3834,9 @@ Daten: Parlamentsdienste der Bundesversammlung, Bern
 ---- Facebook ----
 [images] 2
 [message]
-🗳️ Nationalrat | Abstimmung vom 07.03.2024 (13:51)
+🗳️ Nationalrat | Abstimmung Nr. 28344 vom 07.03.2024 (13:51)
 
-Motion
+Motion 24.3004
 Abschaffung der Alterskinderrenten und gleichzeitige Erhöhung der Ergänzungsleistungen für Eltern mit Unterhaltspflichten
 
 ✅ Angenommen
@@ -3855,6 +3855,260 @@ GLP 10/0/0/0
 🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20243004
 📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_28344.pdf
 Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+################ FIXTURE nationalrat-overall-votes ################
+
+---- X (limit 280) ----
+[post 0]
+🗳️  Nationalrat | Abstimmung vom 03.12.2026
+
+Geschäft des Bundesrates 26.042
+Voranschlag 2026. Nachtrag II
+
+👇 Details im Thread
+
+[post 1]
+🔗 https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260042
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+Gepostet werden nur Gesamt- und Schlussabstimmungen. Die übrigen 9 Abstimmungen zu diesem Geschäft sind nicht abgebildet.
+
+[post 2]
+✅ Gesamtabstimmung (Nr. 33429)
+📊 122 Ja | 59 Nein | 0 Enthaltung | 17 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 0/59/0/7
+SP 39/0/0/2
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 20/0/0/3
+GLP 8/0/0/2
+
+[post 3]
+✅ Gesamtabstimmung (Nr. 33430)
+📊 176 Ja | 3 Nein | 0 Enthaltung | 19 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 56/3/0/7
+SP 39/0/0/2
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 18/0/0/5
+GLP 8/0/0/2
+
+[post 4]
+✅ Gesamtabstimmung (Nr. 33431)
+📊 182 Ja | 0 Nein | 0 Enthaltung | 16 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 59/0/0/7
+SP 40/0/0/1
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 20/0/0/3
+GLP 8/0/0/2
+
+---- X (limit 2000) ----
+[post 0]
+🗳️  Nationalrat | Abstimmung vom 03.12.2026
+
+Geschäft des Bundesrates 26.042
+Voranschlag 2026. Nachtrag II
+
+👇 Details im Thread
+
+[post 1]
+🔗 https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260042
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+Gepostet werden nur Gesamt- und Schlussabstimmungen. Die übrigen 9 Abstimmungen zu diesem Geschäft sind nicht abgebildet.
+
+[post 2]
+✅ Gesamtabstimmung (Nr. 33429)
+📊 122 Ja | 59 Nein | 0 Enthaltung | 17 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 0/59/0/7
+SP 39/0/0/2
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 20/0/0/3
+GLP 8/0/0/2
+
+[post 3]
+✅ Gesamtabstimmung (Nr. 33430)
+📊 176 Ja | 3 Nein | 0 Enthaltung | 19 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 56/3/0/7
+SP 39/0/0/2
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 18/0/0/5
+GLP 8/0/0/2
+
+[post 4]
+✅ Gesamtabstimmung (Nr. 33431)
+📊 182 Ja | 0 Nein | 0 Enthaltung | 16 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 59/0/0/7
+SP 40/0/0/1
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 20/0/0/3
+GLP 8/0/0/2
+
+---- Bluesky ----
+[post 0]
+🗳️ Nationalrat | Abstimmung vom 03.12.2026
+
+Geschäft des Bundesrates 26.042
+Voranschlag 2026. Nachtrag II
+
+👇 Details im Thread
+
+[post 1]
+🔗 https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260042
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+Gepostet werden nur Gesamt- und Schlussabstimmungen. Die übrigen 9 Abstimmungen zu diesem Geschäft sind nicht abgebildet.
+[facet] {Index:{ByteStart:5 ByteEnd:90} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260042 DID: Tag:}]}
+
+[post 2]
+✅ Gesamtabstimmung (Nr. 33429)
+📊 122 Ja | 59 Nein | 0 Enth. | 17 Abw.
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 0/59/0/7
+SP 39/0/0/2
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 20/0/0/3
+GLP 8/0/0/2
+
+[post 3]
+✅ Gesamtabstimmung (Nr. 33430)
+📊 176 Ja | 3 Nein | 0 Enth. | 19 Abw.
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 56/3/0/7
+SP 39/0/0/2
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 18/0/0/5
+GLP 8/0/0/2
+
+[post 4]
+✅ Gesamtabstimmung (Nr. 33431)
+📊 182 Ja | 0 Nein | 0 Enth. | 16 Abw.
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 59/0/0/7
+SP 40/0/0/1
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 20/0/0/3
+GLP 8/0/0/2
+
+---- Instagram ----
+[images] 4
+[caption]
+🗳️ Nationalrat | Abstimmung vom 03.12.2026
+
+Geschäft des Bundesrates 26.042
+Voranschlag 2026. Nachtrag II
+
+Gepostet werden nur Gesamt- und Schlussabstimmungen. Die übrigen 9 Abstimmungen zu diesem Geschäft sind nicht abgebildet.
+
+✅ Angenommen: Gesamtabstimmung (Nr. 33429)
+📊 122 Ja | 59 Nein | 0 Enthaltung | 17 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 0/59/0/7
+SP 39/0/0/2
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 20/0/0/3
+GLP 8/0/0/2
+
+✅ Angenommen: Gesamtabstimmung (Nr. 33430)
+📊 176 Ja | 3 Nein | 0 Enthaltung | 19 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 56/3/0/7
+SP 39/0/0/2
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 18/0/0/5
+GLP 8/0/0/2
+
+✅ Angenommen: Gesamtabstimmung (Nr. 33431)
+📊 182 Ja | 0 Nein | 0 Enthaltung | 16 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 59/0/0/7
+SP 40/0/0/1
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 20/0/0/3
+GLP 8/0/0/2
+
+🔗 https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260042
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+---- Facebook ----
+[images] 4
+[message]
+🗳️ Nationalrat | Abstimmung vom 03.12.2026
+
+Geschäft des Bundesrates 26.042
+Voranschlag 2026. Nachtrag II
+
+Gepostet werden nur Gesamt- und Schlussabstimmungen. Die übrigen 9 Abstimmungen zu diesem Geschäft sind nicht abgebildet.
+
+🔗 https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260042
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+[caption of image 2]
+✅ Angenommen: Gesamtabstimmung (Nr. 33429)
+📊 122 Ja | 59 Nein | 0 Enthaltung | 17 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 0/59/0/7
+SP 39/0/0/2
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 20/0/0/3
+GLP 8/0/0/2
+
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33429.pdf
+[caption of image 3]
+✅ Angenommen: Gesamtabstimmung (Nr. 33430)
+📊 176 Ja | 3 Nein | 0 Enthaltung | 19 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 56/3/0/7
+SP 39/0/0/2
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 18/0/0/5
+GLP 8/0/0/2
+
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33430.pdf
+[caption of image 4]
+✅ Angenommen: Gesamtabstimmung (Nr. 33431)
+📊 182 Ja | 0 Nein | 0 Enthaltung | 16 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 59/0/0/7
+SP 40/0/0/1
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 20/0/0/3
+GLP 8/0/0/2
+
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33431.pdf
 
 ################ FIXTURE process-gemeinderat-postulat ################
 

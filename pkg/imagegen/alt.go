@@ -141,7 +141,7 @@ func overviewAltPrefix(index int, v votes.Vote) string {
 // else to date it by.
 func resultAlt(group []votes.Vote, i int) string {
 	v := group[i]
-	label := voteformat.SubVoteLabel(v, i, len(group))
+	label := voteformat.NumberedSubVoteLabel(v, i, len(group))
 	switch {
 	case auswahlOutcome(v) != "":
 		label = auswahlOutcome(v) + ": " + label

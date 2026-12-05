@@ -1101,6 +1101,7 @@ var FixtureNames = []string{
 	"kantonsrat-wahlgeschaeft",
 	"kantonsrat-wahlgeschaeft-two-rounds",
 	"process-nationalrat-motion",
+	"nationalrat-overall-votes",
 	"process-gemeinderat-postulat",
 	"process-gemeinderat-abgelehnt",
 	"process-multi-vote",
@@ -1132,6 +1133,7 @@ func AllFixtures() map[string][]votes.Vote {
 		"kantonsrat-wahlgeschaeft":            KantonsratWahlgeschaeft(),
 		"kantonsrat-wahlgeschaeft-two-rounds": KantonsratWahlgeschaeftTwoRounds(),
 		"process-nationalrat-motion":          ProcessNationalratMotion(),
+		"nationalrat-overall-votes":           NationalratOverallVotes(),
 		"process-gemeinderat-postulat":        ProcessGemeinderatPostulat(),
 		"process-gemeinderat-abgelehnt":       ProcessGemeinderatAbgelehnt(),
 		"process-multi-vote":                  ProcessMultiVote(),
@@ -1157,4 +1159,65 @@ func LongAbstimmungsgegenstand() []votes.Vote {
 	v.Subtitle = subtitle
 	v.Affair.Type = "Objet du Conseil fédéral"
 	return []votes.Vote{v}
+}
+
+// NationalratOverallVotes is 26.042, the Nachtrag II zum Voranschlag 2026, as
+// the Nationalrat adapter grouped it on 03.12.2026: three Gesamtabstimmungen,
+// one per Bundesbeschluss, out of the twelve votes the chamber took on the
+// business. The budget businesses serve no bill titles, so the three are told
+// apart by their numbers alone, and the post says why only three are shown.
+func NationalratOverallVotes() []votes.Vote {
+	const title = "Voranschlag 2026. Nachtrag II"
+	const affairURL = "https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260042"
+	type split = struct {
+		Name                string
+		Ja, Nein, Enth, Abw int
+	}
+	mk := func(id, number string, minute, ja, nein, abw int, fraktionen []split) votes.Vote {
+		v := votes.Vote{
+			SourceID:     id,
+			Jurisdiction: "nationalrat",
+			Body:         "Nationalrat",
+			SessionID:    "5207",
+			Sequence:     number,
+			Number:       number,
+			Date:         time.Date(2026, 12, 3, 17, minute, 0, 0, time.UTC),
+			Title:        title,
+			Subtitle:     "Gesamtabstimmung",
+			Type:         "Normal",
+			Decision:     "angenommen",
+			Yes:          intPtr(ja),
+			No:           intPtr(nein),
+			Abstention:   intPtr(0),
+			Absent:       intPtr(abw),
+			SourceURL:    affairURL,
+			GroupURL:     affairURL,
+			ArchiveURL:   "https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_" + number + ".pdf",
+			Attribution:  "Daten: Parlamentsdienste der Bundesversammlung, Bern",
+			Affair: votes.Affair{
+				Number:    "26.042",
+				Title:     title,
+				ID:        "20260042",
+				URL:       affairURL,
+				Type:      "Geschäft des Bundesrates",
+				VoteCount: 12,
+			},
+		}
+		v.MemberVotes = makeStimmabgaben(fraktionen)
+		return v
+	}
+	return []votes.Vote{
+		mk("39167", "33429", 21, 122, 59, 17, []split{
+			{"SVP", 0, 59, 0, 7}, {"SP", 39, 0, 0, 2}, {"Mitte-EVP", 29, 0, 0, 2},
+			{"FDP", 26, 0, 0, 1}, {"Grüne", 20, 0, 0, 3}, {"GLP", 8, 0, 0, 2},
+		}),
+		mk("39168", "33430", 23, 176, 3, 19, []split{
+			{"SVP", 56, 3, 0, 7}, {"SP", 39, 0, 0, 2}, {"Mitte-EVP", 29, 0, 0, 2},
+			{"FDP", 26, 0, 0, 1}, {"Grüne", 18, 0, 0, 5}, {"GLP", 8, 0, 0, 2},
+		}),
+		mk("39169", "33431", 25, 182, 0, 16, []split{
+			{"SVP", 59, 0, 0, 7}, {"SP", 40, 0, 0, 1}, {"Mitte-EVP", 29, 0, 0, 2},
+			{"FDP", 26, 0, 0, 1}, {"Grüne", 20, 0, 0, 3}, {"GLP", 8, 0, 0, 2},
+		}),
+	}
 }

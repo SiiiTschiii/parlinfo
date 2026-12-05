@@ -260,6 +260,11 @@ func buildReplyPosts(group []votes.Vote, signatories []string, linkLine string, 
 	for _, s := range signatories {
 		entries = append(entries, replyEntry{text: s, vote: -1})
 	}
+	// Then why the thread shows only some of the business's votes, before the
+	// first of them.
+	if sel := voteformat.SelectionLine(group); sel != "" {
+		entries = append(entries, replyEntry{text: sel, vote: -1})
+	}
 
 	for i, vote := range group {
 		var entry strings.Builder
@@ -275,7 +280,7 @@ func buildReplyPosts(group []votes.Vote, signatories []string, linkLine string, 
 			entry.WriteString(voteformat.FormatVoteCountsLong(counts))
 		} else {
 			// Multi-vote: subtitle + counts
-			voteTitle := voteformat.SubVoteLabel(vote, i, len(group))
+			voteTitle := voteformat.NumberedSubVoteLabel(vote, i, len(group))
 			if contactMapper != nil {
 				// A Fraktion can be named in the subtitle too: "Antrag der
 				// AL-Fraktion zu Dispositivziffer 1".
