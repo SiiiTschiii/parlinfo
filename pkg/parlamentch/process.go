@@ -3,10 +3,12 @@ package parlamentch
 import (
 	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
@@ -435,16 +437,34 @@ func (c *Client) overallGroupProcess(id int64, group []votes.Vote) (*votes.Proce
 		steps = h
 	}
 	w := c.processWords()
-	steps = votes.TrimHistory(steps, votes.MaxProcessSteps-1)
-	steps = append(steps, votes.ProcessStep{
+	step := votes.ProcessStep{
 		Label:  w.council,
 		Detail: dated(group[0].DateString(), fmt.Sprintf(w.overallVotes, len(group))),
 		State:  votes.StepCurrent,
-	})
-	p := &votes.Process{Steps: steps, VoteAbout: w.overallAbout}
-	if pending {
-		p.StatusLabel, p.Next = w.pendingHeading, w.pendingFinal
 	}
+	// The last vote of the group is the one a status after it follows. A
+	// closing status marks the step adopted where every bill was, rejected
+	// where every bill was, and is not shown where they went both ways.
+	last := group[0]
+	adopted, rejected := true, true
+	for _, v := range group {
+		if v.Date.After(last.Date) {
+			last = v
+		}
+		plain := plainMeanings[strings.ToLower(c.labels[v.SourceID].meaningYes)]
+		adopted = adopted && plain && v.Decision == outcomeAdopted
+		rejected = rejected && plain && v.Decision == outcomeFailed
+	}
+	switch {
+	case adopted:
+		last.Decision = outcomeAdopted
+	case rejected:
+		last.Decision = outcomeFailed
+	default:
+		last.Decision = ""
+	}
+	p := c.withRecordedNext(id, last, steps, step, pending)
+	p.VoteAbout = w.overallAbout
 	return p, nil
 }
 
@@ -464,14 +484,82 @@ func (c *Client) openProcess(id int64, v votes.Vote, step votes.ProcessStep, pen
 	if err != nil {
 		return nil, err
 	}
-	steps = votes.TrimHistory(steps, votes.MaxProcessSteps-1)
 	step.Detail = dated(v.DateString(), step.Detail)
+	return c.withRecordedNext(id, v, steps, step, pending), nil
+}
+
+// withRecordedNext ends an open process at this vote's step, or at the status
+// the service has recorded since the vote, where it has.
+//
+// After the votes the rules cannot follow, parlament.ch records where the
+// business went, usually within hours: "Geplant für die Schlussabstimmung"
+// six hours after a Gesamtabstimmung, "Überwiesen an den Bundesrat" sixteen
+// minutes after a motion adopted as amended, "Erledigt" the same morning
+// after a Gesamtabstimmung that closed an Einfacher Bundesbeschluss. A post
+// that goes out first has none of it and ends at the vote; a card drawn
+// later, as the LinkedIn digest draws them, names the step. The first status
+// timed after the vote is the one it led to. A source that cannot be reached
+// leaves the process open rather than holding it back.
+func (c *Client) withRecordedNext(id int64, v votes.Vote, steps []votes.ProcessStep, step votes.ProcessStep, pending bool) *votes.Process {
+	w := c.processWords()
+	// A closed business marks this vote's step adopted or rejected, which
+	// needs one verdict; without one the card stays open.
+	if s, ok := c.statusAfter(id, v.Date); ok && (s.BusinessStatusID != statusDone || v.Decision == outcomeAdopted || v.Decision == outcomeFailed) {
+		if s.BusinessStatusID == statusDone {
+			step.State = votes.StepEnded
+			if v.Decision == outcomeAdopted {
+				step.State = votes.StepCompleted
+			}
+			steps = votes.TrimHistory(steps, votes.MaxProcessSteps-1)
+			return &votes.Process{Steps: append(steps, step), Next: strings.TrimSpace(s.BusinessStatusName), StatusLabel: w.statusHeading}
+		}
+		steps = votes.TrimHistory(steps, votes.MaxProcessSteps-2)
+		name := strings.TrimSpace(s.BusinessStatusName)
+		return &votes.Process{Steps: append(steps, step, votes.ProcessStep{Label: name, State: votes.StepNext}), Next: name}
+	}
+	steps = votes.TrimHistory(steps, votes.MaxProcessSteps-1)
 	p := &votes.Process{Steps: append(steps, step)}
 	if pending {
-		w := c.processWords()
 		p.StatusLabel, p.Next = w.pendingHeading, w.pendingFinal
 	}
-	return p, nil
+	return p
+}
+
+// statusDone is the service's BusinessStatusId for "Erledigt".
+const statusDone = 229
+
+type businessStatusDTO struct {
+	BusinessStatusID   int    `json:"BusinessStatusId"`
+	BusinessStatusName string `json:"BusinessStatusName"`
+	BusinessStatusDate string `json:"BusinessStatusDate"`
+}
+
+// statusAfter is the first status the service recorded for the business
+// after at, and false where it has recorded none yet or cannot be read.
+func (c *Client) statusAfter(id int64, at time.Time) (businessStatusDTO, bool) {
+	if at.IsZero() {
+		return businessStatusDTO{}, false
+	}
+	var ss []businessStatusDTO
+	if err := c.get("/BusinessStatus", query{
+		"$filter": fmt.Sprintf("Language eq '%s' and BusinessNumber eq %d", c.odataLanguage(), id),
+		"$select": "BusinessStatusId,BusinessStatusName,BusinessStatusDate",
+	}, &ss); err != nil {
+		log.Printf("⚠️  parlamentch: no status history for %d, the card ends at the vote: %v", id, err)
+		return businessStatusDTO{}, false
+	}
+	var first businessStatusDTO
+	var firstAt time.Time
+	for _, s := range ss {
+		// Unlike VoteEnd (see parseODataDate), a status's date is a true
+		// instant: "Überwiesen an den Bundesrat" on 24.09.2026 reads 07:31
+		// UTC, sixteen minutes after a vote stamped 09:15 Zürich time.
+		t := odataInstant(s.BusinessStatusDate)
+		if t.After(at) && strings.TrimSpace(s.BusinessStatusName) != "" && (firstAt.IsZero() || t.Before(firstAt)) {
+			first, firstAt = s, t
+		}
+	}
+	return first, !firstAt.IsZero()
 }
 
 // isFinalVote reports whether a vote's subtitle names a Schlussabstimmung, in
@@ -707,4 +795,21 @@ func dayDE(day string) string {
 		return day
 	}
 	return day[8:10] + "." + day[5:7] + "." + day[0:4]
+}
+
+// odataInstant reads an OData date as the instant it says, in UTC.
+func odataInstant(s string) time.Time {
+	inner, ok := strings.CutPrefix(s, "/Date(")
+	if !ok {
+		return time.Time{}
+	}
+	inner, _ = strings.CutSuffix(inner, ")/")
+	if i := strings.IndexAny(inner[1:], "+-"); i >= 0 {
+		inner = inner[:i+1]
+	}
+	ms, err := strconv.ParseInt(inner, 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms).UTC()
 }

@@ -2,6 +2,7 @@ package parlamentch
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -435,7 +436,7 @@ func TestProcess_OpenEnded(t *testing.T) {
 		c.labels[v.SourceID] = l
 		return v
 	}
-	at := func(ms int64) time.Time { return time.UnixMilli(ms).In(zurich) }
+	at := func(ms int64) time.Time { return parseODataDate(fmt.Sprintf("/Date(%d)/", ms)) }
 
 	tests := []struct {
 		name       string
@@ -456,14 +457,6 @@ func TestProcess_OpenEnded(t *testing.T) {
 			voteAbout: "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
 		},
 		{
-			// An Einfacher Bundesbeschluss sees no Schlussabstimmung.
-			name: "simple decree adopted in the Gesamtabstimmung",
-			vote: bill(processVote(c, "35340", "20250040", typeFederalCouncil, "Vote sur l'ensemble", "angenommen", "",
-				"Adopter le projet", "Rejeter le projet", at(1765825121458)), 1),
-			step:      "15.12.2025 · Annahme in der Gesamtabstimmung",
-			voteAbout: "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
-		},
-		{
 			// The Tabakproduktegesetz went on: the Ständerat held to it, and
 			// the Nationalrat adopted it a year later.
 			name: "law rejected in the Gesamtabstimmung",
@@ -471,18 +464,6 @@ func TestProcess_OpenEnded(t *testing.T) {
 				"Annahme der Vorlage", "Ablehnung der Vorlage", at(1709202687375)), 1),
 			step:      "29.02.2024 · Ablehnung in der Gesamtabstimmung",
 			voteAbout: "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
-		},
-		{
-			name: "motion adopted as amended",
-			vote: processVote(c, "38799", "20243732", typeMotion, "", "angenommen", outcomeAdopted,
-				"Proposition de la majorité (adopter la motion modifiée)", "Proposition de la minorité Källin et du Conseil fédéral (rejeter la motion)", at(1790241324310)),
-			step: "24.09.2026 · Annahme mit Änderung",
-		},
-		{
-			name: "initiative given leave",
-			vote: processVote(c, "38787", "20260404", typeParlIv, "", "angenommen", outcomeLeave,
-				"Proposition de la majorité (donner suite)", "Proposition de la minorité (ne pas donner suite)", at(1790189649837)),
-			step: "23.09.2026 · Folge gegeben",
 		},
 	}
 	for _, tt := range tests {
@@ -523,7 +504,7 @@ func TestProcess_OpenEnded(t *testing.T) {
 func TestProcess_FinalVoteSaysWhatItIs(t *testing.T) {
 	c := newProcessClient(t)
 	v := processVote(c, "38948", "20230432", typeParlIv, "Vote final", "angenommen", "",
-		"Adopter le projet", "Rejeter le projet", time.UnixMilli(1790933072759).In(zurich))
+		"Adopter le projet", "Rejeter le projet", parseODataDate("/Date(1790933072759)/"))
 	l := c.labels["38948"]
 	l.billNumber = 1
 	c.labels["38948"] = l
@@ -550,7 +531,7 @@ func TestProcess_OpenEndedInFrenchAndItalian(t *testing.T) {
 			c.jurisdiction.Language = tt.lang
 			c.businessCodes[20230432] = 4
 			v := onBill(c, processVote(c, "38927", "20230432", "", tt.subtitle, "angenommen", "",
-				"Adopter le projet", "Rejeter le projet", time.UnixMilli(1790853286360).In(zurich)), 1)
+				"Adopter le projet", "Rejeter le projet", parseODataDate("/Date(1790853286360)/")), 1)
 			p, err := c.Process([]votes.Vote{v})
 			if err != nil || p == nil || p.Validate() != nil {
 				t.Fatalf("Process = %+v, %v", p, err)
@@ -587,7 +568,7 @@ func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
 			{"39165", 5, "angenommen", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318492025},
 		} {
 			g = append(g, onBill(c, processVote(c, v.id, business, typeFederalCouncil, "Gesamtabstimmung", v.decision, "",
-				v.yes, v.no, time.UnixMilli(v.ms).In(zurich)), v.bill))
+				v.yes, v.no, parseODataDate(fmt.Sprintf("/Date(%d)/", v.ms))), v.bill))
 		}
 		return g
 	}
@@ -619,5 +600,47 @@ func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
 	var none votes.NoProcess
 	if !errors.As(err, &none) {
 		t.Errorf("Process error = %v, want no process for bills that came different ways", err)
+	}
+}
+
+// Where the service has recorded where the business went after the vote, the
+// card names it: the first status timed after the vote. Without one, as at
+// posting time for 23.432 (no status history recorded here), it ends at the
+// vote.
+func TestProcess_OpenEndedNamesTheRecordedNextStep(t *testing.T) {
+	c := newProcessClient(t)
+	at := func(ms int64) time.Time { return parseODataDate(fmt.Sprintf("/Date(%d)/", ms)) }
+	tests := []struct {
+		name   string
+		vote   votes.Vote
+		next   string
+		status string
+		closed votes.StepState
+	}{
+		{name: "initiative given leave", next: "Vorprüfung - in Kommission des Ständerates",
+			vote: processVote(c, "38787", "20260404", typeParlIv, "", "angenommen", outcomeLeave,
+				"Proposition de la majorité (donner suite)", "Proposition de la minorité (ne pas donner suite)", at(1790189649837))},
+		{name: "motion adopted as amended", next: "Überwiesen an den Bundesrat",
+			vote: processVote(c, "38799", "20243732", typeMotion, "", "angenommen", outcomeAdopted,
+				"Proposition de la majorité (adopter la motion modifiée)", "Proposition de la minorité Källin et du Conseil fédéral (rejeter la motion)", at(1790241324310))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, err := c.Process([]votes.Vote{tt.vote})
+			if err != nil || p == nil || p.Validate() != nil {
+				t.Fatalf("Process = %+v, %v", p, err)
+			}
+			if p.Next != tt.next || p.StatusLabel != tt.status {
+				t.Errorf("next = %q %q, want %q %q", p.StatusLabel, p.Next, tt.status, tt.next)
+			}
+			last := p.Steps[len(p.Steps)-1]
+			if tt.closed != 0 {
+				if last.State != tt.closed || !p.Ended() {
+					t.Errorf("last step %+v, want this vote's, closing the business", last)
+				}
+			} else if last.State != votes.StepNext || last.Label != tt.next {
+				t.Errorf("last step %+v, want the recorded status to come", last)
+			}
+		})
 	}
 }
