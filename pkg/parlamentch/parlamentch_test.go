@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/siiitschiii/parlinfo/pkg/voteposting"
+	"github.com/siiitschiii/parlinfo/pkg/voteposting/voteformat"
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
 
@@ -690,6 +691,52 @@ func TestFetchMembers_AsksForItsCouncil(t *testing.T) {
 		filter := firstQueryValue(t, (*requests)[len(*requests)-1], "$filter")
 		if !strings.HasSuffix(filter, tc.want) {
 			t.Errorf("council %d: filter = %q, want it to end in %q", tc.council, filter, tc.want)
+		}
+	}
+}
+
+// Vote 39162, the Gesamtabstimmung on the Voranschlag 2027 (26.041), put the
+// majority's rejection of the draft to Ja, and Ja won 113 to 65. The card
+// printed ✅ beside "Ja: Antrag der Mehrheit (Ablehnung der Vorlage)": its
+// verdict must say the bill failed, while Decision still says Ja carried.
+func TestLabel_JaRejectingTheBill(t *testing.T) {
+	c := New(testJurisdiction)
+	c.labels["39162"] = voteLabel{
+		meaningYes: "Antrag der Mehrheit (Ablehnung der Vorlage)",
+		meaningNo:  "Antrag der Minderheit Kaufmann (Annahme der Vorlage)",
+	}
+	c.labels["22541"] = voteLabel{
+		meaningYes: "Proposta della maggioranza = respingere il progetto",
+		meaningNo:  "Proposta della minoranza Bregy = accogliere il progetto",
+	}
+	c.labels["1"] = voteLabel{meaningYes: "Annahme der Vorlage (Empfehlung auf Ablehnung der Volksinitiative)", meaningNo: "Ablehnung der Vorlage"}
+	c.labels["2"] = voteLabel{meaningYes: "Proposition de la majorité", meaningNo: "Proposition de la minorité"}
+	c.labels["3"] = voteLabel{meaningYes: "Antrag der Mehrheit (Ablehnung der Vorlage)"}
+	group := []votes.Vote{
+		{SourceID: "39162", Subtitle: "Gesamtabstimmung", Decision: "angenommen", Affair: votes.Affair{Title: "Voranschlag 2027"}},
+		{SourceID: "22541", Subtitle: "Votazione sul complesso", Decision: "abgelehnt"},
+		{SourceID: "1", Subtitle: "Schlussabstimmung", Decision: "angenommen"},
+		{SourceID: "2", Subtitle: "Vote sur l'ensemble", Decision: "angenommen"},
+		{SourceID: "3", Subtitle: "Gesamtabstimmung", Decision: "angenommen"},
+	}
+	c.label(group)
+
+	g := group[0]
+	if g.Outcome != outcomeFailed || g.Decision != "angenommen" {
+		t.Errorf("39162: Outcome %q, Decision %q", g.Outcome, g.Decision)
+	}
+	if got := voteformat.GetVoteResultEmoji(voteformat.Verdict(g)); got != "❌" {
+		t.Errorf("39162: mark %s, want ❌", got)
+	}
+	if g.Subtitle != "Gesamtabstimmung (Ja: Antrag der Mehrheit (Ablehnung der Vorlage))" {
+		t.Errorf("39162: subtitle %q", g.Subtitle)
+	}
+	if group[1].Outcome != outcomeAdopted {
+		t.Errorf("Nein to rejecting: Outcome %q, want %q", group[1].Outcome, outcomeAdopted)
+	}
+	for _, v := range group[2:] {
+		if v.Outcome != "" {
+			t.Errorf("%s: Outcome %q, want none", v.SourceID, v.Outcome)
 		}
 	}
 }
