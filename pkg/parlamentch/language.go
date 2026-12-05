@@ -161,8 +161,14 @@ type processWords struct {
 	// overallAdopted has no ResolutionId: the service records an adopted
 	// Gesamtabstimmung by what it did to the draft, later. It is worded as
 	// finalAdopted is, with the vote ResolutionId 63 names.
-	overallAdopted  string
-	overallRejected string // ResolutionId 63
+	overallAdopted string
+	// overallRejected is ResolutionId 63 without its "(= Nichteintreten)",
+	// which is wrong for the Voranschlag and the Rechnung: their rejection is
+	// a Rückweisung an den Bundesrat (Parlamentswörterbuch, Gesamtabstimmung).
+	overallRejected string
+	// overallVotes is ours: this vote's step where a group holds one
+	// Gesamtabstimmung on each of several bills (fmt verb: how many).
+	overallVotes string
 	// pendingHeading and pendingFinal are ours, the one line of a process the
 	// service does not word: after an adopted Gesamtabstimmung on a law the
 	// Schlussabstimmung is certain to be still ahead (Parlamentsgesetz Art.
@@ -199,7 +205,8 @@ var processWordsByLanguage = map[votes.Language]processWords{
 		leave:           "Folge gegeben",
 		amended:         "Annahme mit Änderung",
 		overallAdopted:  "Annahme in der Gesamtabstimmung",
-		overallRejected: "Ablehnung in der Gesamtabstimmung (= Nichteintreten)",
+		overallRejected: "Ablehnung in der Gesamtabstimmung",
+		overallVotes:    "Gesamtabstimmungen über %d Entwürfe",
 		pendingHeading:  "Noch nicht endgültig:",
 		pendingFinal:    "Schlussabstimmung beider Räte steht aus",
 		overallAbout:    "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
@@ -224,7 +231,8 @@ var processWordsByLanguage = map[votes.Language]processWords{
 		leave:           "Donné suite",
 		amended:         "Adoption avec modification",
 		overallAdopted:  "Adoption (vote sur l’ensemble)",
-		overallRejected: "Rejet au vote sur l’ensemble (= refus d’entrer en matière)",
+		overallRejected: "Rejet au vote sur l’ensemble",
+		overallVotes:    "Votes sur l’ensemble de %d projets",
 		pendingHeading:  "Pas encore définitif:",
 		pendingFinal:    "vote final des deux conseils encore à venir",
 		overallAbout:    "La première lecture d’un projet d’acte s’achève par le vote sur l’ensemble.",
@@ -249,7 +257,8 @@ var processWordsByLanguage = map[votes.Language]processWords{
 		leave:           "È dato seguito",
 		amended:         "Adozione con modificazione",
 		overallAdopted:  "Adozione nella votazione sul complesso",
-		overallRejected: "Reiezione nella votazione sul complesso (= non entrata in materia)",
+		overallRejected: "Reiezione nella votazione sul complesso",
+		overallVotes:    "Votazioni sul complesso di %d disegni",
 		pendingHeading:  "Non ancora definitivo:", //nolint:misspell // Italian, as parlament.ch words it
 		pendingFinal:    "votazione finale delle due Camere ancora da svolgere",
 		overallAbout:    "La prima deliberazione di un disegno di atto legislativo si conclude con la votazione sul complesso.",                    //nolint:misspell // Italian, as parlament.ch words it

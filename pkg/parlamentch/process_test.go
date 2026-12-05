@@ -469,7 +469,7 @@ func TestProcess_OpenEnded(t *testing.T) {
 			name: "law rejected in the Gesamtabstimmung",
 			vote: bill(processVote(c, "31954", "20230049", typeFederalCouncil, "Gesamtabstimmung", "abgelehnt", "",
 				"Annahme der Vorlage", "Ablehnung der Vorlage", at(1709202687375)), 1),
-			step:      "29.02.2024 · Ablehnung in der Gesamtabstimmung (= Nichteintreten)",
+			step:      "29.02.2024 · Ablehnung in der Gesamtabstimmung",
 			voteAbout: "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
 		},
 		{
@@ -565,5 +565,59 @@ func TestProcess_OpenEndedInFrenchAndItalian(t *testing.T) {
 				t.Errorf("German in %+v", p)
 			}
 		})
+	}
+}
+
+// The Voranschlag 2027's four Gesamtabstimmungen of 03.12.2026, one per bill,
+// posted as one group: two bills rejected, two adopted. Every bill had come
+// the same way, so the card shows that path once, and this vote's step names
+// the votes rather than a verdict.
+func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
+	group := func(c *Client, business string) []votes.Vote {
+		var g []votes.Vote
+		for _, v := range []struct {
+			id                string
+			bill              int64
+			decision, yes, no string
+			ms                int64
+		}{
+			{"39162", 1, "abgelehnt", "Antrag der Mehrheit (Ablehnung der Vorlage)", "Antrag der Minderheit Kaufmann (Annahme der Vorlage)", 1796318055000},
+			{"39163", 2, "abgelehnt", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318336329},
+			{"39164", 4, "angenommen", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318431012},
+			{"39165", 5, "angenommen", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318492025},
+		} {
+			g = append(g, onBill(c, processVote(c, v.id, business, typeFederalCouncil, "Gesamtabstimmung", v.decision, "",
+				v.yes, v.no, time.UnixMilli(v.ms).In(zurich)), v.bill))
+		}
+		return g
+	}
+
+	c := newProcessClient(t)
+	p, err := c.Process(group(c, "20260041"))
+	if err != nil || p == nil || p.Validate() != nil {
+		t.Fatalf("Process = %+v, %v", p, err)
+	}
+	if last := p.Steps[len(p.Steps)-1]; last.Detail != "03.12.2026 · Gesamtabstimmungen über 4 Entwürfe" || last.State != votes.StepCurrent {
+		t.Errorf("this vote's step = %+v", last)
+	}
+	// Einfache Bundesbeschlüsse see no Schlussabstimmung, and two failed.
+	if p.Next != "" || !p.Open() {
+		t.Errorf("line = %q %q, want none", p.StatusLabel, p.Next)
+	}
+	if p.Bill != "" {
+		t.Errorf("Bill = %q, want none for votes on four bills", p.Bill)
+	}
+	if p.VoteAbout == "" {
+		t.Error("no sentence on the Gesamtabstimmung")
+	}
+
+	// The same votes, where one bill had a decision the others did not: the
+	// service's history is per bill, and one card cannot show four. This
+	// business is the recording above with that decision added.
+	c = newProcessClient(t)
+	_, err = c.Process(group(c, "29990041"))
+	var none votes.NoProcess
+	if !errors.As(err, &none) {
+		t.Errorf("Process error = %v, want no process for bills that came different ways", err)
 	}
 }

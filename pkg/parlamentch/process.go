@@ -126,7 +126,8 @@ func (c *Client) Process(group []votes.Vote) (*votes.Process, error) {
 	}
 	if p != nil {
 		p.About = typeAbout[c.language()][c.businessKind(group[0])]
-		if n, bill := c.billCounts[id], c.labels[group[0].SourceID].billNumber; n > 1 && bill > 0 {
+		// A group on several bills is about none of them in particular.
+		if n, bill := c.billCounts[id], c.labels[group[0].SourceID].billNumber; n > 1 && bill > 0 && oneBill(c, group) {
 			p.Bill = fmt.Sprintf(c.processWords().bill, bill, n)
 		}
 	}
@@ -177,6 +178,16 @@ func (c *Client) businessKind(v votes.Vote) string {
 }
 
 func none(reason string) error { return votes.NoProcess{Reason: reason} }
+
+// oneBill reports whether every vote of a group is on the same bill.
+func oneBill(c *Client, group []votes.Vote) bool {
+	for _, v := range group[1:] {
+		if c.labels[v.SourceID].billNumber != c.labels[group[0].SourceID].billNumber {
+			return false
+		}
+	}
+	return true
+}
 
 // errSeveralBills stops a business with more than one bill when the vote does
 // not say which it was on. Such a business — a Volksinitiative and its
@@ -330,6 +341,9 @@ func (c *Client) filedProcess(id int64, businessType string, v votes.Vote) (*vot
 // rules at the top. The group must be that one vote, with Ja meaning to adopt
 // the bill, so the verdict says what the vote did.
 func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process, error) {
+	if len(group) > 1 {
+		return c.overallGroupProcess(id, group)
+	}
 	if len(group) != 1 {
 		return nil, none(fmt.Sprintf("%d Abstimmungen am selben Tag (z. B. Detailberatung, Gesamtabstimmung): nur eine Schluss- oder Gesamtabstimmung allein hat eine Regel", len(group)))
 	}
@@ -378,6 +392,60 @@ func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process,
 		}
 	}
 	return p, err
+}
+
+// overallGroupProcess is the process of a business whose group is its
+// Gesamtabstimmungen on several of its bills, one each: the Voranschlag's
+// Bundesbeschlüsse on one afternoon, a law and its credit. The service keeps a
+// history per bill, so the card shows one only where every bill's is the
+// same, and this vote's step names the votes rather than a verdict, which
+// differs from bill to bill and stands on the result cards. The line that the
+// Schlussabstimmung is still ahead holds only where it holds for every bill.
+func (c *Client) overallGroupProcess(id int64, group []votes.Vote) (*votes.Process, error) {
+	seen := map[int64]bool{}
+	pending := true
+	for _, v := range group {
+		if !isOverallVote(v.Subtitle) {
+			return nil, none(fmt.Sprintf("%d Abstimmungen am selben Tag, nicht alle Gesamtabstimmungen: nur eine Schluss- oder Gesamtabstimmung allein hat eine Regel", len(group)))
+		}
+		n := c.labels[v.SourceID].billNumber
+		if n <= 0 || seen[n] {
+			return nil, none("mehrere Gesamtabstimmungen, nicht je eine über einen genannten Entwurf")
+		}
+		seen[n] = true
+		bill, err := c.billOf(id, n)
+		if err != nil {
+			return nil, err
+		}
+		if !plainMeanings[strings.ToLower(c.labels[v.SourceID].meaningYes)] || v.Decision != outcomeAdopted ||
+			(bill.BillType != billTypeLaw && bill.BillType != billTypeOrdinance) {
+			pending = false
+		}
+	}
+
+	var steps []votes.ProcessStep
+	for i, v := range group {
+		h, _, _, err := c.history(id, v)
+		if err != nil {
+			return nil, err
+		}
+		if i > 0 && !(&votes.Process{Steps: h}).Equal(&votes.Process{Steps: steps}) {
+			return nil, none("Entwürfe mit verschiedenem Verlauf: kein gemeinsamer Prozess")
+		}
+		steps = h
+	}
+	w := c.processWords()
+	steps = votes.TrimHistory(steps, votes.MaxProcessSteps-1)
+	steps = append(steps, votes.ProcessStep{
+		Label:  w.council,
+		Detail: dated(group[0].DateString(), fmt.Sprintf(w.overallVotes, len(group))),
+		State:  votes.StepCurrent,
+	})
+	p := &votes.Process{Steps: steps, VoteAbout: w.overallAbout}
+	if pending {
+		p.StatusLabel, p.Next = w.pendingHeading, w.pendingFinal
+	}
+	return p, nil
 }
 
 // The service's BillType codes for the bills whose adoption takes a
