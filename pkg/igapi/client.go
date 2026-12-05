@@ -2,6 +2,7 @@ package igapi
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,6 +25,44 @@ const (
 	// StatusExpired indicates the container has expired.
 	StatusExpired = "EXPIRED"
 )
+
+// subcodeMediaNotReady is the error_subcode Instagram gives a publish of a
+// container whose media it has not finished preparing ("Media ID is not
+// available"). It can come after the container already reports FINISHED, and
+// the same publish a few seconds later goes through.
+const subcodeMediaNotReady = 2207027
+
+// APIError is a non-200 answer from the Graph API, with the error code and
+// subcode it carried, if its body could be read.
+type APIError struct {
+	Op         string // what was being done, as in "publish container"
+	StatusCode int
+	Code       int
+	Subcode    int
+	Body       string
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("%s returned status %d: %s", e.Op, e.StatusCode, e.Body)
+}
+
+func newAPIError(op string, status int, body []byte) *APIError {
+	var parsed struct {
+		Error struct {
+			Code    int `json:"code"`
+			Subcode int `json:"error_subcode"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal(body, &parsed) // an unreadable body leaves the codes at zero
+	return &APIError{Op: op, StatusCode: status, Code: parsed.Error.Code, Subcode: parsed.Error.Subcode, Body: string(body)}
+}
+
+// IsMediaNotReady reports whether err is Instagram refusing a publish because
+// the container's media is not ready yet, which a later attempt can get past.
+func IsMediaNotReady(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.Subcode == subcodeMediaNotReady
+}
 
 // Client is an Instagram Graph API client for carousel publishing.
 type Client struct {
@@ -56,6 +95,32 @@ type idResponse struct {
 // statusResponse is the response from querying a container's status.
 type statusResponse struct {
 	StatusCode string `json:"status_code"`
+}
+
+// Media is one of the account's published media objects.
+type Media struct {
+	ID        string `json:"id"`
+	Caption   string `json:"caption"`
+	Permalink string `json:"permalink"`
+	// Children lists a carousel's items; it is empty for a single image.
+	Children struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	} `json:"children"`
+}
+
+// ImageCount is how many images the post shows: a carousel's items, or one.
+func (m Media) ImageCount() int {
+	if n := len(m.Children.Data); n > 0 {
+		return n
+	}
+	return 1
+}
+
+// mediaListResponse is the response from listing the account's media.
+type mediaListResponse struct {
+	Data []Media `json:"data"`
 }
 
 // permalinkResponse is the response from querying a media object's permalink.
@@ -176,7 +241,7 @@ func (c *Client) PublishContainer(containerID string) (string, error) {
 
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("publish container returned status %d: %s", resp.StatusCode, string(body))
+		return "", newAPIError("publish container", resp.StatusCode, body)
 	}
 
 	var result idResponse
@@ -264,4 +329,40 @@ func (c *Client) GetPermalink(mediaID string) (string, error) {
 	}
 
 	return result.Permalink, nil
+}
+
+// RecentMedia returns the account's latest published media, newest first, at
+// most limit of them. instagram_basic covers it, as it does GetPermalink, and
+// the token travels in the header for the same reason.
+func (c *Client) RecentMedia(limit int) ([]Media, error) {
+	endpoint := fmt.Sprintf("%s/%s/media", c.apiBase, c.igUserID)
+
+	req, err := http.NewRequest("GET", endpoint, nil)
+	if err != nil {
+		return nil, fmt.Errorf("creating media list request: %w", err)
+	}
+
+	q := req.URL.Query()
+	q.Set("fields", "id,caption,permalink,children{id}")
+	q.Set("limit", fmt.Sprint(limit))
+	req.URL.RawQuery = q.Encode()
+	req.Header.Set("Authorization", "Bearer "+c.accessToken)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("listing media: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("list media returned %d: %s", resp.StatusCode, string(body))
+	}
+
+	var result mediaListResponse
+	if err := json.Unmarshal(body, &result); err != nil {
+		return nil, fmt.Errorf("parsing media list response: %w", err)
+	}
+
+	return result.Data, nil
 }

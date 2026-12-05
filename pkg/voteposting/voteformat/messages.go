@@ -24,6 +24,11 @@ type Words struct {
 	Vote           string // headline without a date
 	VoteOn         string // headline before the date
 	VoteNumbered   string // fmt verb: the ordinal
+	VoteNo         string // fmt verb: the number the source publishes for a vote
+	VoteNoOn       string // fmt verb: headline of a numbered lone vote, before the date
+	OnlyFinalVotes string // why a post shows only some of a business's votes
+	OtherVote      string // the one vote of the business the post leaves out
+	OtherVotes     string // fmt verb: how many votes of the business the post leaves out
 	AuthorsBy      string // between the business type and its authors
 	ByFraktion     string // between the business type and the Fraktion that filed it
 	ByCanton       string // fmt verb: the canton that filed a Standesinitiative, after the type
@@ -45,6 +50,12 @@ type Words struct {
 	CaptionCut     string // Instagram, when the caption had to drop votes
 	CardOverview   string // fmt verb: how many votes the card lists
 	OverviewMore   string // fmt verb: how many rows the card dropped
+	NextStep       string // opens the line on what happens to a business next
+	StepSkipped    string // the process card's placeholder for one step left out
+	StepsSkipped   string // fmt verb: the same for several
+	StepDone       string // alt text: a step taken before this vote
+	StepThisVote   string // alt text: the step this vote took
+	StepOpen       string // alt text: the step still to come
 }
 
 // german is the reference: it is what every post said before there were other
@@ -70,6 +81,11 @@ var (
 		Vote:           "Abstimmung",
 		VoteOn:         "Abstimmung vom",
 		VoteNumbered:   "Abstimmung %d",
+		VoteNo:         "Nr. %s",
+		VoteNoOn:       "Abstimmung Nr. %s vom",
+		OnlyFinalVotes: "Gepostet werden nur Gesamt- und Schlussabstimmungen.",
+		OtherVote:      "Die übrige Abstimmung zu diesem Geschäft ist nicht abgebildet.",
+		OtherVotes:     "Die übrigen %d Abstimmungen zu diesem Geschäft sind nicht abgebildet.",
 		AuthorsBy:      "von",
 		ByFraktion:     "der",
 		ByCanton:       " des Kantons %s",
@@ -91,6 +107,12 @@ var (
 		CaptionCut:     "Gekürzt – weitere Teilabstimmungen im Link.",
 		CardOverview:   "%d Abstimmungen",
 		OverviewMore:   "… und %d weitere Abstimmungen",
+		NextStep:       "Nächster Schritt:",
+		StepSkipped:    "1 weiterer Schritt",
+		StepsSkipped:   "%d weitere Schritte",
+		StepDone:       "Erledigt",
+		StepThisVote:   "Diese Abstimmung",
+		StepOpen:       "Noch offen",
 	}
 	french = Words{
 		Accepted:       "Accepté",
@@ -107,6 +129,11 @@ var (
 		Vote:           "Vote",
 		VoteOn:         "Vote du",
 		VoteNumbered:   "Vote %d",
+		VoteNo:         "n° %s",
+		VoteNoOn:       "Vote n° %s du",
+		OnlyFinalVotes: "Seuls les votes sur l’ensemble et les votes finaux sont publiés.",
+		OtherVote:      "L’autre vote sur cet objet n’est pas repris.",
+		OtherVotes:     "Les %d autres votes sur cet objet ne sont pas repris.",
 		AuthorsBy:      "de",
 		ByFraktion:     "du",
 		ByCanton:       " (%s)",
@@ -128,6 +155,12 @@ var (
 		CaptionCut:     "Abrégé – autres votes dans le lien.",
 		CardOverview:   "%d votes",
 		OverviewMore:   "… et %d autres votes",
+		NextStep:       "Prochaine étape :",
+		StepSkipped:    "1 autre étape",
+		StepsSkipped:   "%d autres étapes",
+		StepDone:       "Fait",
+		StepThisVote:   "Ce vote",
+		StepOpen:       "À venir",
 	}
 	italian = Words{
 		Accepted:       "Accettato",
@@ -144,6 +177,11 @@ var (
 		Vote:           "Votazione",
 		VoteOn:         "Votazione del",
 		VoteNumbered:   "Votazione %d",
+		VoteNo:         "n. %s",
+		VoteNoOn:       "Votazione n. %s del",
+		OnlyFinalVotes: "Sono pubblicate solo le votazioni sul complesso e le votazioni finali.",
+		OtherVote:      "L’altra votazione su questo oggetto non è ripresa.",
+		OtherVotes:     "Le altre %d votazioni su questo oggetto non sono riprese.",
 		AuthorsBy:      "di",
 		ByFraktion:     "del",
 		ByCanton:       " (%s)",
@@ -165,6 +203,12 @@ var (
 		CaptionCut:     "Abbreviato – altre votazioni nel link.", //nolint:misspell // Italian
 		CardOverview:   "%d votazioni",
 		OverviewMore:   "… e altre %d votazioni",
+		NextStep:       "Prossima tappa:",
+		StepSkipped:    "1 altra tappa",
+		StepsSkipped:   "altre %d tappe",
+		StepDone:       "Svolto",
+		StepThisVote:   "Questa votazione",
+		StepOpen:       "Da svolgere",
 	}
 )
 

@@ -8,6 +8,7 @@ import (
 	"image/jpeg"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/goregular"
@@ -949,5 +950,26 @@ func TestWrapTextKeepsParagraphs(t *testing.T) {
 	got := wrapText(face, "Kurzer Titel\nJa: keine Folge geben", 2000)
 	if len(got) != 2 || got[0] != "Kurzer Titel" || got[1] != "Ja: keine Folge geben" {
 		t.Errorf("wrapText = %q", got)
+	}
+}
+
+// A card shared on its own still says which vote it is, by the numbers the
+// source's own database finds it by; a source without vote numbers prints
+// only the date.
+func TestCornerCitesTheVote(t *testing.T) {
+	v := votes.Vote{
+		Number: "33424",
+		Date:   time.Date(2026, 12, 3, 17, 14, 0, 0, time.UTC),
+		Affair: votes.Affair{Number: "26.041"},
+	}
+	if got, want := voteCorner(v, "1/4").stamp, "03.12.2026 17:14 · 26.041 · Nr. 33424"; got != want {
+		t.Errorf("vote corner = %q, want %q", got, want)
+	}
+	if got, want := dateCorner(v).stamp, "03.12.2026 · 26.041"; got != want {
+		t.Errorf("date corner = %q, want %q", got, want)
+	}
+	v.Number = ""
+	if got, want := voteCorner(v, "").stamp, "03.12.2026 17:14"; got != want {
+		t.Errorf("corner without a vote number = %q, want %q", got, want)
 	}
 }

@@ -177,6 +177,20 @@ func buildRootPost(group []votes.Vote, title string, contactMapper *contacts.Map
 
 	// Truncate title if root exceeds limit (rare, only for very long titles)
 	if weightedLen(fullText) > charLimit {
+		// The label line gives way before the title does: its tail, the
+		// Abstimmungsgegenstand, can outrun a whole post on its own. See the
+		// same step in the Bluesky formatter.
+		if subtitlePrefix != "" {
+			resultPrefix := ""
+			if len(group) == 1 && voteformat.HasVerdict(group[0]) {
+				resultPrefix = fmt.Sprintf("%s %s: ", voteformat.GetVoteResultEmoji(voteformat.Verdict(group[0])),
+					voteformat.GetVoteResultText(group[0].Language, voteformat.Verdict(group[0])))
+			}
+			keep := min(weightedLen(title), minTitleChars)
+			// "\n" after the label line, and the title's "…".
+			room := charLimit - weightedLen(header) - weightedLen(threadHint) - weightedLen(resultPrefix) - keep - 1 - weightedLen("…")
+			subtitlePrefix = voteformat.FitLabelSubject(subtitlePrefix, group, room, weightedLen, truncateText)
+		}
 		overhead := weightedLen(header) + weightedLen(threadHint) + weightedLen("…")
 		if subtitlePrefix != "" {
 			overhead += weightedLen(subtitlePrefix) + 1 // +1 for "\n"
@@ -208,8 +222,18 @@ func buildRootPost(group []votes.Vote, title string, contactMapper *contacts.Map
 		fullText = header + body + threadHint
 	}
 
+	// Last resort, for a question line or headline nothing above budgets for:
+	// a clipped root still posts, and one over the limit fails the whole run.
+	if weightedLen(fullText) > charLimit {
+		fullText = truncateText(fullText, charLimit-weightedLen("…"))
+	}
+
 	return &XPost{Text: fullText}, deferred
 }
+
+// minTitleChars is how much of the title a root keeps before the label line is
+// cut to make room for it.
+const minTitleChars = 100
 
 // buildReplyPosts creates reply posts with vote details and link.
 // Packs entries into replies (≤charLimit).
@@ -239,6 +263,11 @@ func buildReplyPosts(group []votes.Vote, signatories []string, linkLine string, 
 	for _, s := range signatories {
 		entries = append(entries, replyEntry{text: s, vote: -1})
 	}
+	// Then why the thread shows only some of the business's votes, before the
+	// first of them.
+	if sel := voteformat.SelectionLine(group); sel != "" {
+		entries = append(entries, replyEntry{text: sel, vote: -1})
+	}
 
 	for i, vote := range group {
 		counts := voteformat.CountsOf(vote)
@@ -252,32 +281,35 @@ func buildReplyPosts(group []votes.Vote, signatories []string, linkLine string, 
 			}
 			entries = append(entries, replyEntry{text: text, vote: i, starts: true})
 		} else {
-			// Multi-vote: subtitle + counts
-			voteTitle := voteformat.SubVoteLabel(vote, i, len(group))
+			// Multi-vote: subtitle + counts, the subtitle cut to what the
+			// rest of the entry leaves of a post.
+			prefix := ""
+			if voteformat.HasVerdict(vote) {
+				// Auswahl: no ✅/❌ prefix
+				prefix = voteformat.GetVoteResultEmoji(voteformat.Verdict(vote)) + " "
+			}
+			rest := "\n" + voteformat.FormatVoteCountsLong(counts)
+			voteTitle := voteformat.FitNumberedSubVoteLabel(vote, i, len(group),
+				charLimit-weightedLen(prefix+rest), weightedLen, truncateText)
 			if contactMapper != nil {
 				// A Fraktion can be named in the subtitle too: "Antrag der
 				// AL-Fraktion zu Dispositivziffer 1".
 				voteTitle = contactMapper.TagXFraktionen(voteTitle, vote.Jurisdiction)
 			}
-			heading := voteTitle // Auswahl: no ✅/❌ prefix
-			if voteformat.HasVerdict(vote) {
-				heading = voteformat.GetVoteResultEmoji(voteformat.Verdict(vote)) + " " + voteTitle
-			}
-			countsLine := voteformat.FormatVoteCountsLong(counts)
-			if weightedLen(heading+"\n"+countsLine) <= charLimit {
-				entries = append(entries, replyEntry{text: heading + "\n" + countsLine, vote: i, starts: true})
+			if heading := prefix + voteTitle; weightedLen(heading+rest) <= charLimit {
+				entries = append(entries, replyEntry{text: heading + rest, vote: i, starts: true})
 			} else {
-				// A bill title with its meaning of Ja can fill a post by
-				// itself — 25.059's decree does in French and Italian — and
-				// the packer only splits between entries. So the counts go to
-				// the next reply rather than past the limit, and the heading
-				// is cut only if it cannot fit even alone.
+				// The subtitle cannot be cut far enough when the meaning of
+				// Ja alone fills the post — 25.059's decree does in French and
+				// Italian — and the packer only splits between entries. So
+				// the counts go to the next reply rather than past the limit,
+				// and the heading is cut only if it cannot fit even alone.
 				if weightedLen(heading) > charLimit {
 					heading = truncateText(heading, charLimit-weightedLen("…"))
 				}
 				entries = append(entries,
 					replyEntry{text: heading, vote: i, starts: true},
-					replyEntry{text: countsLine, vote: i})
+					replyEntry{text: strings.TrimPrefix(rest, "\n"), vote: i})
 			}
 		}
 

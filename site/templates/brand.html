@@ -1,0 +1,30 @@
+{{define "main"}}<header class="hero">
+<img class="mark" src="{{.Root}}assets/{{.Brand.Mark}}" alt="" width="96" height="96">
+<h1>{{.Brand.Name}}</h1>
+<p class="tagline">{{.Lead}}</p>
+</header>
+{{- if .Note}}
+<p class="intro">{{.Note}}</p>
+{{- end}}
+<section>
+<h2>{{.T.Accounts}}</h2>
+<ul class="links">
+{{- range .Platforms}}
+{{- if .Chips}}
+<li><div class="card multi">
+<a class="row" href="{{.URL}}" rel="me"><strong>{{.Platform}}</strong><small>{{.Handle}}</small></a>
+<span class="chips">
+{{- range .Chips}}
+<a href="{{.URL}}" rel="me" lang="{{.Lang}}" hreflang="{{.Lang}}" title="{{.LangName}}: {{.Handle}}" aria-label="{{.LangName}}: {{.Handle}}"{{if .Current}} class="current"{{end}}>{{.Lang}}</a>
+{{- end}}
+</span>
+</div></li>
+{{- else}}
+<li><a class="card" href="{{.URL}}" rel="me">
+<span><strong>{{.Platform}}</strong><small>{{.Handle}}</small></span>
+</a></li>
+{{- end}}
+{{- end}}
+</ul>
+</section>
+{{template "support" .}}{{end}}

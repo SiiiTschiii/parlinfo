@@ -3,6 +3,7 @@ package instagram
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -184,6 +185,38 @@ func TestPlatform_RealPostFlow(t *testing.T) {
 	}
 }
 
+// Channels share one image directory and post side by side, so each one's
+// files carry its key.
+func TestPlatform_RealPostFlow_ImageNamesCarryChannel(t *testing.T) {
+	p := NewInstagramPlatform(5)
+	p.stubMode = false
+	p.sleepFunc = func(_ time.Duration) {}
+	p.waitForImagesFunc = func(_ []string) error { return nil }
+	p.SetImageNamePrefix("chparl-fr")
+
+	var uploaded, cleaned []string
+	p.uploadImagesFunc = func(images [][]byte, names []string) ([]string, error) {
+		uploaded = names
+		return make([]string, len(images)), nil
+	}
+	p.createSingleImageContainerFunc = func(_, _ string) (string, error) { return "c", nil }
+	p.pollContainerStatusFunc = func(_ string) (string, error) { return igapi.StatusFinished, nil }
+	p.publishContainerFunc = func(_ string) (string, error) { return "m", nil }
+	p.getPermalinkFunc = func(_ string) (string, error) { return "https://example.com/p", nil }
+	p.cleanupImagesFunc = func(names []string) error { cleaned = names; return nil }
+
+	content := &InstagramContent{Images: [][]byte{{0xFF}}, Caption: "c"}
+	if _, _, err := p.Post(content); err != nil {
+		t.Fatalf("Post: %v", err)
+	}
+	if len(uploaded) != 1 || !strings.HasPrefix(uploaded[0], "chparl-fr_carousel_") {
+		t.Errorf("uploaded %v, want one name starting chparl-fr_carousel_", uploaded)
+	}
+	if len(cleaned) != 1 || cleaned[0] != uploaded[0] {
+		t.Errorf("cleaned up %v, want %v", cleaned, uploaded)
+	}
+}
+
 // TestPlatform_RealPostFlow_PermalinkError covers a lookup failing after the
 // media is live: the post must still count as published, or the next run would
 // publish it a second time, and the media ID is kept so the post can be found.
@@ -340,3 +373,231 @@ func TestPlatform_NewWithCredentials(t *testing.T) {
 }
 
 var errTest = fmt.Errorf("test error")
+
+// newDuplicateTestPlatform wires a real-mode platform whose every step
+// succeeds, with recent media and the publish outcome left to the test.
+func newDuplicateTestPlatform(t *testing.T, recent func() ([]igapi.Media, error), publish func() (string, error)) (*InstagramPlatform, *int) {
+	t.Helper()
+	p := NewInstagramPlatform(5)
+	p.stubMode = false
+	p.sleepFunc = func(_ time.Duration) {}
+	p.waitForImagesFunc = func(_ []string) error { return nil }
+	uploads := 0
+	p.uploadImagesFunc = func(images [][]byte, _ []string) ([]string, error) {
+		uploads++
+		return make([]string, len(images)), nil
+	}
+	p.createSingleImageContainerFunc = func(_, _ string) (string, error) { return "c", nil }
+	p.createMediaContainerFunc = func(_ string) (string, error) { return "child", nil }
+	p.createCarouselContainerFunc = func(_ []string, _ string) (string, error) { return "c", nil }
+	p.pollContainerStatusFunc = func(_ string) (string, error) { return igapi.StatusFinished, nil }
+	p.publishContainerFunc = func(_ string) (string, error) { return publish() }
+	p.getPermalinkFunc = func(_ string) (string, error) { return "https://www.instagram.com/p/New/", nil }
+	p.recentMediaFunc = func(limit int) ([]igapi.Media, error) {
+		if limit != recentMediaChecked {
+			t.Errorf("listed %d media, want %d", limit, recentMediaChecked)
+		}
+		return recent()
+	}
+	p.cleanupImagesFunc = func(_ []string) error { return nil }
+	return p, &uploads
+}
+
+var errBlocked = errors.New(`publish container returned status 403: {"error":{"code":4,"error_subcode":2207051}}`)
+
+// A vote whose caption is already on the account was published by an earlier
+// run that logged it as failed. It is logged now, and not posted again.
+func TestPlatform_SkipsCaptionAlreadyOnAccount(t *testing.T) {
+	content := &InstagramContent{Images: [][]byte{{0xFF}}, Caption: "🗳️ Vote\n\nMotion X"}
+	p, uploads := newDuplicateTestPlatform(t,
+		func() ([]igapi.Media, error) {
+			return []igapi.Media{
+				{ID: "other", Caption: "🗳️ Vote\n\nMotion Y"},
+				{ID: "m1", Caption: "🗳️ Vote\r\n\r\nMotion X\n", Permalink: "https://www.instagram.com/p/Old/"},
+			}, nil
+		},
+		func() (string, error) { t.Error("published a caption already on the account"); return "", nil })
+
+	post, shouldContinue, err := p.Post(content)
+	if err != nil {
+		t.Fatalf("Post: %v", err)
+	}
+	if want := (votelog.PostRef{ID: "m1", URL: "https://www.instagram.com/p/Old/"}); post != want {
+		t.Errorf("ref %+v, want %+v", post, want)
+	}
+	if *uploads != 0 {
+		t.Errorf("uploaded images %d time(s), want none", *uploads)
+	}
+	if !shouldContinue {
+		t.Error("a post found on the account must not use up the run's limit")
+	}
+}
+
+// Instagram answered the publish with a 403 and published anyway: the post
+// counts, so the vote is logged and the next run does not post it again.
+func TestPlatform_PublishErrorButPostIsLive(t *testing.T) {
+	content := &InstagramContent{Images: [][]byte{{0xFF}}, Caption: "caption"}
+	published := false
+	p, _ := newDuplicateTestPlatform(t,
+		func() ([]igapi.Media, error) {
+			if !published {
+				return nil, nil
+			}
+			return []igapi.Media{{ID: "m2", Caption: "caption", Permalink: "https://www.instagram.com/p/Live/"}}, nil
+		},
+		func() (string, error) { published = true; return "", errBlocked })
+
+	post, _, err := p.Post(content)
+	if err != nil {
+		t.Fatalf("a publish that went out must not fail: %v", err)
+	}
+	if want := (votelog.PostRef{ID: "m2", URL: "https://www.instagram.com/p/Live/"}); post != want {
+		t.Errorf("ref %+v, want %+v", post, want)
+	}
+}
+
+// The votes of a group that arrive after it was posted share its headline and
+// links; the image count keeps them from passing for the earlier post.
+func TestPlatform_LaterVotesOfPostedGroupStillPost(t *testing.T) {
+	content := &InstagramContent{Images: [][]byte{{0xFF}, {0xFF}}, Caption: "🗳️ Vote du 01.10.2026\n\nhttps://example.com/a"}
+	var earlier igapi.Media
+	earlier.ID, earlier.Caption = "m1", content.Caption
+	for range 3 {
+		earlier.Children.Data = append(earlier.Children.Data, struct {
+			ID string `json:"id"`
+		}{"c"})
+	}
+	p, uploads := newDuplicateTestPlatform(t,
+		func() ([]igapi.Media, error) { return []igapi.Media{earlier}, nil },
+		func() (string, error) { return "m2", nil })
+
+	post, _, err := p.Post(content)
+	if err != nil {
+		t.Fatalf("Post: %v", err)
+	}
+	if post.ID != "m2" || *uploads != 1 {
+		t.Errorf("posted %+v after %d upload(s), want a new post", post, *uploads)
+	}
+}
+
+// A publish error with nothing on the account is a real failure.
+func TestPlatform_PublishErrorAndNoPost(t *testing.T) {
+	content := &InstagramContent{Images: [][]byte{{0xFF}}, Caption: "caption"}
+	p, _ := newDuplicateTestPlatform(t,
+		func() ([]igapi.Media, error) { return nil, nil },
+		func() (string, error) { return "", errBlocked })
+	if _, _, err := p.Post(content); !errors.Is(err, errBlocked) {
+		t.Fatalf("Post error = %v, want the publish error", err)
+	}
+}
+
+// When the account cannot be checked, posting could duplicate, so it fails.
+func TestPlatform_RecentMediaErrorFailsBeforePosting(t *testing.T) {
+	content := &InstagramContent{Images: [][]byte{{0xFF}}, Caption: "caption"}
+	p, uploads := newDuplicateTestPlatform(t,
+		func() ([]igapi.Media, error) { return nil, errors.New("graph api down") },
+		func() (string, error) { t.Error("published without checking the account"); return "", nil })
+
+	if _, _, err := p.Post(content); err == nil {
+		t.Fatal("expected an error")
+	}
+	if *uploads != 0 {
+		t.Errorf("uploaded images %d time(s), want none", *uploads)
+	}
+}
+
+// The key ignores what changes between runs and keeps what tells groups apart.
+func TestCaptionKey(t *testing.T) {
+	const link = "🔗 https://www.parlament.ch/fr/geschaeft?AffairId=20253314"
+	posted := "🗳️ Conseil national | Vote du 01.10.2026 (12:53)\n\nMotion X @someone\n63 Oui\n\n➡️ Next: Conseil des Etats\n\n" + link
+	for name, tc := range map[string]struct {
+		caption string
+		same    bool
+	}{
+		"same caption":               {posted, true},
+		"CRLF and trailing space":    {strings.ReplaceAll(posted, "\n", "\r\n") + "  ", true},
+		"tags and next step changed": {"🗳️ Conseil national | Vote du 01.10.2026 (12:53)\n\nMotion X\n63 Oui\n\n" + link, true},
+		"body cut for length":        {"🗳️ Conseil national | Vote du 01.10.2026 (12:53)\n\nMot…\nℹ️ cut\n" + link, true},
+		"other vote, same business":  {"🗳️ Conseil national | Vote du 01.10.2026 (12:54)\n\nMotion X\n\n" + link, false},
+		"same time, other business":  {"🗳️ Conseil national | Vote du 01.10.2026 (12:53)\n\nMotion Y\n\n🔗 https://www.parlament.ch/fr/geschaeft?AffairId=20253408", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := captionKey(tc.caption) == captionKey(posted); got != tc.same {
+				t.Errorf("same key = %v, want %v", got, tc.same)
+			}
+		})
+	}
+}
+
+// errNotReady is Instagram's answer of 15.11.2026 to a publish of a container
+// that had reported FINISHED.
+var errNotReady error = &igapi.APIError{Op: "publish container", StatusCode: 400, Code: 9007, Subcode: 2207027}
+
+// A publish refused as not ready goes through on a later attempt, with a wait
+// between attempts.
+func TestPlatform_RetriesPublishWhileMediaNotReady(t *testing.T) {
+	content := &InstagramContent{Images: [][]byte{{0xFF}}, Caption: "caption"}
+	attempts := 0
+	p, _ := newDuplicateTestPlatform(t,
+		func() ([]igapi.Media, error) { return nil, nil },
+		func() (string, error) {
+			attempts++
+			if attempts < 3 {
+				return "", errNotReady
+			}
+			return "media_ok", nil
+		})
+	sleeps := 0
+	p.sleepFunc = func(_ time.Duration) { sleeps++ }
+
+	post, _, err := p.Post(content)
+	if err != nil {
+		t.Fatalf("Post: %v", err)
+	}
+	if post.ID != "media_ok" {
+		t.Errorf("media ID %q, want media_ok", post.ID)
+	}
+	if attempts != 3 {
+		t.Errorf("published %d time(s), want 3", attempts)
+	}
+	if sleeps < 2 {
+		t.Errorf("waited %d time(s) between attempts, want at least 2", sleeps)
+	}
+}
+
+// A container that never becomes ready stops after publishAttempts and the
+// error stands, so the vote stays unlogged for the next run.
+func TestPlatform_GivesUpWhenMediaNeverReady(t *testing.T) {
+	content := &InstagramContent{Images: [][]byte{{0xFF}}, Caption: "caption"}
+	attempts := 0
+	p, _ := newDuplicateTestPlatform(t,
+		func() ([]igapi.Media, error) { return nil, nil },
+		func() (string, error) { attempts++; return "", errNotReady })
+
+	post, _, err := p.Post(content)
+	if !igapi.IsMediaNotReady(err) {
+		t.Fatalf("error %v, want the not-ready error", err)
+	}
+	if post != (votelog.PostRef{}) {
+		t.Errorf("ref %+v, want none", post)
+	}
+	if attempts != publishAttempts {
+		t.Errorf("published %d time(s), want %d", attempts, publishAttempts)
+	}
+}
+
+// Any other publish error is not retried.
+func TestPlatform_DoesNotRetryOtherPublishErrors(t *testing.T) {
+	content := &InstagramContent{Images: [][]byte{{0xFF}}, Caption: "caption"}
+	attempts := 0
+	p, _ := newDuplicateTestPlatform(t,
+		func() ([]igapi.Media, error) { return nil, nil },
+		func() (string, error) { attempts++; return "", errBlocked })
+
+	if _, _, err := p.Post(content); err == nil {
+		t.Fatal("expected an error")
+	}
+	if attempts != 1 {
+		t.Errorf("published %d time(s), want 1", attempts)
+	}
+}

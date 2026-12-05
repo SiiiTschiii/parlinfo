@@ -169,6 +169,22 @@ func buildRootPost(group []votes.Vote, title string) (*BlueskyPost, []votes.Auth
 
 	// Truncate title if root exceeds limit (rare, only for very long titles)
 	if graphemeLen(fullText) > maxGraphemes {
+		// The label line gives way before the title does. Its tail is the
+		// Abstimmungsgegenstand, which on a federal Gesamtabstimmung can run to
+		// 300 graphemes on its own ("Vote sur l'ensemble: Arrêté fédéral
+		// concernant …", 25.052) — left whole, it left the title no room at all
+		// and the root went to the API at nearly twice the limit.
+		if subtitlePrefix != "" {
+			resultPrefix := ""
+			if len(group) == 1 && voteformat.HasVerdict(group[0]) {
+				resultPrefix = fmt.Sprintf("%s %s: ", voteformat.GetVoteResultEmoji(voteformat.Verdict(group[0])),
+					voteformat.GetVoteResultText(group[0].Language, voteformat.Verdict(group[0])))
+			}
+			keep := min(graphemeLen(title), minTitleGraphemes)
+			// "\n" after the label line, and the title's "…".
+			room := maxGraphemes - graphemeLen(header) - graphemeLen(threadHint) - graphemeLen(resultPrefix) - keep - 2
+			subtitlePrefix = voteformat.FitLabelSubject(subtitlePrefix, group, room, graphemeLen, truncateText)
+		}
 		overhead := graphemeLen(header) + graphemeLen(threadHint) + 1 // 1 for "…"
 		if subtitlePrefix != "" {
 			overhead += graphemeLen(subtitlePrefix) + 1 // +1 for "\n"
@@ -201,8 +217,18 @@ func buildRootPost(group []votes.Vote, title string) (*BlueskyPost, []votes.Auth
 		fullText = header + body + threadHint
 	}
 
+	// Last resort, for a question line or headline nothing above budgets for:
+	// a clipped root still posts, and one over the limit fails the whole run.
+	if graphemeLen(fullText) > maxGraphemes {
+		fullText = truncateText(fullText, maxGraphemes-1)
+	}
+
 	return &BlueskyPost{Text: fullText}, deferred
 }
+
+// minTitleGraphemes is how much of the title a root keeps before the label line
+// is cut to make room for it.
+const minTitleGraphemes = 100
 
 // buildReplyPosts creates reply posts with vote details and link.
 // Packs entries into replies (≤300 graphemes).
@@ -233,6 +259,11 @@ func buildReplyPosts(group []votes.Vote, signatories []string, linkLine string, 
 	for _, s := range signatories {
 		entries = append(entries, replyEntry{text: s, vote: -1})
 	}
+	// Then why the thread shows only some of the business's votes, before the
+	// first of them.
+	if sel := voteformat.SelectionLine(group); sel != "" {
+		entries = append(entries, replyEntry{text: sel, vote: -1})
+	}
 
 	for i, vote := range group {
 		var entry strings.Builder
@@ -247,16 +278,17 @@ func buildReplyPosts(group []votes.Vote, signatories []string, linkLine string, 
 			}
 			entry.WriteString(voteformat.FormatVoteCounts(counts))
 		} else {
-			// Multi-vote: subtitle + counts
-			voteTitle := voteformat.SubVoteLabel(vote, i, len(group))
-			if !voteformat.HasVerdict(vote) {
+			// Multi-vote: subtitle + counts, the subtitle cut to what the
+			// rest of the entry leaves of a post.
+			prefix := ""
+			if voteformat.HasVerdict(vote) {
 				// Auswahl: no ✅/❌ prefix
-				entry.WriteString(fmt.Sprintf("%s\n", voteTitle))
-			} else {
-				voteEmoji := voteformat.GetVoteResultEmoji(voteformat.Verdict(vote))
-				entry.WriteString(fmt.Sprintf("%s %s\n", voteEmoji, voteTitle))
+				prefix = voteformat.GetVoteResultEmoji(voteformat.Verdict(vote)) + " "
 			}
-			entry.WriteString(voteformat.FormatVoteCounts(counts))
+			rest := "\n" + voteformat.FormatVoteCounts(counts)
+			voteTitle := voteformat.FitNumberedSubVoteLabel(vote, i, len(group),
+				maxGraphemes-graphemeLen(prefix+rest), graphemeLen, truncateText)
+			entry.WriteString(prefix + voteTitle + rest)
 		}
 
 		entries = append(entries, replyEntry{text: entry.String(), vote: i, starts: true})

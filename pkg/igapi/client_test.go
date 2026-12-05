@@ -2,6 +2,7 @@ package igapi
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -311,5 +312,99 @@ func TestGET_TransportErrorOmitsToken(t *testing.T) {
 				t.Errorf("error leaks the access token: %v", err)
 			}
 		})
+	}
+}
+
+func TestRecentMedia(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/ig_user_1/media" {
+			t.Errorf("expected path /ig_user_1/media, got %s", r.URL.Path)
+		}
+		if got := r.URL.Query().Get("fields"); got != "id,caption,permalink,children{id}" {
+			t.Errorf("unexpected fields %q", got)
+		}
+		if got := r.URL.Query().Get("limit"); got != "10" {
+			t.Errorf("expected limit=10, got %q", got)
+		}
+		if r.URL.Query().Has("access_token") {
+			t.Error("access token sent in the query string")
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer tok123" {
+			t.Errorf("expected Authorization: Bearer tok123, got %q", got)
+		}
+		_, _ = w.Write([]byte(`{"data":[{"id":"m1","caption":"hello","permalink":"https://www.instagram.com/p/A/","children":{"data":[{"id":"c1"},{"id":"c2"}]}},{"id":"m2","caption":"single"}],"paging":{}}`))
+	}))
+	defer server.Close()
+
+	client := NewClient("ig_user_1", "tok123")
+	client.SetAPIBase(server.URL)
+
+	media, err := client.RecentMedia(10)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(media) != 2 {
+		t.Fatalf("got %d media, want 2", len(media))
+	}
+	if m := media[0]; m.ID != "m1" || m.Caption != "hello" || m.Permalink != "https://www.instagram.com/p/A/" || m.ImageCount() != 2 {
+		t.Errorf("carousel parsed as %+v (%d images)", m, m.ImageCount())
+	}
+	if n := media[1].ImageCount(); n != 1 {
+		t.Errorf("single image counted as %d", n)
+	}
+}
+
+func TestRecentMedia_Error(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"error":{}}`))
+	}))
+	defer server.Close()
+
+	client := NewClient("ig_user_1", "tok123")
+	client.SetAPIBase(server.URL)
+
+	if _, err := client.RecentMedia(10); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+// A refused publish keeps its old message and carries the codes from the body,
+// so the not-ready answer can be told apart.
+func TestPublishContainer_ErrorCarriesSubcode(t *testing.T) {
+	const body = `{"error":{"message":"Media ID is not available","code":9007,"type":"OAuthException","error_subcode":2207027,"is_transient":false}}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(body))
+	}))
+	defer server.Close()
+
+	client := NewClient("ig_user_1", "tok123")
+	client.SetAPIBase(server.URL)
+
+	_, err := client.PublishContainer("carousel_1")
+	if !IsMediaNotReady(err) {
+		t.Fatalf("IsMediaNotReady(%v) = false, want true", err)
+	}
+	if want := "publish container returned status 400: " + body; err.Error() != want {
+		t.Errorf("message %q, want %q", err.Error(), want)
+	}
+}
+
+func TestIsMediaNotReady(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"nil", nil, false},
+		{"plain error", errors.New("2207027"), false},
+		{"blocked", newAPIError("publish container", 403, []byte(`{"error":{"code":4,"error_subcode":2207051}}`)), false},
+		{"unreadable body", newAPIError("publish container", 500, []byte(`oops`)), false},
+		{"wrapped not ready", fmt.Errorf("publishing: %w", newAPIError("publish container", 400, []byte(`{"error":{"code":9007,"error_subcode":2207027}}`))), true},
+	} {
+		if got := IsMediaNotReady(tc.err); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }

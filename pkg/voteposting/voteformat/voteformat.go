@@ -106,16 +106,26 @@ func IsDecisionConsistent(decision string, ja, nein *int) bool {
 // PARIS adapter never fills Affair.Type, so its posts keep exactly the line they
 // had.
 func GroupPrefixLine(group []votes.Vote) string {
+	return prefixLine(group, true)
+}
+
+// prefixLine is GroupPrefixLine, with the business number (see CitedAffair)
+// when cite is set. The vote card leaves it out, because its corner prints it.
+func prefixLine(group []votes.Vote, cite bool) string {
 	if len(group) == 0 {
 		return ""
 	}
 
-	prefix := strings.TrimSpace(group[0].Affair.Type)
+	typ := strings.TrimSpace(group[0].Affair.Type)
+	prefix := typ
+	if number := CitedAffair(group[0]); cite && number != "" {
+		prefix = strings.TrimSpace(prefix + " " + number)
+	}
 
 	// Only alongside the type, which is where the "von" attaches: the two
 	// arrive from the same call, and "von Marc Bourgeois (FDP)" standing on its
 	// own would read as a sentence with its subject missing.
-	if prefix != "" {
+	if typ != "" {
 		if authors := AuthorList(LeadAuthors(group[0].Affair.Authors), 0, groupLanguage(group)); authors != "" {
 			prefix += " " + byPhrase(groupLanguage(group), authors)
 		} else if fraktion := strings.TrimSpace(group[0].Affair.Fraktion); fraktion != "" {
@@ -146,6 +156,29 @@ func GroupPrefixLine(group []votes.Vote) string {
 		}
 	}
 	return prefix
+}
+
+// FitLabelSubject cuts the Abstimmungsgegenstand at the end of a label line
+// until the line fits room, as measured. Nothing before it is touched: the
+// type and the authors lead the line, and a cut among them would drop a name
+// that was never deferred to the thread — or, once a platform has tagged them,
+// split a handle in half. When even the bare line is too long, it is returned
+// whole and the caller's other truncation takes the overrun.
+//
+// truncate cuts a string to n and appends "…", which is measured here.
+func FitLabelSubject(line string, group []votes.Vote, room int, measure func(string) int, truncate func(string, int) string) string {
+	if measure(line) <= room || len(group) != 1 {
+		return line
+	}
+	sub := singleVoteSubtitle(group[0].Subtitle)
+	if sub == "" || !strings.HasSuffix(line, sub) {
+		return line
+	}
+	head := strings.TrimSuffix(line, sub)
+	if left := room - measure(head) - measure("…"); left > 0 {
+		return head + truncate(sub, left)
+	}
+	return strings.TrimSuffix(head, " · ")
 }
 
 // AuthorList renders who filed a business as prose in the post's language:
@@ -188,12 +221,18 @@ func AuthorList(authors []votes.Author, max int, l votes.Language) string {
 	}
 }
 
-// GroupPrefixLineCapped is GroupPrefixLine with at most max authors named.
+// GroupPrefixLineCapped is the vote card's label line: GroupPrefixLine with at
+// most max authors named, and without the business number, which the card
+// prints in its corner.
 //
-// Only the vote card uses it, and only after the font ladder has run out: the
+// The card caps the authors only after the font ladder has run out: the
 // subject of the vote is what a reader cannot do without, so it is the last
 // thing to give way.
 func GroupPrefixLineCapped(group []votes.Vote, max int) string {
+	return cappedPrefixLine(group, max, false)
+}
+
+func cappedPrefixLine(group []votes.Vote, max int, cite bool) string {
 	if len(group) == 0 {
 		return ""
 	}
@@ -202,7 +241,7 @@ func GroupPrefixLineCapped(group []votes.Vote, max int) string {
 	l := groupLanguage(group)
 	full := AuthorList(LeadAuthors(capped[0].Affair.Authors), 0, l)
 	short := AuthorList(LeadAuthors(capped[0].Affair.Authors), max, l)
-	line := GroupPrefixLine(capped)
+	line := prefixLine(capped, cite)
 	if full == "" || full == short {
 		return line
 	}
@@ -253,7 +292,7 @@ func FitAuthorPrefix(group []votes.Vote, available int, measure func(string) int
 	}
 
 	for n := len(authors) - 1; n >= 1; n-- {
-		if line := GroupPrefixLineCapped(group, n); measure(line) <= available {
+		if line := cappedPrefixLine(group, n, true); measure(line) <= available {
 			return line, authors[n:]
 		}
 	}
@@ -961,6 +1000,9 @@ func PostHeadline(group []votes.Vote) string {
 		if votes.IsWahlgeschaeftGroup(group) {
 			return prefix + "Wahlgeschäft"
 		}
+		if len(group) == 1 && group[0].Number != "" {
+			return prefix + W(groupLanguage(group)).Vote + " " + VoteNumber(group[0])
+		}
 		return prefix + W(groupLanguage(group)).Vote
 	}
 	// A Wahlgeschäft post reports no vote, so it is not labelled as one, and it
@@ -971,11 +1013,99 @@ func PostHeadline(group []votes.Vote) string {
 		return prefix + "Wahlgeschäft vom " + FormatVoteDate(group[0].Date)
 	}
 
-	headline := prefix + W(groupLanguage(group)).VoteOn + " " + FormatVoteDate(group[0].Date)
+	on := W(groupLanguage(group)).VoteOn
+	if len(group) == 1 && group[0].Number != "" {
+		// A lone vote's number goes where a reader looks for which vote this
+		// is; a group's votes each carry theirs in their own label.
+		on = fmt.Sprintf(W(groupLanguage(group)).VoteNoOn, group[0].Number)
+	}
+	headline := prefix + on + " " + FormatVoteDate(group[0].Date)
 	if len(group) == 1 {
 		headline += clockSuffix(group[0].Date)
 	}
 	return headline
+}
+
+// CitedAffair is the business number a post prints, or "" for a vote from a
+// source that publishes no vote number. The two are printed together or not at
+// all: they are how the source itself cites a vote, and a business number
+// alone points at a hundred of them. See votes.Vote.Number.
+func CitedAffair(v votes.Vote) string {
+	if v.Number == "" {
+		return ""
+	}
+	return strings.TrimSpace(v.Affair.Number)
+}
+
+// VoteNumber is "Nr. 33424", in the vote's language, or "" for a vote the
+// source does not number.
+func VoteNumber(v votes.Vote) string {
+	if v.Number == "" {
+		return ""
+	}
+	return fmt.Sprintf(W(v.Language).VoteNo, v.Number)
+}
+
+// NumberedSubVoteLabel is SubVoteLabel with the vote's number appended, for
+// text that lists a group's votes: "Gesamtabstimmung (Nr. 33424)". The number
+// is what a reader looks the vote up by in the source's own database, where a
+// business can hold a hundred votes under the same Subject. The cards print
+// it in their corner instead.
+func NumberedSubVoteLabel(v votes.Vote, index, groupSize int) string {
+	label := SubVoteLabel(v, index, groupSize)
+	if n := VoteNumber(v); n != "" {
+		label += " (" + n + ")"
+	}
+	return label
+}
+
+// FitNumberedSubVoteLabel is NumberedSubVoteLabel for an entry with room
+// left for it, as the platform measures it. Where the label fits and the
+// number would push it over, the label is cut to make room: a post past its
+// platform's limit is refused rather than cut, and the number is the part a
+// reader looks the vote up by. A label that does not fit even without the
+// number is left to the caller, as it was before there were numbers.
+//
+// truncate cuts a string to n and appends "…", which is measured here.
+func FitNumberedSubVoteLabel(v votes.Vote, index, groupSize, room int, measure func(string) int, truncate func(string, int) string) string {
+	full := NumberedSubVoteLabel(v, index, groupSize)
+	label := SubVoteLabel(v, index, groupSize)
+	if measure(full) <= room || measure(label) > room {
+		return full
+	}
+	suffix := strings.TrimPrefix(full, label)
+	left := room - measure(suffix) - measure("…")
+	if left <= 0 {
+		return full
+	}
+	return truncate(label, left) + suffix
+}
+
+// SelectionLine says that a post shows only some of the votes the chamber took
+// on its business, and how many it leaves out: "Gepostet werden nur Gesamt- und
+// Schlussabstimmungen. Die übrigen 101 Abstimmungen zu diesem Geschäft sind
+// nicht abgebildet." Empty when the source does not count them, or when the post
+// leaves none out.
+//
+// A budget debate takes over a hundred votes and the post shows the last four.
+// A reader who opens the vote database and finds the rest has otherwise no way
+// to tell why these four were chosen, or whether the others were lost.
+//
+// Only the Nationalrat adapter counts, and only for votes it selected by their
+// Subject, which is what makes the first sentence true.
+func SelectionLine(group []votes.Vote) string {
+	if len(group) == 0 || group[0].Affair.VoteCount == 0 {
+		return ""
+	}
+	others := group[0].Affair.VoteCount - len(group)
+	if others <= 0 {
+		return ""
+	}
+	w := W(groupLanguage(group))
+	if others == 1 {
+		return w.OnlyFinalVotes + " " + w.OtherVote
+	}
+	return w.OnlyFinalVotes + " " + fmt.Sprintf(w.OtherVotes, others)
 }
 
 // Link is one entry of a post's trailing link block: where it goes, and what to

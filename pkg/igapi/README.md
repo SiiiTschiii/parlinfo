@@ -110,7 +110,18 @@ so treat that as a last resort.
 - Add permissions: `instagram_basic`, `instagram_content_publish`, `pages_read_engagement`, `pages_show_list`, `business_management`, `pages_manage_posts`
   — the Explorer lists `pages_manage_posts` only once the app allows it; see
   [Facebook setup, 1a](../fbapi/README.md#1a-allow-the-permission-in-the-app)
-- Click **Generate Access Token** and authorize
+- Click **Generate Access Token** and authorize. In the dialog that asks which
+  Pages and Instagram accounts the app may use, choose **Edit previous
+  settings** if offered and tick **every** Page and account the bot posts
+  for — ZueriRatsinfo, CH Parl Info and its French and Italian Pages — not only
+  the one you are setting up.
+
+Every channel's Page token is derived from this one Facebook login. Authorizing
+the app again, even to add one new Page, can end the session the others came
+from: their runs then fail with code 190, subcode 460, though no password
+changed. So after this step, refresh every channel's token, not only the one
+you came for — [step 5](#5-update-the-github-actions-secret) has a command for
+all of them.
 
 Copy the token it prints and export it:
 
@@ -182,6 +193,26 @@ fi
 Or paste it by hand under **GitHub → Settings → Secrets and variables → Actions**.
 For local runs, set the same value in `.env`.
 
+**Every channel at once.** After a new login (step 2), refresh all of them from
+the same `FB_LONG_TOKEN`. The channels are the repository's
+`<CHANNEL>_IG_ACCESS_TOKEN` secrets, so a new channel is covered once it has
+one. Each Page's token is asked for by its ID, from `<CHANNEL>_FB_PAGE_ID`, and
+stored only if Meta confirms it is a valid Page token that does not expire. A
+channel without a Page ID (Instagram only) or without a valid token is named,
+and its secret left alone:
+
+```bash
+for c in $(gh secret list --json name -q '.[].name | select(endswith("_IG_ACCESS_TOKEN")) | rtrimstr("_IG_ACCESS_TOKEN")'); do
+  page=$(gh variable get "${c}_FB_PAGE_ID" 2>/dev/null)
+  if [ -z "$page" ]; then echo "$c: no ${c}_FB_PAGE_ID; refresh it by hand (steps 4 and 5)" >&2; continue; fi
+  t=$(curl -s "https://graph.facebook.com/v25.0/$page?fields=access_token&access_token=$FB_LONG_TOKEN" | jq -r '.access_token // empty')
+  ok=$(curl -s "https://graph.facebook.com/v25.0/debug_token?input_token=$t&access_token=$t" | jq -r '.data | .is_valid == true and .type == "PAGE" and .expires_at == 0')
+  if [ "$ok" = true ]; then gh secret set "${c}_IG_ACCESS_TOKEN" --body "$t"; else echo "$c: no valid Page token for Page $page; secret left alone" >&2; fi
+done
+```
+
+A channel named for its Page was not ticked in step 2: go back and tick it.
+
 **Ref**: https://developers.facebook.com/docs/facebook-login/guides/access-tokens/get-long-lived
 
 ### Environment Variables
@@ -194,10 +225,13 @@ Names are channel-scoped — the `zurich` channel reads `ZURICH_IG_USER_ID`.
 | `<CHANNEL>_IG_ACCESS_TOKEN`  | Long-lived Page access token                                   |
 | `<CHANNEL>_IMAGE_HOST_REPO`  | `owner/name` of the repo serving the images (see below)        |
 | `<CHANNEL>_IMAGE_HOST_TOKEN` | Token with Contents read/write on that repo                    |
+| `<CHANNEL>_IMAGE_HOST_BASE_URL` | Optional. Where that repo's `gh-pages` branch is served, e.g. `https://parlinfo.ch` |
 
 ### Image Hosting
 
 The last two are a **GitHub** repo and a **GitHub** token, despite serving Instagram: the Graph API fetches carousel images by URL rather than accepting an upload, so each image is committed to the `gh-pages` branch of `IMAGE_HOST_REPO`, published by GitHub Pages, and deleted once the post is live.
+
+`IMAGE_HOST_BASE_URL` is the address Instagram is told to fetch from. Unset, it is `https://<owner>.github.io/<name>`. Once the Pages site has a custom domain GitHub answers that address with a redirect, so the workflows set the domain here instead (the `IMAGE_HOST_BASE_URL` repository variable, `https://parlinfo.ch` by default). The same branch also carries the parlinfo.ch site, published by [`site.yml`](../../.github/workflows/site.yml), which leaves `ig-images/` alone.
 
 `IMAGE_HOST_TOKEN` needs **Contents read/write** on that repo.
 
@@ -321,7 +355,11 @@ invalidates sessions on its own initiative.
 
 The fix is to regenerate, starting from
 [step 2](#2-generate-a-short-lived-user-token) — the App ID and Secret from
-step 1 are unaffected — and to update `ZURICH_IG_ACCESS_TOKEN`.
+step 1 are unaffected — and to refresh **every** channel's token with the
+command at the end of [step 5](#5-update-the-github-actions-secret), not only
+the failing one: they share the login, and the others are invalid too even if
+their runs are still green because they had nothing to post. Authorizing the
+app again for a new Page is a common cause, as well as a password change.
 
 Neighbouring subcodes under code 190 point elsewhere: `463` is an expired
 token and `467` an invalid one, both of which suggest a *user* token was stored

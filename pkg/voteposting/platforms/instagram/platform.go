@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/siiitschiii/parlinfo/pkg/contacts"
@@ -22,6 +23,13 @@ const (
 	pagesDeploymentPollInterval = 10 * time.Second
 	// pagesDeploymentTimeout is the maximum time to wait for GitHub Pages deployment.
 	pagesDeploymentTimeout = 6 * time.Minute
+	// recentMediaChecked is how many of the account's latest posts are searched
+	// for a caption before publishing it. The bot posts at most a few votes per
+	// run, so a post that went out despite an error is among the newest.
+	recentMediaChecked = 10
+	// publishAttempts bounds the publishes of one container while Instagram
+	// answers that its media is not ready, pollInterval apart.
+	publishAttempts = 4
 )
 
 // CreateMediaContainerFunc is the signature for creating an IG media container.
@@ -38,6 +46,9 @@ type PollContainerStatusFunc func(containerID string) (string, error)
 
 // GetPermalinkFunc is the signature for looking up a published media's URL.
 type GetPermalinkFunc func(mediaID string) (string, error)
+
+// RecentMediaFunc is the signature for listing the account's latest media.
+type RecentMediaFunc func(limit int) ([]igapi.Media, error)
 
 // UploadImagesFunc is the signature for uploading images to hosting.
 type UploadImagesFunc func(images [][]byte, names []string) ([]string, error)
@@ -56,6 +67,8 @@ type InstagramPlatform struct {
 	imageHoster    *igapi.ImageHoster
 	contactMapper  *contacts.Mapper
 	stubMode       bool // true when no credentials are configured
+	// imageNamePrefix starts every hosted image's file name; see SetImageNamePrefix.
+	imageNamePrefix string
 
 	// Injectable functions for testing
 	createMediaContainerFunc       CreateMediaContainerFunc
@@ -64,6 +77,7 @@ type InstagramPlatform struct {
 	publishContainerFunc           PublishContainerFunc
 	pollContainerStatusFunc        PollContainerStatusFunc
 	getPermalinkFunc               GetPermalinkFunc
+	recentMediaFunc                RecentMediaFunc
 	uploadImagesFunc               UploadImagesFunc
 	cleanupImagesFunc              CleanupImagesFunc
 	waitForImagesFunc              func(urls []string) error
@@ -78,6 +92,16 @@ func NewInstagramPlatform(maxPostsPerRun int) *InstagramPlatform {
 		waitForImagesFunc: waitForImageURLs,
 		sleepFunc:         time.Sleep,
 	}
+}
+
+// SetImageBaseURL sets the address the image host's gh-pages branch is served
+// at, when that is a custom domain rather than github.io; see
+// igapi.ImageHoster.SetBaseURL. A no-op in stub mode, which hosts nothing.
+func (p *InstagramPlatform) SetImageBaseURL(base string) error {
+	if p.imageHoster == nil {
+		return nil
+	}
+	return p.imageHoster.SetBaseURL(base)
 }
 
 // NewInstagramPlatformWithCredentials creates a new Instagram platform poster with real API credentials.
@@ -100,6 +124,7 @@ func NewInstagramPlatformWithCredentials(igUserID, accessToken, githubToken, rep
 	p.publishContainerFunc = igClient.PublishContainer
 	p.pollContainerStatusFunc = igClient.PollContainerStatus
 	p.getPermalinkFunc = igClient.GetPermalink
+	p.recentMediaFunc = igClient.RecentMedia
 	p.uploadImagesFunc = hoster.UploadImages
 	p.cleanupImagesFunc = hoster.CleanupImages
 	p.waitForImagesFunc = waitForImageURLs
@@ -110,6 +135,13 @@ func NewInstagramPlatformWithCredentials(igUserID, accessToken, githubToken, rep
 // Format formats a group of votes into Instagram-specific content (carousel images + caption).
 func (p *InstagramPlatform) Format(group []votes.Vote) (platforms.Content, error) {
 	return FormatCarouselWithContacts(group, p.contactMapper)
+}
+
+// SetImageNamePrefix puts the channel's key in front of every hosted image's
+// file name. Every channel hosts its images in the same directory of the same
+// branch, and their bots run side by side.
+func (p *InstagramPlatform) SetImageNamePrefix(channelKey string) {
+	p.imageNamePrefix = channelKey + "_"
 }
 
 // SetContactMapper configures mapped contacts for @mention tagging in generated captions.
@@ -151,6 +183,7 @@ func (p *InstagramPlatform) postStub(igContent *InstagramContent) (votelog.PostR
 }
 
 // postReal publishes a carousel to Instagram:
+// 0. Skip it when the account already carries a post with this caption
 // 1. Upload images to GitHub Pages
 // 2. Create carousel item containers (one per image)
 // 3. Create carousel container with all children + caption
@@ -161,11 +194,22 @@ func (p *InstagramPlatform) postStub(igContent *InstagramContent) (votelog.PostR
 func (p *InstagramPlatform) postReal(igContent *InstagramContent) (votelog.PostRef, bool, error) {
 	imageCount := len(igContent.Images)
 
-	// Generate unique filenames for this carousel
+	// A publish that returned an error can still have gone out, and the vote
+	// log only records what succeeded, so the account itself is the record to
+	// check. Without that, every run posts the vote again.
+	if post, found, err := p.findPublished(igContent); err != nil {
+		return votelog.PostRef{}, false, fmt.Errorf("checking for an earlier post: %w", err)
+	} else if found {
+		fmt.Printf("♻️  Already on Instagram, logging it without posting again: %s\n", post.URL)
+		return post, p.postsThisRun < p.maxPostsPerRun, nil
+	}
+
+	// Generate unique filenames for this carousel. The prefix keeps two
+	// channels posting in the same millisecond from sharing a file.
 	names := make([]string, imageCount)
 	ts := time.Now().UnixMilli()
 	for i := range names {
-		names[i] = fmt.Sprintf("carousel_%d_%d.jpg", ts, i)
+		names[i] = fmt.Sprintf("%scarousel_%d_%d.jpg", p.imageNamePrefix, ts, i)
 	}
 
 	// Step 1: Upload images to GitHub Pages
@@ -228,10 +272,22 @@ func (p *InstagramPlatform) postReal(igContent *InstagramContent) (votelog.PostR
 
 	// Publish
 	fmt.Print("🚀 Publishing...\n")
-	mediaID, err := p.publishContainerFunc(publishID)
+	mediaID, err := p.publishWhenReady(publishID)
 	if err != nil {
-		logHostedImagesWarning(names)
-		return votelog.PostRef{}, false, fmt.Errorf("publishing: %w", err)
+		// Instagram has answered a publish with a 403 ("action is blocked")
+		// and published the post anyway. Count it if it is there.
+		post, found, lookupErr := p.findPublished(igContent)
+		if lookupErr != nil || !found {
+			if lookupErr != nil {
+				log.Printf("⚠️  Could not check whether the post went out anyway: %v", lookupErr)
+			}
+			logHostedImagesWarning(names)
+			return votelog.PostRef{}, false, fmt.Errorf("publishing: %w", err)
+		}
+		log.Printf("⚠️  Publishing returned an error, but the post is live (%s): %v", post.URL, err)
+		p.cleanupHostedImages(names)
+		p.postsThisRun++
+		return post, p.postsThisRun < p.maxPostsPerRun, nil
 	}
 	fmt.Printf("   ✅ Published! Media ID: %s\n", mediaID)
 
@@ -251,17 +307,95 @@ func (p *InstagramPlatform) postReal(igContent *InstagramContent) (votelog.PostR
 		fmt.Printf("   🔗 %s\n", permalink)
 	}
 
-	// Clean up hosted images
-	fmt.Print("🧹 Cleaning up hosted images...\n")
-	if err := p.cleanupImagesFunc(names); err != nil {
-		// Log but don't fail — the post was successful
-		log.Printf("⚠️  Cleanup error (images may remain hosted): %v", err)
-	} else {
-		fmt.Printf("   ✅ Cleaned up %d image(s)\n", imageCount)
-	}
+	p.cleanupHostedImages(names)
 
 	p.postsThisRun++
 	return post, p.postsThisRun < p.maxPostsPerRun, nil
+}
+
+// publishWhenReady publishes a container, trying again while Instagram answers
+// that its media is not ready yet. That answer can follow a container status of
+// FINISHED, and an attempt a few seconds later goes through. Trying again is
+// safe from duplicates: a container publishes once at most, so a repeat of an
+// attempt that did go out is refused rather than posted twice. Any other error
+// is returned at once.
+func (p *InstagramPlatform) publishWhenReady(containerID string) (string, error) {
+	var err error
+	for attempt := 1; attempt <= publishAttempts; attempt++ {
+		var mediaID string
+		mediaID, err = p.publishContainerFunc(containerID)
+		if err == nil || !igapi.IsMediaNotReady(err) {
+			return mediaID, err
+		}
+		if attempt < publishAttempts {
+			fmt.Printf("   ⏳ Media not ready for publishing yet (attempt %d of %d), waiting...\n", attempt, publishAttempts)
+			p.sleepFunc(pollInterval)
+		}
+	}
+	return "", err
+}
+
+// cleanupHostedImages removes a published post's images from GitHub Pages.
+// A failure is only logged: the post itself went out.
+func (p *InstagramPlatform) cleanupHostedImages(names []string) {
+	fmt.Print("🧹 Cleaning up hosted images...\n")
+	if err := p.cleanupImagesFunc(names); err != nil {
+		log.Printf("⚠️  Cleanup error (images may remain hosted): %v", err)
+	} else {
+		fmt.Printf("   ✅ Cleaned up %d image(s)\n", len(names))
+	}
+}
+
+// findPublished looks among the account's latest posts for one about the same
+// vote group: the same captionKey and the same number of images. The key leaves
+// out the rest of the caption, which can change between runs, as the next-step
+// line follows the business and tags follow the contact mapping. The image
+// count tells a group from the votes of it that arrived after it was posted,
+// which share its headline and links. Without a lister wired in, as in tests
+// that do not need it, nothing is found.
+func (p *InstagramPlatform) findPublished(content *InstagramContent) (votelog.PostRef, bool, error) {
+	if p.recentMediaFunc == nil {
+		return votelog.PostRef{}, false, nil
+	}
+	media, err := p.recentMediaFunc(recentMediaChecked)
+	if err != nil {
+		return votelog.PostRef{}, false, err
+	}
+	want := captionKey(content.Caption)
+	for _, m := range media {
+		if captionKey(m.Caption) == want && m.ImageCount() == len(content.Images) {
+			return votelog.PostRef{ID: m.ID, URL: m.Permalink}, true, nil
+		}
+	}
+	return votelog.PostRef{}, false, nil
+}
+
+// captionKey reduces a caption to what identifies its vote group and stays put
+// between runs: the headline, which names the body, the date and, for a single
+// vote, the time, and the link lines, which name the business. A cut for length
+// keeps both, as it shortens the body in between. A caption without links falls
+// back to all of its text. Line endings and surrounding whitespace are evened
+// out, in case Instagram stores them differently.
+func captionKey(caption string) string {
+	lines := strings.Split(strings.ReplaceAll(caption, "\r\n", "\n"), "\n")
+	var headline string
+	var links []string
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if headline == "" {
+			headline = line
+		}
+		if strings.Contains(line, "://") {
+			links = append(links, line)
+		}
+	}
+	if len(links) == 0 {
+		return strings.Join(strings.Fields(caption), " ")
+	}
+	return headline + "\n" + strings.Join(links, "\n")
 }
 
 // pollUntilPublished polls the container status until it reaches PUBLISHED, ERROR, or EXPIRED,

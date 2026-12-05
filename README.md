@@ -19,12 +19,16 @@
   </a>
 </p>
 
+<p align="center">
+  <strong>🌐 <a href="https://parlinfo.ch">parlinfo.ch</a></strong>: every account in one place, in German, French and Italian
+</p>
+
 A civic tech bot that brings parliamentary decisions to social media and tags the politicians involved, using a curated mapping of their accounts. It is built to grow: more parliaments, more platforms.
 
 We built it because a healthy democracy rests on two things that are easy to lose sight of:
 
-- **Participation**: citizens who can actually follow and take part in the decisions that affect them.
-- **Accountability**: what politicians actually do, from how they vote to which motions, postulates and petitions they put their name on, visible right where people already are.
+- **Participation**: following along without sitting in the public gallery or digging through the parliament's website: the decisions come to the people, not the other way round.
+- **Accountability**: what parliament spends its time on: which motions, postulates and petitions get filed and what becomes of them, visible right where people already are. More of them is not the same as better work.
 
 **🇨🇭 Auf Deutsch**
 
@@ -32,8 +36,8 @@ Ein Civic-Tech-Bot, der parlamentarische Entscheide auf Social Media bringt und 
 
 Wir haben das Projekt ins Leben gerufen, weil eine gesunde Demokratie auf zwei Dingen beruht, die leicht aus dem Blick geraten:
 
-- **Partizipation**: Bürgerinnen und Bürger, die die Entscheide, die sie betreffen, tatsächlich mitverfolgen und mitgestalten können.
-- **Rechenschaft**: was Politikerinnen und Politiker wirklich tun, vom Abstimmungsverhalten bis zu den Motionen, Postulaten und Petitionen, die sie mittragen, sichtbar dort, wo die Menschen ohnehin schon sind.
+- **Partizipation**: mitverfolgen, ohne auf der Zuschauertribüne zu sitzen oder die Parlamentswebsite zu durchsuchen: Die Entscheide kommen zu den Bürgerinnen und Bürgern, nicht umgekehrt.
+- **Rechenschaft**: worauf das Parlament seine Zeit verwendet: welche Motionen, Postulate und Petitionen eingereicht werden und was aus ihnen wird, sichtbar dort, wo die Menschen ohnehin schon sind. Denn mehr Vorstösse heisst noch nicht bessere Arbeit.
 
 ## Covered Bodies
 
@@ -45,17 +49,19 @@ Wir haben das Projekt ins Leben gerufen, weil eine gesunde Demokratie auf zwei D
 
 ## Supported Platforms
 
-| Platform    | Status     | Zürich Ratsinfo (Gemeinderat, Kantonsrat)                                            | CH Parl Info (Nationalrat)                                                           |
-| ----------- | ---------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Instagram   | ✅ Active  | [@zueriratsinfo](https://www.instagram.com/zueriratsinfo)                            | [@chparlinfo](https://www.instagram.com/chparlinfo)                                  |
-| Facebook    | ✅ Active  | [ZueriRatsinfo](https://www.facebook.com/people/ZueriRatsinfo/1063164230212573/)     | [CH Parl Info](https://www.facebook.com/profile.php?id=61595771216866)               |
-| X (Twitter) | ✅ Active  | [@zuerichratsinfo](https://x.com/zuerichratsinfo)                                    | [@chparlinfo](https://x.com/chparlinfo)                                              |
-| Bluesky     | ✅ Active  | [@zuerichratsinfo.bsky.social](https://bsky.app/profile/zuerichratsinfo.bsky.social) | [@chparlinfo.bsky.social](https://bsky.app/profile/chparlinfo.bsky.social)           |
-| LinkedIn    | ❌ Planned | -                                                                                    | -                                                                                    |
-| TikTok      | ❌ Planned | -                                                                                    | -                                                                                    |
-| YouTube     | ❌ Planned | -                                                                                    | -                                                                                    |
+| Platform    | Status    | Gemeinderat Stadt Zürich, Kantonsrat Zürich                                          | Nationalrat                                                                                                                                                                                                                         |
+| ----------- | --------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Instagram   | ✅ Active  | [@zueriratsinfo](https://www.instagram.com/zueriratsinfo)                            | [@chparlinfo](https://www.instagram.com/chparlinfo) (DE)<br>[@chparlinfo_fr](https://www.instagram.com/chparlinfo_fr) (FR)<br>[@chparlinfo_it](https://www.instagram.com/chparlinfo_it) (IT)                                        |
+| Facebook    | ✅ Active  | [ZueriRatsinfo](https://www.facebook.com/people/ZueriRatsinfo/1063164230212573/)     | [CH Parl Info](https://www.facebook.com/profile.php?id=61595771216866) (DE)<br>[CHparlinfo - Français](https://www.facebook.com/share/1Jcks2Kb85/) (FR)<br>[CHparlinfo - Italiano](https://www.facebook.com/share/19ubfSSmN2/) (IT) |
+| X (Twitter) | ✅ Active  | [@zuerichratsinfo](https://x.com/zuerichratsinfo)                                    | [@chparlinfo](https://x.com/chparlinfo) (DE)                                                                                                                                                                                        |
+| Bluesky     | ✅ Active  | [@zuerichratsinfo.bsky.social](https://bsky.app/profile/zuerichratsinfo.bsky.social) | [@chparlinfo.bsky.social](https://bsky.app/profile/chparlinfo.bsky.social) (DE)<br>[@chparlinfo-fr.bsky.social](https://bsky.app/profile/chparlinfo-fr.bsky.social) (FR)<br>[@chparlinfo-it.bsky.social](https://bsky.app/profile/chparlinfo-it.bsky.social) (IT) |
+| Mastodon    | ❌ Planned | -                                                                                    | -                                                                                                                                                                                                                                   |
+| Threads     | ❌ Planned | -                                                                                    | -                                                                                                                                                                                                                                   |
+| LinkedIn    | ❌ Planned | -                                                                                    | -                                                                                                                                                                                                                                   |
+| TikTok      | ❌ Planned | -                                                                                    | -                                                                                                                                                                                                                                   |
+| YouTube     | ❌ Planned | -                                                                                    | -                                                                                                                                                                                                                                   |
 
-_Politicians the bot can tag per platform, from the curated mapping in [data/](data/): LinkedIn 277, Facebook 272, Instagram 258, X 209, Bluesky 40, TikTok 30. Tagging is not available for every body yet._
+_Politicians the bot can tag per platform, from the curated mapping in [data/](data/): LinkedIn 276, Facebook 272, Instagram 259, X 209, Bluesky 40, TikTok 30. Tagging is not available for every body yet._
 
 ## What It Does
 
@@ -90,9 +96,9 @@ zuerichratsinfo is featured on the [City of Zurich's Open Government Data portal
 
 ## Support This Project
 
-Help keep @zuerichratsinfo running! Your support covers the costs for X Premium account and API access.
+Help keep parlinfo running and extending it.
 
-<a href="https://buymeacoffee.com/zuerichratsinfo" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
+<a href="https://buymeacoffee.com/parlinfo" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
 
 This is a non-profit civic tech project. Every contribution helps make local politics more accessible! 🙏
 
