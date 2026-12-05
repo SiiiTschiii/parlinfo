@@ -72,6 +72,13 @@ type Client struct {
 	// no field for, keyed by SourceID. See Client.label.
 	labels map[string]voteLabel
 
+	// bulletins caches what the Amtliches Bulletin says about each vote, by
+	// RegistrationNumber. See Client.bulletinFor.
+	bulletins map[string]bulletinEntry
+
+	// now is the clock the wait for the Bulletin is measured against.
+	now func() time.Time
+
 	// voteCounts caches how many votes the chamber took on each business, by
 	// BusinessNumber. See Client.voteCount.
 	voteCounts map[int64]int
@@ -97,6 +104,8 @@ func New(jurisdiction votes.Jurisdiction) *Client {
 		businessCodes: make(map[int64]int),
 		labels:        make(map[string]voteLabel),
 		multiBill:     make(map[int64]bool),
+		bulletins:     make(map[string]bulletinEntry),
+		now:           time.Now,
 		voteCounts:    make(map[int64]int),
 		authors:       make(map[int64]authorship),
 		council:       CouncilNationalrat,

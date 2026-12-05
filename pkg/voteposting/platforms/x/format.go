@@ -279,22 +279,23 @@ func buildReplyPosts(group []votes.Vote, signatories []string, linkLine string, 
 			}
 			entry.WriteString(voteformat.FormatVoteCountsLong(counts))
 		} else {
-			// Multi-vote: subtitle + counts, the subtitle cut to what the
-			// rest of the entry leaves of a post.
+			// Multi-vote: subtitle, what Ja supported, counts. The subtitle
+			// is cut to what the rest of the entry leaves of a post.
 			prefix := ""
 			if voteformat.HasVerdict(vote) {
 				// Auswahl: no ✅/❌ prefix
 				prefix = voteformat.GetVoteResultEmoji(voteformat.Verdict(vote)) + " "
 			}
-			rest := "\n" + voteformat.FormatVoteCountsLong(counts)
-			voteTitle := voteformat.FitNumberedSubVoteLabel(vote, i, len(group),
-				charLimit-weightedLen(prefix+rest), weightedLen, truncateText)
+			question := voteformat.VoteQuestionLine(vote)
+			tally := voteformat.FormatVoteCountsLong(counts)
+			voteTitle := voteformat.FitNumberedSubVoteLabel(vote, i, len(group), question,
+				charLimit-weightedLen(prefix+"\n"+tally), weightedLen, truncateText)
 			if contactMapper != nil {
 				// A Fraktion can be named in the subtitle too: "Antrag der
 				// AL-Fraktion zu Dispositivziffer 1".
 				voteTitle = contactMapper.TagXFraktionen(voteTitle, vote.Jurisdiction)
 			}
-			entry.WriteString(prefix + voteTitle + rest)
+			entry.WriteString(prefix + voteTitle + "\n" + question + tally)
 		}
 
 		entries = append(entries, replyEntry{text: entry.String(), vote: i, starts: true})

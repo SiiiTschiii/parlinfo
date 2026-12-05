@@ -553,13 +553,22 @@ func Verdict(v votes.Vote) string {
 }
 
 // QuestionLine is the line a post prints below the title saying what a Ja
-// supported, or "" when there is none. Only a lone vote has one: a group's
-// votes are each labelled by their own heading.
+// supported, or "" when there is none. Only a lone vote has one there: a
+// group's votes each carry theirs below their own label (VoteQuestionLine).
 func QuestionLine(group []votes.Vote) string {
 	if len(group) != 1 {
 		return ""
 	}
 	return strings.TrimSpace(group[0].Question)
+}
+
+// VoteQuestionLine is the same line for one vote of a group, printed below
+// that vote's own label, ending in a newline; "" when the vote has none.
+func VoteQuestionLine(v votes.Vote) string {
+	if q := strings.TrimSpace(v.Question); q != "" {
+		return q + "\n"
+	}
+	return ""
 }
 
 func HasVerdict(v votes.Vote) bool {
@@ -1034,21 +1043,23 @@ func NumberedSubVoteLabel(v votes.Vote, index, groupSize int) string {
 }
 
 // FitNumberedSubVoteLabel is NumberedSubVoteLabel for an entry with room
-// left for it, as the platform measures it. Where the label fits and the
-// number would push it over, the label is cut to make room: a post past its
-// platform's limit is refused rather than cut, and the number is the part a
-// reader looks the vote up by. A label that does not fit even without the
-// number is left to the caller, as it was before there were numbers.
+// left for it and for the line printed below it (the VoteQuestionLine, or ""),
+// as the platform measures them. Where the label fits by itself and the number
+// or the line would push the entry over, the label is cut to make room: a post
+// past its platform's limit is refused rather than cut, the number is the part
+// a reader looks the vote up by, and the line is what makes the verdict
+// readable. A label that does not fit even by itself is left to the caller, as
+// it was before there were numbers.
 //
 // truncate cuts a string to n and appends "…", which is measured here.
-func FitNumberedSubVoteLabel(v votes.Vote, index, groupSize, room int, measure func(string) int, truncate func(string, int) string) string {
+func FitNumberedSubVoteLabel(v votes.Vote, index, groupSize int, below string, room int, measure func(string) int, truncate func(string, int) string) string {
 	full := NumberedSubVoteLabel(v, index, groupSize)
 	label := SubVoteLabel(v, index, groupSize)
-	if measure(full) <= room || measure(label) > room {
+	if measure(full)+measure(below) <= room || measure(label) > room {
 		return full
 	}
 	suffix := strings.TrimPrefix(full, label)
-	left := room - measure(suffix) - measure("…")
+	left := room - measure(suffix) - measure(below) - measure("…")
 	if left <= 0 {
 		return full
 	}
