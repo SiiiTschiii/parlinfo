@@ -43,6 +43,7 @@ contacts:
       - url: https://www.facebook.com/Alex.Comano
         verified: true
   - name: Alois Huber
+    searched: "2026-12-01"
   - name: Andrea de Meuron
     linkedin:
       - url: https://www.linkedin.com/in/andrea-de-meuron
@@ -52,11 +53,17 @@ contacts:
       - url: https://www.facebook.com/andrea.zryd
         verified: true
   - name: Andreas Gafner
+    searched: "2026-12-01"
   - name: Andreas Glarner
     facebook:
       - url: https://www.facebook.com/andreas.glarner.3
         verified: true
   - name: Andreas Meier
+    searched: "2026-12-01"
+    linkedin:
+      - url: https://www.linkedin.com/in/andreas-michael-meier-993111231/
+        verified: false
+        confidence: medium
   - name: Andri Silberschmidt
     facebook:
       - url: https://www.facebook.com/andrisilberschmidt
@@ -70,7 +77,6 @@ contacts:
     x:
       - url: https://x.com/andrisilber
         verified: true
-  - name: Anna Giacometti
   - name: Anna Rosenwasser
     instagram:
       - url: https://www.instagram.com/annarosenwasser/
@@ -127,6 +133,11 @@ contacts:
       - url: https://x.com/BabaSteinemann
         verified: true
   - name: Beat Walti
+    searched: "2026-12-01"
+    linkedin:
+      - url: https://www.linkedin.com/in/beat-walti-zh/
+        verified: false
+        confidence: high
   - name: Benjamin Fischer
     facebook:
       - url: https://www.facebook.com/benjamin.fischer.svp
@@ -175,9 +186,49 @@ contacts:
       - url: https://x.com/balmer_bettina
         verified: true
   - name: Brenda Tuosto
+    searched: "2026-12-01"
+    bluesky:
+      - url: https://bsky.app/profile/brenda-tuosto.bsky.social
+        verified: false
+        confidence: medium
+    instagram:
+      - url: https://www.instagram.com/brenda_tuosto/
+        verified: false
+        confidence: high
+    linkedin:
+      - url: https://www.linkedin.com/in/brenda-tuosto-419643109/
+        verified: false
+        confidence: high
   - name: Brigitte Crottaz
+    searched: "2026-12-01"
+    x:
+      - url: https://x.com/B_Crottaz
+        verified: false
+        confidence: high
   - name: Bruno Storni
+    searched: "2026-12-01"
+    bluesky:
+      - url: https://bsky.app/profile/brunostorni.bsky.social
+        verified: false
+        confidence: high
+    facebook:
+      - url: https://www.facebook.com/brunopaolostorni/
+        verified: false
+        confidence: high
+    x:
+      - url: https://x.com/Storni
+        verified: false
+        confidence: high
   - name: Bruno Walliser
+    searched: "2026-12-01"
+    facebook:
+      - url: https://www.facebook.com/nationalratbrunowalliser/
+        verified: false
+        confidence: high
+    linkedin:
+      - url: https://www.linkedin.com/in/bruno-walliser-342b69116/
+        verified: false
+        confidence: high
   - name: Christian Dandrès
     facebook:
       - url: https://www.facebook.com/dandres.christian
@@ -200,6 +251,21 @@ contacts:
       - url: https://x.com/ChristianImark
         verified: true
   - name: Christian Lohr
+    searched: "2026-12-01"
+    linkedin:
+      - url: https://www.linkedin.com/in/christian-lohr-03b4542a0/
+        verified: false
+        confidence: high
+    x:
+      - url: https://x.com/Ch_Lohr
+        verified: false
+        confidence: high
+  - name: Christian Rathgeb
+    searched: "2026-12-01"
+    linkedin:
+      - url: https://www.linkedin.com/in/christian-rathgeb-cavigelli-a1882722a/
+        verified: false
+        confidence: high
   - name: Christian Wasserfallen
     facebook:
       - url: https://www.facebook.com/wasserfallen.news

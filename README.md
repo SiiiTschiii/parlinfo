@@ -61,7 +61,7 @@ Wir haben das Projekt ins Leben gerufen, weil eine gesunde Demokratie auf zwei D
 | TikTok      | ❌ Planned | -                                                                                    | -                                                                                                                                                                                                                                   |
 | YouTube     | ❌ Planned | -                                                                                    | -                                                                                                                                                                                                                                   |
 
-_Politicians the bot can tag per platform, from the curated mapping in [data/](data/): LinkedIn 276, Facebook 272, Instagram 259, X 209, Bluesky 40, TikTok 30. Tagging is not available for every body yet._
+_Politicians the bot can tag per platform, from the curated mapping in [data/](data/): LinkedIn 275, Facebook 272, Instagram 258, X 208, Bluesky 40, TikTok 30. Tagging is not available for every body yet._
 
 ## What It Does
 

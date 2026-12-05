@@ -39,9 +39,57 @@ contacts:
       - url: https://x.com/AndreaCaroniAR
         verified: true
   - name: Andrea Gmür-Schönenberger
+    searched: "2026-12-01"
+    facebook:
+      - url: https://www.facebook.com/andrea.gmurschonenberger
+        verified: false
+        confidence: medium
+    instagram:
+      - url: https://www.instagram.com/andrea.gmuer/
+        verified: false
+        confidence: high
+    linkedin:
+      - url: https://www.linkedin.com/in/andrea-gm%C3%BCr-1a4ba6210/
+        verified: false
+        confidence: high
+    x:
+      - url: https://x.com/AGmur
+        verified: false
+        confidence: high
   - name: Baptiste Hurni
+    searched: "2026-12-01"
+    bluesky:
+      - url: https://bsky.app/profile/baptistehurni.bsky.social
+        verified: false
+        confidence: high
+    facebook:
+      - url: https://www.facebook.com/hurnibaptiste/
+        verified: false
+        confidence: medium
+    instagram:
+      - url: https://www.instagram.com/baptiste_hurni/
+        verified: false
+        confidence: high
   - name: Beat Rieder
+    searched: "2026-12-01"
+    facebook:
+      - url: https://www.facebook.com/beatrieder63/
+        verified: false
+        confidence: high
+    instagram:
+      - url: https://www.instagram.com/beat_rieder_/
+        verified: false
+        confidence: high
   - name: Benedikt Würth
+    searched: "2026-12-01"
+    facebook:
+      - url: https://www.facebook.com/p/Beni-W%C3%BCrth-St%C3%A4nderat-100063885333374/
+        verified: false
+        confidence: high
+    x:
+      - url: https://x.com/beniwuerth
+        verified: false
+        confidence: high
   - name: Benjamin Mühlemann
     facebook:
       - url: https://www.facebook.com/muehlemann.benjamin
@@ -56,6 +104,11 @@ contacts:
       - url: https://x.com/bmuehlemann
         verified: true
   - name: Brigitte Häberli-Koller
+    searched: "2026-12-01"
+    x:
+      - url: https://x.com/B_Haeberli
+        verified: false
+        confidence: high
   - name: Carlo Sommaruga
     facebook:
       - url: https://www.facebook.com/carlo.sommaruga
