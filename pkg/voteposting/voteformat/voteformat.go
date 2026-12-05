@@ -974,6 +974,9 @@ func PostHeadline(group []votes.Vote) string {
 		if votes.IsWahlgeschaeftGroup(group) {
 			return prefix + "Wahlgeschäft"
 		}
+		if len(group) == 1 && group[0].Number != "" {
+			return prefix + W(groupLanguage(group)).Vote + " " + VoteNumber(group[0])
+		}
 		return prefix + W(groupLanguage(group)).Vote
 	}
 	// A Wahlgeschäft post reports no vote, so it is not labelled as one, and it

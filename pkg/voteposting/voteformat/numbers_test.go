@@ -85,6 +85,15 @@ func TestVoteNumberIsWordedPerLanguage(t *testing.T) {
 	}
 }
 
+// A lone vote whose date could not be read still carries its number.
+func TestHeadlineWithoutDateKeepsTheNumber(t *testing.T) {
+	v := numberedVote("33424", 0)
+	v.Date = time.Time{}
+	if got, want := PostHeadline([]votes.Vote{v}), "Nationalrat | Abstimmung Nr. 33424"; got != want {
+		t.Errorf("headline = %q, want %q", got, want)
+	}
+}
+
 // The number never pushes a fitting entry past its limit: the label gives way
 // for it. A label already too long is left as it was.
 func TestFitNumberedSubVoteLabel(t *testing.T) {
