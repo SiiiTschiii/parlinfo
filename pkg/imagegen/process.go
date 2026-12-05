@@ -234,13 +234,12 @@ func stepGap(fonts *fontSet) int {
 }
 
 // pendingTail is how far the line runs on, dashed, past this vote's step on a
-// process that says the business is not done although its next step is not
-// known ("Noch nicht endgültig: …"), or 0. A line that simply stopped at this
-// vote would read as the end of the road, the very misreading the line is
-// there to prevent; one that runs on into nothing says there is more, without
-// naming a step.
+// process whose business goes on although its next step is not known
+// (votes.Process.Open), or 0. A line that simply stopped at this vote would
+// read as the end of the road, which is what a closed business looks like;
+// one that runs on into nothing says there is more, without naming a step.
 func pendingTail(p *votes.Process) int {
-	if p == nil || !p.Open() || strings.TrimSpace(p.Next) == "" {
+	if p == nil || !p.Open() {
 		return 0
 	}
 	return stepMarkSize

@@ -168,19 +168,20 @@ func TestStatusCard_ShowsSkippedSteps(t *testing.T) {
 	}
 }
 
-// Only a process that says the business is not done, without naming its next
-// step, runs its line on past this vote; one with a next step draws that step
-// instead, and one that says nothing stops at the vote.
+// A process whose business goes on without a known next step runs its line on
+// past this vote, whether or not it says more; one with a next step draws that
+// step instead, and a closed one stops at the vote.
 func TestPendingTail(t *testing.T) {
 	this := votes.ProcessStep{Label: "Nationalrat", Detail: "Annahme in der Gesamtabstimmung", State: votes.StepCurrent}
 	pending := &votes.Process{Steps: []votes.ProcessStep{this}, StatusLabel: "Noch nicht endgültig:", Next: "Schlussabstimmung beider Räte steht aus"}
 	unknown := &votes.Process{Steps: []votes.ProcessStep{this}}
 	known := &votes.Process{Steps: []votes.ProcessStep{this, {Label: "In Kommission des Ständerats", State: votes.StepNext}}, Next: "In Kommission des Ständerats"}
+	closed := &votes.Process{Steps: []votes.ProcessStep{{Label: "Nationalrat", State: votes.StepEnded}}, StatusLabel: "Stand der Beratungen:", Next: "Erledigt"}
 	for _, c := range []struct {
 		name string
 		p    *votes.Process
 		want bool
-	}{{"not done, next step not known", pending, true}, {"next step not known", unknown, false}, {"next step known", known, false}} {
+	}{{"not done, next step not known", pending, true}, {"next step not known", unknown, true}, {"next step known", known, false}, {"closed", closed, false}} {
 		if got := pendingTail(c.p) > 0; got != c.want {
 			t.Errorf("%s: tail = %v, want %v", c.name, got, c.want)
 		}
