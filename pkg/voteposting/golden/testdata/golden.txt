@@ -3856,6 +3856,212 @@ GLP 10/0/0/0
 📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_28344.pdf
 Daten: Parlamentsdienste der Bundesversammlung, Bern
 
+################ FIXTURE nationalrat-budget-rejected ################
+
+---- X (limit 280) ----
+[post 0]
+🗳️  Nationalrat | Abstimmung vom 03.12.2026
+
+Geschäft des Bundesrates
+Voranschlag 2027 mit integriertem Aufgaben- und Finanzplan 2028-2030
+
+👇 Details im Thread
+
+[post 1]
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260041
+📄 Bulletin: https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=83357
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+[post 2]
+❌ Gesamtabstimmung: Voranschlag 2027
+Ja: Annahme der Vorlage (die Kommissionsmehrheit beantragte Ablehnung)
+📊 65 Ja | 113 Nein | 7 Enthaltung | 14 Abwesend
+
+[post 3]
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 1/52/7/6
+SP 0/40/0/1
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 0/21/0/2
+GLP 9/0/0/1
+Fraktionslos 0/0/0/1
+
+[post 4]
+❌ Gesamtabstimmung: Planungsgrössen im Voranschlag 2027
+📊 65 Ja | 110 Nein | 6 Enthaltung | 18 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 1/51/6/8
+SP 0/38/0/3
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 0/21/0/2
+GLP 9/0/0/1
+Fraktionslos 0/0/0/1
+
+---- X (limit 2000) ----
+[post 0]
+🗳️  Nationalrat | Abstimmung vom 03.12.2026
+
+Geschäft des Bundesrates
+Voranschlag 2027 mit integriertem Aufgaben- und Finanzplan 2028-2030
+
+👇 Details im Thread
+
+[post 1]
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260041
+📄 Bulletin: https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=83357
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+[post 2]
+❌ Gesamtabstimmung: Voranschlag 2027
+Ja: Annahme der Vorlage (die Kommissionsmehrheit beantragte Ablehnung)
+📊 65 Ja | 113 Nein | 7 Enthaltung | 14 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 1/52/7/6
+SP 0/40/0/1
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 0/21/0/2
+GLP 9/0/0/1
+Fraktionslos 0/0/0/1
+
+[post 3]
+❌ Gesamtabstimmung: Planungsgrössen im Voranschlag 2027
+📊 65 Ja | 110 Nein | 6 Enthaltung | 18 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 1/51/6/8
+SP 0/38/0/3
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 0/21/0/2
+GLP 9/0/0/1
+Fraktionslos 0/0/0/1
+
+---- Bluesky ----
+[post 0]
+🗳️ Nationalrat | Abstimmung vom 03.12.2026
+
+Geschäft des Bundesrates
+Voranschlag 2027 mit integriertem Aufgaben- und Finanzplan 2028-2030
+
+👇 Details im Thread
+
+[post 1]
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260041
+📄 Bulletin: https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=83357
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+[facet] {Index:{ByteStart:16 ByteEnd:101} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260041 DID: Tag:}]}
+[facet] {Index:{ByteStart:117 ByteEnd:228} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=83357 DID: Tag:}]}
+
+[post 2]
+❌ Gesamtabstimmung: Voranschlag 2027
+Ja: Annahme der Vorlage (die Kommissionsmehrheit beantragte Ablehnung)
+📊 65 Ja | 113 Nein | 7 Enth. | 14 Abw.
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 1/52/7/6
+SP 0/40/0/1
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 0/21/0/2
+GLP 9/0/0/1
+Fraktionslos 0/0/0/1
+
+[post 3]
+❌ Gesamtabstimmung: Planungsgrössen im Voranschlag 2027
+📊 65 Ja | 110 Nein | 6 Enth. | 18 Abw.
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 1/51/6/8
+SP 0/38/0/3
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 0/21/0/2
+GLP 9/0/0/1
+Fraktionslos 0/0/0/1
+
+---- Instagram ----
+[images] 3
+[caption]
+🗳️ Nationalrat | Abstimmung vom 03.12.2026
+
+Geschäft des Bundesrates
+Voranschlag 2027 mit integriertem Aufgaben- und Finanzplan 2028-2030
+
+❌ Abgelehnt: Gesamtabstimmung: Voranschlag 2027
+Ja: Annahme der Vorlage (die Kommissionsmehrheit beantragte Ablehnung)
+📊 65 Ja | 113 Nein | 7 Enthaltung | 14 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 1/52/7/6
+SP 0/40/0/1
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 0/21/0/2
+GLP 9/0/0/1
+Fraktionslos 0/0/0/1
+
+❌ Abgelehnt: Gesamtabstimmung: Planungsgrössen im Voranschlag 2027
+📊 65 Ja | 110 Nein | 6 Enthaltung | 18 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 1/51/6/8
+SP 0/38/0/3
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 0/21/0/2
+GLP 9/0/0/1
+Fraktionslos 0/0/0/1
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260041
+📄 Bulletin: https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=83357
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+---- Facebook ----
+[images] 3
+[message]
+🗳️ Nationalrat | Abstimmung vom 03.12.2026
+
+Geschäft des Bundesrates
+Voranschlag 2027 mit integriertem Aufgaben- und Finanzplan 2028-2030
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260041
+📄 Bulletin: https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=83357
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+[caption of image 2]
+❌ Abgelehnt: Gesamtabstimmung: Voranschlag 2027
+Ja: Annahme der Vorlage (die Kommissionsmehrheit beantragte Ablehnung)
+📊 65 Ja | 113 Nein | 7 Enthaltung | 14 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 1/52/7/6
+SP 0/40/0/1
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 0/21/0/2
+GLP 9/0/0/1
+Fraktionslos 0/0/0/1
+
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33424.pdf
+[caption of image 3]
+❌ Abgelehnt: Gesamtabstimmung: Planungsgrössen im Voranschlag 2027
+📊 65 Ja | 110 Nein | 6 Enthaltung | 18 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 1/51/6/8
+SP 0/38/0/3
+Mitte-EVP 29/0/0/2
+FDP 26/0/0/1
+Grüne 0/21/0/2
+GLP 9/0/0/1
+Fraktionslos 0/0/0/1
+
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33425.pdf
+
 ################ FIXTURE process-gemeinderat-postulat ################
 
 ---- X (limit 280) ----

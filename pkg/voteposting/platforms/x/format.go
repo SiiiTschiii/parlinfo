@@ -288,6 +288,7 @@ func buildReplyPosts(group []votes.Vote, signatories []string, linkLine string, 
 				voteEmoji := voteformat.GetVoteResultEmoji(voteformat.Verdict(vote))
 				entry.WriteString(fmt.Sprintf("%s %s\n", voteEmoji, voteTitle))
 			}
+			entry.WriteString(voteformat.VoteQuestionLine(vote))
 			entry.WriteString(voteformat.FormatVoteCountsLong(counts))
 		}
 

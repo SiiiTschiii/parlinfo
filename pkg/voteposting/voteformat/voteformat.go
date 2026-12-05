@@ -537,13 +537,22 @@ func Verdict(v votes.Vote) string {
 }
 
 // QuestionLine is the line a post prints below the title saying what a Ja
-// supported, or "" when there is none. Only a lone vote has one: a group's
-// votes are each labelled by their own heading.
+// supported, or "" when there is none. Only a lone vote has one there: a
+// group's votes each carry theirs below their own label (VoteQuestionLine).
 func QuestionLine(group []votes.Vote) string {
 	if len(group) != 1 {
 		return ""
 	}
 	return strings.TrimSpace(group[0].Question)
+}
+
+// VoteQuestionLine is the same line for one vote of a group, printed below
+// that vote's own label, ending in a newline; "" when the vote has none.
+func VoteQuestionLine(v votes.Vote) string {
+	if q := strings.TrimSpace(v.Question); q != "" {
+		return q + "\n"
+	}
+	return ""
 }
 
 func HasVerdict(v votes.Vote) bool {

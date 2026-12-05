@@ -1101,6 +1101,7 @@ var FixtureNames = []string{
 	"kantonsrat-wahlgeschaeft",
 	"kantonsrat-wahlgeschaeft-two-rounds",
 	"process-nationalrat-motion",
+	"nationalrat-budget-rejected",
 	"process-gemeinderat-postulat",
 	"process-gemeinderat-abgelehnt",
 	"process-multi-vote",
@@ -1132,6 +1133,7 @@ func AllFixtures() map[string][]votes.Vote {
 		"kantonsrat-wahlgeschaeft":            KantonsratWahlgeschaeft(),
 		"kantonsrat-wahlgeschaeft-two-rounds": KantonsratWahlgeschaeftTwoRounds(),
 		"process-nationalrat-motion":          ProcessNationalratMotion(),
+		"nationalrat-budget-rejected":         NationalratBudgetRejected(),
 		"process-gemeinderat-postulat":        ProcessGemeinderatPostulat(),
 		"process-gemeinderat-abgelehnt":       ProcessGemeinderatAbgelehnt(),
 		"process-multi-vote":                  ProcessMultiVote(),
@@ -1157,4 +1159,61 @@ func LongAbstimmungsgegenstand() []votes.Vote {
 	v.Subtitle = subtitle
 	v.Affair.Type = "Objet du Conseil fédéral"
 	return []votes.Vote{v}
+}
+
+// NationalratBudgetRejected is the first two Gesamtabstimmungen on 26.041, the
+// Voranschlag 2027, as the Nationalrat adapter readies them once the Amtliches
+// Bulletin is out: each decree named from its heading, and the first, put to
+// the chamber as "Ja: Antrag der Mehrheit (Ablehnung der Vorlage)", counted
+// for and against the bill with a line saying so.
+func NationalratBudgetRejected() []votes.Vote {
+	const title = "Voranschlag 2027 mit integriertem Aufgaben- und Finanzplan 2028-2030"
+	const affairURL = "https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260041"
+	const bulletinURL = "https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=83357"
+	type split = struct {
+		Name                string
+		Ja, Nein, Enth, Abw int
+	}
+	mk := func(id, registration string, minute int, decree string, ja, nein, enth, abw int, fraktionen []split) votes.Vote {
+		v := votes.Vote{
+			SourceID:     id,
+			Jurisdiction: "nationalrat",
+			Body:         "Nationalrat",
+			SessionID:    "5207",
+			Sequence:     registration,
+			Date:         time.Date(2026, 12, 3, 17, minute, 0, 0, time.UTC),
+			Title:        title,
+			Subtitle:     "Gesamtabstimmung: " + decree,
+			Type:         "Normal",
+			Decision:     "abgelehnt",
+			Yes:          intPtr(ja),
+			No:           intPtr(nein),
+			Abstention:   intPtr(enth),
+			Absent:       intPtr(abw),
+			SourceURL:    affairURL,
+			GroupURL:     affairURL,
+			ArchiveURL:   "https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_" + registration + ".pdf",
+			BulletinURL:  bulletinURL,
+			Attribution:  "Daten: Parlamentsdienste der Bundesversammlung, Bern",
+			Affair: votes.Affair{
+				Number: "26.041",
+				Title:  title,
+				ID:     "20260041",
+				URL:    affairURL,
+				Type:   "Geschäft des Bundesrates",
+			},
+		}
+		v.MemberVotes = makeStimmabgaben(fraktionen)
+		return v
+	}
+	first := mk("39162", "33424", 14, "Voranschlag 2027", 65, 113, 7, 14, []split{
+		{"SVP", 1, 52, 7, 6}, {"SP", 0, 40, 0, 1}, {"Mitte-EVP", 29, 0, 0, 2},
+		{"FDP", 26, 0, 0, 1}, {"Grüne", 0, 21, 0, 2}, {"GLP", 9, 0, 0, 1}, {"Fraktionslos", 0, 0, 0, 1},
+	})
+	first.Question = "Ja: Annahme der Vorlage (die Kommissionsmehrheit beantragte Ablehnung)"
+	second := mk("39163", "33425", 18, "Planungsgrössen im Voranschlag 2027", 65, 110, 6, 18, []split{
+		{"SVP", 1, 51, 6, 8}, {"SP", 0, 38, 0, 3}, {"Mitte-EVP", 29, 0, 0, 2},
+		{"FDP", 26, 0, 0, 1}, {"Grüne", 0, 21, 0, 2}, {"GLP", 9, 0, 0, 1}, {"Fraktionslos", 0, 0, 0, 1},
+	})
+	return []votes.Vote{first, second}
 }

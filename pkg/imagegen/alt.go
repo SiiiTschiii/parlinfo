@@ -152,6 +152,9 @@ func resultAlt(group []votes.Vote, i int) string {
 	if stamp := voteformat.FormatVoteDateTime(v.Date); stamp != "" {
 		label = stamp + "\n" + label
 	}
+	if q := strings.TrimSpace(v.Question); q != "" {
+		label += "\n" + q
+	}
 
 	result := voteformat.FormatVoteCountsLong(voteformat.CountsOf(v))
 	if len(v.MemberVotes) > 0 {

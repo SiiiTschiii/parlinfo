@@ -5,6 +5,7 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
@@ -76,11 +77,12 @@ func (c *Client) FetchRecent(limit int) ([]votes.Vote, error) {
 	for _, r := range rows {
 		v := c.toVote(r)
 		c.labels[v.SourceID] = voteLabel{
-			bill:       strings.TrimSpace(deref(r.BillTitle)),
-			billNumber: r.BillNumber,
-			subject:    strings.TrimSpace(deref(r.Subject)),
-			meaningYes: strings.TrimSpace(deref(r.MeaningYes)),
-			meaningNo:  strings.TrimSpace(deref(r.MeaningNo)),
+			registration: strconv.FormatInt(r.RegistrationNumber, 10),
+			bill:         strings.TrimSpace(deref(r.BillTitle)),
+			billNumber:   r.BillNumber,
+			subject:      strings.TrimSpace(deref(r.Subject)),
+			meaningYes:   strings.TrimSpace(deref(r.MeaningYes)),
+			meaningNo:    strings.TrimSpace(deref(r.MeaningNo)),
 		}
 		out = append(out, v)
 	}
@@ -141,24 +143,28 @@ func (c *Client) GroupByAffair(vs []votes.Vote) ([][]votes.Vote, error) {
 		return nil, nil
 	}
 	groups := votes.GroupByAffairAndDate(vs)
+	ready := groups[:0]
 	for _, g := range groups {
 		if err := c.markRepeats(g); err != nil {
 			return nil, err
 		}
-		c.label(g)
+		if c.label(g) {
+			ready = append(ready, g)
+		}
 	}
-	return groups, nil
+	return ready, nil
 }
 
 // voteLabel is what the listing says about a vote beyond its Subject, kept
 // until the vote's group is known because whether it is worth printing
 // depends on the group. See Client.label.
 type voteLabel struct {
-	bill       string
-	billNumber int64 // which of the business's bills the vote was on; 0 when not served
-	subject    string
-	meaningYes string
-	meaningNo  string
+	registration string // the vote's RegistrationNumber, its VoteId in the Bulletin
+	bill         string
+	billNumber   int64 // which of the business's bills the vote was on; 0 when not served
+	subject      string
+	meaningYes   string
+	meaningNo    string
 	// repeated marks a vote the chamber took again, after an Ordnungsantrag
 	// to repeat it, and repeat the vote that replaced it. See markRepeats.
 	repeated, repeat bool
@@ -174,7 +180,8 @@ var plainMeanings = map[string]bool{
 }
 
 // label sets each vote's Subtitle to its Subject plus whatever a reader needs
-// to tell it apart and to read its Ja correctly.
+// to tell it apart and to read its Ja correctly, and reports whether the group
+// is ready to post. See bulletinWait for when it is not.
 //
 // The bill is named only when its business holds several. A business often
 // carries more than one draft — a Volksinitiative and the indirect
@@ -190,29 +197,57 @@ var plainMeanings = map[string]bool{
 // would leave the vote on the counter-proposal reading as the initiative
 // whenever it arrived alone. See hasSeveralBills.
 //
+// Where the service has no title for the bill — the budget businesses never
+// have one — the decree is named from the Amtliches Bulletin. See bulletin.go.
+//
 // The meaning of Ja is added when it is anything but "adopt the bill", because
 // then the verdict is easy to misread. On the Pelz-Initiative the bill adopted
 // is the one recommending that the people reject the initiative, so
-// "Angenommen" on its own reads as the opposite of what happened.
+// "Angenommen" on its own reads as the opposite of what happened. A vote whose
+// Ja rejected the bill is counted the other way round instead; see inverted.go.
 //
 // The bill is published as the service serves it, which is in the post's
 // language; the Subject is renamed into it where the service has not — see
 // subjectLabels.
-func (c *Client) label(group []votes.Vote) {
+func (c *Client) label(group []votes.Vote) bool {
+	ready := true
 	for i := range group {
 		l := c.labels[group[i].SourceID]
+		kind := c.filedKind(group[i])
+
+		// Only an overall or final vote is looked up: the Bulletin is what
+		// names its decree, states its result and gives its page.
+		var b bulletinEntry
+		if kind == "" {
+			b = c.bulletinOf(group[i], l)
+			if b.published() {
+				group[i].BulletinURL = BulletinURL(c.language(), b.subject)
+			}
+		}
+
 		parts := []string{}
 		if group[i].Subtitle != "" {
 			parts = append(parts, subjectLabel(c.language(), group[i].Subtitle))
 		}
 		if l.bill != "" && !strings.EqualFold(l.bill, group[i].Affair.Title) && c.hasSeveralBills(group[i].Affair.ID) {
 			parts = append(parts, l.bill)
+		} else if l.bill == "" && kind == "" && c.knownToHaveSeveralBills(group[i].Affair.ID) {
+			title := decreeTitle(c.language(), b.heading)
+			if title == "" && !b.published() && c.mayWait(group[i]) {
+				ready = false
+			}
+			if title == "" && l.billNumber > 0 {
+				title = billFallback(c.language(), l.billNumber)
+			}
+			if title != "" {
+				parts = append(parts, title)
+			}
 		}
 		sub := strings.Join(parts, ": ")
 		if l.repeat {
 			sub += " " + repeatLabels[c.language()]
 		}
-		if kind := c.filedKind(group[i]); kind != "" {
+		if kind != "" {
 			// What the vote did to the business is stated as its verdict, and
 			// what Ja stood for below the title: the verdict alone
 			// reads as a contradiction where Ja was a proposal to reject.
@@ -232,10 +267,111 @@ func (c *Client) label(group []votes.Vote) {
 			}
 			continue
 		}
-		if l.meaningYes != "" && !plainMeanings[strings.ToLower(l.meaningYes)] {
+		switch {
+		case isInverted(l.meaningYes, l.meaningNo):
+			invert(&group[i])
+			group[i].Question = invertedQuestion(c.language(), l.meaningYes)
+		case l.meaningYes != "" && !plainMeanings[strings.ToLower(l.meaningYes)]:
 			sub += " (" + yesLabels[c.language()] + ": " + l.meaningYes + ")"
 		}
 		group[i].Subtitle = strings.TrimSpace(sub)
+
+		// The Bulletin's count is the check on the reading above. Where it
+		// disagrees, or is not out yet for a vote whose reading needed one, the
+		// post waits for it.
+		if !c.resultConfirmed(group[i], l, b) && c.mayWait(group[i]) {
+			ready = false
+		}
+	}
+	shareBulletinURL(group)
+	return ready
+}
+
+// bulletinOf looks a vote up in the Bulletin. A failed lookup is logged and
+// read as "not published yet", which at worst holds the post until
+// bulletinWait has passed.
+func (c *Client) bulletinOf(v votes.Vote, l voteLabel) bulletinEntry {
+	b, err := c.bulletinFor(l.registration)
+	if err != nil {
+		log.Printf("⚠️  parlamentch: could not read the Bulletin for vote %s: %v", v.SourceID, err)
+		return bulletinEntry{}
+	}
+	// How long the Bulletin takes is not documented; these lines measure it.
+	if !v.Date.IsZero() {
+		state := "not in the Bulletin yet"
+		if b.published() {
+			state = "in the Bulletin"
+		}
+		log.Printf("ℹ️  parlamentch: vote %s (%s) is %s, %s after the vote",
+			v.SourceID, v.Affair.Number, state, c.now().Sub(v.Date).Round(time.Minute))
+	}
+	return b
+}
+
+// resultConfirmed reports whether a vote's counts can be posted as read. A
+// vote whose Ja meant adoption needs no confirmation until the Bulletin is
+// out; once it is, its count must match. An inverted vote needs the Bulletin's
+// count to match before it is posted, because a misreading there states the
+// opposite of what the chamber decided, which is what happened on 03.12.2026.
+func (c *Client) resultConfirmed(v votes.Vote, l voteLabel, b bulletinEntry) bool {
+	if !b.published() || !b.resultKnown {
+		return !isInverted(l.meaningYes, l.meaningNo)
+	}
+	if v.Yes == nil || v.No == nil {
+		return true
+	}
+	if *v.Yes == b.forBill && *v.No == b.against {
+		return true
+	}
+	log.Printf("⚠️  parlamentch: vote %s counts %d:%d, the Bulletin %d for and %d against the bill",
+		v.SourceID, *v.Yes, *v.No, b.forBill, b.against)
+	return false
+}
+
+// bulletinWait is how long a post waits for the Bulletin: for the decree's
+// title where the service has none, and for the count of a vote whose Ja
+// rejected the bill. After it, the post goes out as well as it can be read
+// without: the decree named by number ("Vorlage 2"), the count read from the
+// meanings.
+//
+// The Bulletin is published some hours after a sitting; a day and a half
+// covers a sitting that ends late into the next day's, and keeps a post from
+// arriving after the debate it reports has moved on to the other chamber.
+const bulletinWait = 36 * time.Hour
+
+// mayWait reports whether a vote's post may still wait for the Bulletin.
+func (c *Client) mayWait(v votes.Vote) bool {
+	if v.Date.IsZero() {
+		return false
+	}
+	if c.now().Sub(v.Date) < bulletinWait {
+		log.Printf("⏳ parlamentch: holding %s %s for the Bulletin", v.Affair.Number, v.SourceID)
+		return true
+	}
+	log.Printf("⚠️  parlamentch: %s %s posted without the Bulletin, %s after the vote", v.Affair.Number, v.SourceID, bulletinWait)
+	return false
+}
+
+// shareBulletinURL gives every vote of a group the same Bulletin page, the one
+// most of them are in: a post links one page, and GroupLinks takes it from
+// whichever vote comes first, which may not have been found.
+func shareBulletinURL(group []votes.Vote) {
+	counts := map[string]int{}
+	best := ""
+	for _, v := range group {
+		if v.BulletinURL == "" {
+			continue
+		}
+		counts[v.BulletinURL]++
+		if counts[v.BulletinURL] > counts[best] {
+			best = v.BulletinURL
+		}
+	}
+	if best == "" {
+		return
+	}
+	for i := range group {
+		group[i].BulletinURL = best
 	}
 }
 
@@ -261,6 +397,19 @@ func (c *Client) hasSeveralBills(affairID string) bool {
 	}
 	c.multiBill[id] = n > 0
 	return n > 0
+}
+
+// knownToHaveSeveralBills is hasSeveralBills without its benefit of the doubt.
+// A bill without a title is named only where the service confirms there is
+// another to tell it from: "Vorlage 1" on the only bill of a business would
+// suggest a second that does not exist.
+func (c *Client) knownToHaveSeveralBills(affairID string) bool {
+	if !c.hasSeveralBills(affairID) {
+		return false
+	}
+	id, _ := strconv.ParseInt(affairID, 10, 64)
+	_, counted := c.multiBill[id]
+	return counted
 }
 
 // enrich reads one vote's member rows and derives everything that rests on
