@@ -52,7 +52,8 @@ type businessDTO struct {
 }
 
 // FetchRecent returns up to limit of the most recent votes that pass the
-// subject filter, newest first.
+// subject filter, newest first, followed by any older overall or final vote
+// still inside bulletinWait.
 //
 // Member rows are not fetched here. They are 200 per vote, and almost every
 // vote fetched has already been posted and is about to be discarded; the
@@ -62,15 +63,42 @@ func (c *Client) FetchRecent(limit int) ([]votes.Vote, error) {
 		return nil, nil
 	}
 
+	const fields = "ID,RegistrationNumber,BusinessNumber,BusinessShortNumber,BusinessTitle,BillNumber,BillTitle,IdLegislativePeriod,IdSession,Subject,MeaningYes,MeaningNo,VoteEnd"
 	var rows []voteDTO
 	err := c.get("/Vote", query{
 		"$filter":  c.voteFilter(),
 		"$orderby": "VoteEnd desc",
 		"$top":     strconv.Itoa(limit),
-		"$select":  "ID,RegistrationNumber,BusinessNumber,BusinessShortNumber,BusinessTitle,BillNumber,BillTitle,IdLegislativePeriod,IdSession,Subject,MeaningYes,MeaningNo,VoteEnd",
+		"$select":  fields,
 	}, &rows)
 	if err != nil {
 		return nil, err
+	}
+
+	// A post held for the Bulletin must still be fetched when the Bulletin
+	// arrives, or when bulletinWait runs out. On a busy day the votes on
+	// filed business can push it out of the newest limit, so every overall
+	// and final vote of the wait is fetched as well. Only those are ever held.
+	if len(c.subjects) > 0 {
+		since := c.now().Add(-bulletinWait - 3*time.Hour).UTC().Format("2006-01-02T15:04:05")
+		var waiting []voteDTO
+		if err := c.get("/Vote", query{
+			"$filter": fmt.Sprintf("Language eq '%s' and VoteEnd gt datetime'%s' and (%s)",
+				c.odataLanguage(), since, strings.Join(c.subjectClauses(), " or ")),
+			"$select": fields,
+		}, &waiting); err != nil {
+			return nil, err
+		}
+		have := make(map[int64]bool, len(rows))
+		for _, r := range rows {
+			have[r.ID] = true
+		}
+		for _, r := range waiting {
+			if !have[r.ID] {
+				have[r.ID] = true
+				rows = append(rows, r)
+			}
+		}
 	}
 
 	out := make([]votes.Vote, 0, len(rows))
@@ -89,18 +117,24 @@ func (c *Client) FetchRecent(limit int) ([]votes.Vote, error) {
 	return out, nil
 }
 
-// voteFilter builds the $filter for FetchRecent.
-func (c *Client) voteFilter() string {
-	filter := fmt.Sprintf("Language eq '%s'", c.odataLanguage())
-	if len(c.subjects) == 0 && !c.filedBusiness {
-		return filter
-	}
+// subjectClauses are the $filter clauses selecting the configured Subjects.
+func (c *Client) subjectClauses() []string {
 	clauses := make([]string, 0, len(c.subjects)+1)
 	for _, s := range c.subjects {
 		// OData doubles a quote to escape it, and "Vote sur l'ensemble" has one.
 		lit := strings.ReplaceAll(strings.ToLower(s), "'", "''")
 		clauses = append(clauses, fmt.Sprintf("startswith(tolower(Subject),'%s') eq true", lit))
 	}
+	return clauses
+}
+
+// voteFilter builds the $filter for FetchRecent.
+func (c *Client) voteFilter() string {
+	filter := fmt.Sprintf("Language eq '%s'", c.odataLanguage())
+	if len(c.subjects) == 0 && !c.filedBusiness {
+		return filter
+	}
+	clauses := c.subjectClauses()
 	if c.filedBusiness {
 		clauses = append(clauses, "(Subject eq null and "+filedNumberBands+")")
 	}
