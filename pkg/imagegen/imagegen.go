@@ -1440,17 +1440,33 @@ type cardCorner struct {
 }
 
 // voteCorner stamps a card that reports one vote with its date and time
-// ("15.06.2026 11:29"), or the date alone where the source has no clock.
+// ("15.06.2026 11:29"), or the date alone where the source has no clock, then
+// the business and vote numbers where the source publishes them:
+// "03.12.2026 17:14 · 26.041 · Nr. 33424". The pair is what the source's own
+// vote database and Bulletin find a vote by, and a card shared on its own
+// carries nothing else that would.
 func voteCorner(v votes.Vote, badge string) cardCorner {
-	return cardCorner{stamp: voteformat.FormatVoteDateTime(v.Date), badge: badge}
+	return cardCorner{stamp: joinStamp(voteformat.FormatVoteDateTime(v.Date), voteformat.CitedAffair(v), voteformat.VoteNumber(v)), badge: badge}
 }
 
-// dateCorner stamps the date alone. The overview card spans votes taken at
-// several times, which its list already names; a Wahlgeschäft card's only
-// timestamp is the roll call's, and printing it would date an election to the
-// minute the chamber was counted.
+// dateCorner stamps the date alone, and the business number where the source
+// numbers its votes. The overview card spans votes taken at several times,
+// which its list already names; a Wahlgeschäft card's only timestamp is the
+// roll call's, and printing it would date an election to the minute the chamber
+// was counted.
 func dateCorner(v votes.Vote) cardCorner {
-	return cardCorner{stamp: voteformat.FormatVoteDate(v.Date)}
+	return cardCorner{stamp: joinStamp(voteformat.FormatVoteDate(v.Date), voteformat.CitedAffair(v))}
+}
+
+// joinStamp joins a corner's parts with " · ", leaving out the empty ones.
+func joinStamp(parts ...string) string {
+	kept := parts[:0:0]
+	for _, p := range parts {
+		if p != "" {
+			kept = append(kept, p)
+		}
+	}
+	return strings.Join(kept, " · ")
 }
 
 // height is the space the corner row takes from the top of the content area:

@@ -80,6 +80,18 @@ type Vote struct {
 	// May be empty.
 	Sequence string
 
+	// Number is the number the source publishes for this one vote and a reader
+	// can look it up by: the Nationalrat's "Abstimmung Nr.", which is also the
+	// "Ref." on its Abstimmungsprotokoll. Posts print it beside Affair.Number,
+	// the pair the Nationalrat's own vote database and Bulletin cite a vote by
+	// ("26.041/33424"): a business can collect a hundred votes, and without the
+	// pair a reader cannot tell which of them a post is about.
+	//
+	// Empty where the source publishes no such number, and then posts print
+	// neither number: the Zürich bodies already carry the business number in
+	// their titles, or have none worth printing.
+	Number string
+
 	// Date is the sitting date. The zero value means the source supplied a date
 	// that could not be parsed; callers must treat that as "unknown", not "old".
 	Date time.Time
@@ -186,6 +198,12 @@ type Affair struct {
 	Title  string
 	ID     string
 	URL    string
+
+	// VoteCount is how many votes the chamber has taken on this business in
+	// all, posted or not, so a post can say how many it leaves out. Zero when
+	// the source does not say; only the Nationalrat adapter sets it, and only
+	// on votes it selected as Gesamt- or Schlussabstimmungen.
+	VoteCount int
 
 	// Type is the source's name for the kind of business this is ("Vorlage",
 	// "Einzelinitiative", "Postulat"). It decides what a Ja actually achieved:

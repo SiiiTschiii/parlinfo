@@ -47,6 +47,7 @@ func LongFormBody(group []votes.Vote, tags Tags) string {
 	var sb strings.Builder
 	sb.WriteString(LongFormHeading(group, tags))
 	sb.WriteString(LongFormCoSigners(group, tags))
+	sb.WriteString(LongFormSelection(group))
 	for i := range group {
 		sb.WriteString(LongFormVote(group, i, tags))
 		if i < len(group)-1 {
@@ -95,6 +96,16 @@ func LongFormCoSigners(group []votes.Vote, tags Tags) string {
 	return orIdentity(tags.Heading)(line, group[0].Jurisdiction) + "\n\n"
 }
 
+// LongFormSelection is the SelectionLine ending in a blank line, or "" when
+// there is none. It is not part of the heading, which is also the card's alt
+// text, and the card does not print it.
+func LongFormSelection(group []votes.Vote) string {
+	if line := SelectionLine(group); line != "" {
+		return line + "\n\n"
+	}
+	return ""
+}
+
 // LongFormVote is the part of LongFormBody that belongs to vote i of the group:
 // its label and verdict, its counts and its Fraktion breakdown, ending in a
 // newline. A platform that shows each vote beside its own card uses it on its
@@ -107,7 +118,7 @@ func LongFormVote(group []votes.Vote, i int, tags Tags) string {
 	var sb strings.Builder
 	if len(group) > 1 {
 		// Multi-vote: include subtitle
-		voteTitle := tagSubVote(SubVoteLabel(vote, i, len(group)), vote.Jurisdiction)
+		voteTitle := tagSubVote(NumberedSubVoteLabel(vote, i, len(group)), vote.Jurisdiction)
 		if !HasVerdict(vote) {
 			sb.WriteString(voteTitle)
 		} else {
