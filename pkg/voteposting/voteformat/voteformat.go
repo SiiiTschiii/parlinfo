@@ -555,6 +555,25 @@ func VoteQuestionLine(v votes.Vote) string {
 	return ""
 }
 
+// FitLabelAbove cuts a vote's label so its entry stays within room, where the
+// line printed below the label (the VoteQuestionLine) is what would push it
+// over: a post past its platform's limit is refused, not cut, and the line is
+// what makes the verdict readable. A label that did not fit even without the
+// line is left as it was, for the caller's other truncation.
+//
+// room is what the entry's limit leaves after everything but the label and the
+// line; truncate cuts a string to n and appends "…", which is measured here.
+func FitLabelAbove(label, line string, room int, measure func(string) int, truncate func(string, int) string) string {
+	if line == "" || measure(label)+measure(line) <= room || measure(label) > room {
+		return label
+	}
+	left := room - measure(line) - measure("…")
+	if left <= 0 {
+		return label
+	}
+	return truncate(label, left)
+}
+
 func HasVerdict(v votes.Vote) bool {
 	if IsAuswahlVote(CountsOf(v)) {
 		return false

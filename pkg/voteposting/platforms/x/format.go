@@ -274,22 +274,23 @@ func buildReplyPosts(group []votes.Vote, signatories []string, linkLine string, 
 			}
 			entry.WriteString(voteformat.FormatVoteCountsLong(counts))
 		} else {
-			// Multi-vote: subtitle + counts
-			voteTitle := voteformat.SubVoteLabel(vote, i, len(group))
+			// Multi-vote: subtitle, what Ja supported, counts. The subtitle
+			// gives way where the line under it would overflow the post.
+			prefix := ""
+			if voteformat.HasVerdict(vote) {
+				// Auswahl: no ✅/❌ prefix
+				prefix = voteformat.GetVoteResultEmoji(voteformat.Verdict(vote)) + " "
+			}
+			question := voteformat.VoteQuestionLine(vote)
+			tally := voteformat.FormatVoteCountsLong(counts)
+			voteTitle := voteformat.FitLabelAbove(voteformat.SubVoteLabel(vote, i, len(group)), question,
+				charLimit-weightedLen(prefix+"\n"+tally), weightedLen, truncateText)
 			if contactMapper != nil {
 				// A Fraktion can be named in the subtitle too: "Antrag der
 				// AL-Fraktion zu Dispositivziffer 1".
 				voteTitle = contactMapper.TagXFraktionen(voteTitle, vote.Jurisdiction)
 			}
-			if !voteformat.HasVerdict(vote) {
-				// Auswahl: no ✅/❌ prefix
-				entry.WriteString(fmt.Sprintf("%s\n", voteTitle))
-			} else {
-				voteEmoji := voteformat.GetVoteResultEmoji(voteformat.Verdict(vote))
-				entry.WriteString(fmt.Sprintf("%s %s\n", voteEmoji, voteTitle))
-			}
-			entry.WriteString(voteformat.VoteQuestionLine(vote))
-			entry.WriteString(voteformat.FormatVoteCountsLong(counts))
+			entry.WriteString(prefix + voteTitle + "\n" + question + tally)
 		}
 
 		entries = append(entries, replyEntry{text: entry.String(), vote: i, starts: true})

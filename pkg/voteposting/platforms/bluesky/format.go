@@ -273,17 +273,18 @@ func buildReplyPosts(group []votes.Vote, signatories []string, linkLine string, 
 			}
 			entry.WriteString(voteformat.FormatVoteCounts(counts))
 		} else {
-			// Multi-vote: subtitle + counts
-			voteTitle := voteformat.SubVoteLabel(vote, i, len(group))
-			if !voteformat.HasVerdict(vote) {
+			// Multi-vote: subtitle, what Ja supported, counts. The subtitle
+			// gives way where the line under it would overflow the post.
+			prefix := ""
+			if voteformat.HasVerdict(vote) {
 				// Auswahl: no ✅/❌ prefix
-				entry.WriteString(fmt.Sprintf("%s\n", voteTitle))
-			} else {
-				voteEmoji := voteformat.GetVoteResultEmoji(voteformat.Verdict(vote))
-				entry.WriteString(fmt.Sprintf("%s %s\n", voteEmoji, voteTitle))
+				prefix = voteformat.GetVoteResultEmoji(voteformat.Verdict(vote)) + " "
 			}
-			entry.WriteString(voteformat.VoteQuestionLine(vote))
-			entry.WriteString(voteformat.FormatVoteCounts(counts))
+			question := voteformat.VoteQuestionLine(vote)
+			tally := voteformat.FormatVoteCounts(counts)
+			voteTitle := voteformat.FitLabelAbove(voteformat.SubVoteLabel(vote, i, len(group)), question,
+				maxGraphemes-graphemeLen(prefix+"\n"+tally), graphemeLen, truncateText)
+			entry.WriteString(prefix + voteTitle + "\n" + question + tally)
 		}
 
 		entries = append(entries, replyEntry{text: entry.String(), vote: i, starts: true})
