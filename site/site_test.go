@@ -143,6 +143,18 @@ func TestBuild(t *testing.T) {
 		t.Errorf("CNAME = %q, want %q", cname, Domain+"\n")
 	}
 
+	// Link previews (LinkedIn, WhatsApp, ...) read the page without running
+	// its JavaScript, so the forwarding root needs the tags as much as the
+	// pages it forwards to.
+	for _, f := range []string{"index.html", DefaultLang + "/index.html"} {
+		html, _ := os.ReadFile(filepath.Join(dir, f))
+		for _, tag := range []string{`property="og:title"`, `property="og:image"`, `property="og:url"`, `name="description"`} {
+			if !strings.Contains(string(html), tag) {
+				t.Errorf("%s has no %s: link previews will be empty", f, tag)
+			}
+		}
+	}
+
 	// The contact address is assembled in the browser; no page may carry it
 	// whole, or harvesters scanning the HTML would find it.
 	email := contactUser + "@" + contactDomain

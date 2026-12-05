@@ -69,11 +69,15 @@ type AccountChip struct {
 
 // Page is what a template is given.
 type Page struct {
-	Lang       string
-	T          Text
-	Root       string // relative path to the site root, "" or "../"...
-	Title      string
-	Canonical  string
+	Lang      string
+	T         Text
+	Root      string // relative path to the site root, "" or "../"...
+	Title     string
+	Canonical string
+	// ShareURL is the address link previews (LinkedIn, WhatsApp, ...) are
+	// given; empty leaves out the preview tags. The root has one but no
+	// Canonical: it forwards, so search engines should index the languages.
+	ShareURL   string
 	Alternates []AltLink
 	Switcher   []LangLink
 	RepoURL    string
@@ -102,7 +106,11 @@ func Build(dir string) error {
 	}
 
 	// The bare domain: forwards to the visitor's language.
-	if err := render(dir, "index.html", "root.html", entryPage("")); err != nil {
+	// Link-preview crawlers run no JavaScript, so they stay on this page and
+	// need its preview tags; without them LinkedIn shows no preview at all.
+	rootPage := entryPage("")
+	rootPage.ShareURL = "https://" + Domain + "/"
+	if err := render(dir, "index.html", "root.html", rootPage); err != nil {
 		return err
 	}
 	// GitHub Pages serves /404.html for any missing path, at that path, so
@@ -148,6 +156,7 @@ func newPage(lang, path string) Page {
 		T:          Texts[lang],
 		Root:       root,
 		Canonical:  absURL(lang, path),
+		ShareURL:   absURL(lang, path),
 		RepoURL:    repoURL,
 		SupportURL: supportURL,
 		MailUser:   contactUser,
