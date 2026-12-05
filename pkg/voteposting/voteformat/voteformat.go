@@ -1030,6 +1030,28 @@ func NumberedSubVoteLabel(v votes.Vote, index, groupSize int) string {
 	return label
 }
 
+// FitNumberedSubVoteLabel is NumberedSubVoteLabel for an entry with room
+// left for it, as the platform measures it. Where the label fits and the
+// number would push it over, the label is cut to make room: a post past its
+// platform's limit is refused rather than cut, and the number is the part a
+// reader looks the vote up by. A label that does not fit even without the
+// number is left to the caller, as it was before there were numbers.
+//
+// truncate cuts a string to n and appends "…", which is measured here.
+func FitNumberedSubVoteLabel(v votes.Vote, index, groupSize, room int, measure func(string) int, truncate func(string, int) string) string {
+	full := NumberedSubVoteLabel(v, index, groupSize)
+	label := SubVoteLabel(v, index, groupSize)
+	if measure(full) <= room || measure(label) > room {
+		return full
+	}
+	suffix := strings.TrimPrefix(full, label)
+	left := room - measure(suffix) - measure("…")
+	if left <= 0 {
+		return full
+	}
+	return truncate(label, left) + suffix
+}
+
 // SelectionLine says that a post shows only some of the votes the chamber took
 // on its business, and how many it leaves out: "Gepostet werden nur Gesamt- und
 // Schlussabstimmungen. Die übrigen 101 Abstimmungen zu diesem Geschäft sind
