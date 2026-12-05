@@ -256,6 +256,9 @@ func (c *Client) voteCount(affairID string) int {
 	n, err := c.count("/Vote", fmt.Sprintf("Language eq '%s' and BusinessNumber eq %d", c.odataLanguage(), id))
 	if err != nil {
 		log.Printf("⚠️  parlamentch: could not count the votes on business %d: %v", id, err)
+		// Remembered, so the group's other votes do not each wait out the
+		// retries again for a line the post can do without.
+		c.voteCounts[id] = 0
 		return 0
 	}
 	c.voteCounts[id] = n
