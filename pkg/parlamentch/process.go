@@ -43,6 +43,19 @@ import (
 // Einfacher Bundesbeschluss (the Rüstungsprogramm 2025, two credits of
 // 24.017).
 //
+// A Gesamtabstimmung on a bill of the Bundesrat's that the Ständerat has not
+// decided on yet names the Ständerat as the next step, adopted or rejected
+// alike: a bill needs both chambers, and a rejection counts as Nichteintreten,
+// which the other chamber decides on too (Parlamentsgesetz Art. 74 Abs. 5,
+// Art. 95). Of the 838 Nationalrat Gesamtabstimmungen from December 2019 to
+// December 2026, 440 were on a bill the Ständerat had not decided on: 413
+// were followed by the Ständerat and 23 still wait for it. One was filed on a
+// bill whose debate had not begun (22.041, vote 29454). The other four were
+// Parlamentarische Initiativen on the Nationalrat's own rules and committees,
+// which it decides alone, and which the service tells apart from no other
+// bill; so initiatives keep the open end. The line takes the place of the
+// Schlussabstimmung's, since the Ständerat's turn comes first.
+//
 // Everything else gets no process: a business with several bills, a group
 // whose outcome the meanings do not settle, and any business type not named
 // here.
@@ -214,7 +227,7 @@ func (c *Client) process(id int64, group []votes.Vote) (*votes.Process, error) {
 		if why == whyAmended {
 			// Back to the other chamber or on to the Bundesrat: the path is
 			// shown, the next step is not.
-			return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.amended, State: votes.StepCurrent}, false)
+			return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.amended, State: votes.StepCurrent}, false, false)
 		}
 		if why != "" {
 			return nil, none(why)
@@ -231,7 +244,7 @@ func (c *Client) process(id int64, group []votes.Vote) (*votes.Process, error) {
 				// "Vorprüfung - in Kommission des Ständerates" or "In
 				// Kommission des Ständerats": the path is shown, the next
 				// step is not.
-				return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.leave, State: votes.StepCurrent}, false)
+				return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.leave, State: votes.StepCurrent}, false, false)
 			}
 		}
 		// A vote on leave whose meaning cannot be read says so, rather than
@@ -400,7 +413,8 @@ func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process,
 			}
 			pending = bill.BillType == billTypeLaw || bill.BillType == billTypeOrdinance
 		}
-		p, err = c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: detail, State: votes.StepCurrent}, pending)
+		toStates := c.businessKind(v) == typeFederalCouncil
+		p, err = c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: detail, State: votes.StepCurrent}, pending, toStates)
 	}
 	if p != nil {
 		p.VoteAbout = w.finalAbout
@@ -441,11 +455,13 @@ func (c *Client) overallGroupProcess(id int64, group []votes.Vote) (*votes.Proce
 	}
 
 	var steps []votes.ProcessStep
+	toStates := c.businessKind(group[0]) == typeFederalCouncil
 	for i, v := range group {
-		h, _, _, err := c.history(id, v)
+		h, _, otherChamber, err := c.history(id, v)
 		if err != nil {
 			return nil, err
 		}
+		toStates = toStates && !otherChamber
 		if i > 0 && !(&votes.Process{Steps: h}).Equal(&votes.Process{Steps: steps}) {
 			return nil, none("Entwürfe mit verschiedenem Verlauf: kein gemeinsamer Prozess")
 		}
@@ -478,7 +494,7 @@ func (c *Client) overallGroupProcess(id int64, group []votes.Vote) (*votes.Proce
 	default:
 		last.Decision = ""
 	}
-	p := c.withRecordedNext(id, last, steps, step, pending)
+	p := c.withRecordedNext(id, last, steps, step, pending, toStates)
 	p.VoteAbout = w.overallAbout
 	return p, nil
 }
@@ -540,13 +556,15 @@ const (
 // openProcess is the process of a business this vote moved on without its next
 // status being certain: the history and the vote's step, and nothing after
 // it, or, where pending, the line that the Schlussabstimmung is still ahead.
-func (c *Client) openProcess(id int64, v votes.Vote, step votes.ProcessStep, pending bool) (*votes.Process, error) {
-	steps, _, _, err := c.history(id, v)
+// Where toStates and the Ständerat has not decided on the bill yet, the next
+// step is the Ständerat instead.
+func (c *Client) openProcess(id int64, v votes.Vote, step votes.ProcessStep, pending, toStates bool) (*votes.Process, error) {
+	steps, _, otherChamber, err := c.history(id, v)
 	if err != nil {
 		return nil, err
 	}
 	step.Detail = dated(v.DateString(), step.Detail)
-	return c.withRecordedNext(id, v, steps, step, pending), nil
+	return c.withRecordedNext(id, v, steps, step, pending, toStates && !otherChamber), nil
 }
 
 // withRecordedNext ends an open process at this vote's step, or at the status
@@ -561,7 +579,11 @@ func (c *Client) openProcess(id int64, v votes.Vote, step votes.ProcessStep, pen
 // later, as the LinkedIn digest draws them, names the step. The first status
 // timed after the vote is the one it led to. A source that cannot be reached
 // leaves the process open rather than holding it back.
-func (c *Client) withRecordedNext(id int64, v votes.Vote, steps []votes.ProcessStep, step votes.ProcessStep, pending bool) *votes.Process {
+//
+// Without a recorded status, toStates names the Ständerat as the next step,
+// which a Gesamtabstimmung as first chamber leads to (see the rules at the
+// top), and pending the Schlussabstimmung still ahead.
+func (c *Client) withRecordedNext(id int64, v votes.Vote, steps []votes.ProcessStep, step votes.ProcessStep, pending, toStates bool) *votes.Process {
 	w := c.processWords()
 	// A closed business marks this vote's step adopted or rejected, which
 	// needs one verdict; without one the card stays open.
@@ -577,6 +599,10 @@ func (c *Client) withRecordedNext(id int64, v votes.Vote, steps []votes.ProcessS
 		steps = votes.TrimHistory(steps, votes.MaxProcessSteps-2)
 		name := strings.TrimSpace(s.BusinessStatusName)
 		return &votes.Process{Steps: append(steps, step, votes.ProcessStep{Label: name, State: votes.StepNext}), Next: name}
+	}
+	if toStates {
+		steps = votes.TrimHistory(steps, votes.MaxProcessSteps-2)
+		return &votes.Process{Steps: append(steps, step, votes.ProcessStep{Label: w.standerat, State: votes.StepNext}), Next: w.standerat}
 	}
 	steps = votes.TrimHistory(steps, votes.MaxProcessSteps-1)
 	p := &votes.Process{Steps: append(steps, step)}

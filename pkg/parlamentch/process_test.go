@@ -552,41 +552,46 @@ func TestProcess_OpenEndedInFrenchAndItalian(t *testing.T) {
 	}
 }
 
+// voranschlagVotes are the Voranschlag 2027's four Gesamtabstimmungen of
+// 03.12.2026, filed on business.
+func voranschlagVotes(c *Client, business string) []votes.Vote {
+	var g []votes.Vote
+	for _, v := range []struct {
+		id                string
+		bill              int64
+		decision, yes, no string
+		ms                int64
+	}{
+		{"39162", 1, "abgelehnt", "Antrag der Mehrheit (Ablehnung der Vorlage)", "Antrag der Minderheit Kaufmann (Annahme der Vorlage)", 1796318055000},
+		{"39163", 2, "abgelehnt", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318336329},
+		{"39164", 4, "angenommen", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318431012},
+		{"39165", 5, "angenommen", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318492025},
+	} {
+		g = append(g, onBill(c, processVote(c, v.id, business, typeFederalCouncil, "Gesamtabstimmung", v.decision, "",
+			v.yes, v.no, parseODataDate(fmt.Sprintf("/Date(%d)/", v.ms))), v.bill))
+	}
+	return g
+}
+
 // The Voranschlag 2027's four Gesamtabstimmungen of 03.12.2026, one per bill,
 // posted as one group: two bills rejected, two adopted. Every bill had come
 // the same way, so the card shows that path once, and this vote's step names
-// the votes rather than a verdict.
+// the votes rather than a verdict. The Ständerat had decided on none of them,
+// so it is next, for the rejected bills as for the adopted.
 func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
-	group := func(c *Client, business string) []votes.Vote {
-		var g []votes.Vote
-		for _, v := range []struct {
-			id                string
-			bill              int64
-			decision, yes, no string
-			ms                int64
-		}{
-			{"39162", 1, "abgelehnt", "Antrag der Mehrheit (Ablehnung der Vorlage)", "Antrag der Minderheit Kaufmann (Annahme der Vorlage)", 1796318055000},
-			{"39163", 2, "abgelehnt", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318336329},
-			{"39164", 4, "angenommen", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318431012},
-			{"39165", 5, "angenommen", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318492025},
-		} {
-			g = append(g, onBill(c, processVote(c, v.id, business, typeFederalCouncil, "Gesamtabstimmung", v.decision, "",
-				v.yes, v.no, parseODataDate(fmt.Sprintf("/Date(%d)/", v.ms))), v.bill))
-		}
-		return g
-	}
-
 	c := newProcessClient(t)
-	p, err := c.Process(group(c, "20260041"))
+	p, err := c.Process(voranschlagVotes(c, "20260041"))
 	if err != nil || p == nil || p.Validate() != nil {
 		t.Fatalf("Process = %+v, %v", p, err)
 	}
-	if last := p.Steps[len(p.Steps)-1]; last.Detail != "03.12.2026 · Gesamtabstimmungen über 4 Entwürfe" || last.State != votes.StepCurrent {
-		t.Errorf("this vote's step = %+v", last)
+	if step := p.Steps[len(p.Steps)-2]; step.Detail != "03.12.2026 · Gesamtabstimmungen über 4 Entwürfe" || step.State != votes.StepCurrent {
+		t.Errorf("this vote's step = %+v", step)
 	}
-	// Einfache Bundesbeschlüsse see no Schlussabstimmung, and two failed.
-	if p.Next != "" || !p.Open() {
-		t.Errorf("line = %q %q, want none", p.StatusLabel, p.Next)
+	if next := p.Steps[len(p.Steps)-1]; next.Label != "Ständerat" || next.State != votes.StepNext {
+		t.Errorf("next step = %+v, want the Ständerat", next)
+	}
+	if p.StatusLabel != "" || p.Next != "Ständerat" {
+		t.Errorf("line = %q %q, want the Ständerat", p.StatusLabel, p.Next)
 	}
 	if p.Bill != "" {
 		t.Errorf("Bill = %q, want none for votes on four bills", p.Bill)
@@ -595,12 +600,15 @@ func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
 		t.Error("no sentence on the Gesamtabstimmung")
 	}
 
-	// The same votes, where one bill had a decision the others did not: the
-	// service's history is per bill, and one card cannot show four. This
-	// business is the recording above with that decision added.
-	c = newProcessClient(t)
-	g := group(c, "29990041")
-	_, err = c.Process(g)
+}
+
+// The same votes, where one bill had a decision the others did not: the
+// service's history is per bill, and one card cannot show four. This business
+// is the recording of 26.041 with that decision added.
+func TestBillProcesses_Voranschlag(t *testing.T) {
+	c := newProcessClient(t)
+	g := voranschlagVotes(c, "29990041")
+	_, err := c.Process(g)
 	var none votes.NoProcess
 	if !errors.As(err, &none) {
 		t.Errorf("Process error = %v, want no process for bills that came different ways", err)
@@ -623,6 +631,12 @@ func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
 		}
 		if !strings.HasPrefix(p.Bill, want) {
 			t.Errorf("vote %d: Bill = %q, want %q…", i+1, p.Bill, want)
+		}
+		// Bills 4 and 5 go to the Ständerat. Bill 2 is the one with the
+		// decision the others lack, the Ständerat's: the Nationalrat decided
+		// it second, and what follows is not certain.
+		if want := map[int]string{1: "", 2: "Ständerat", 3: "Ständerat"}[i]; p.Next != want {
+			t.Errorf("vote %d: Next = %q, want %q", i+1, p.Next, want)
 		}
 	}
 	if ps[1].Equal(ps[2]) {
