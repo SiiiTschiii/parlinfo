@@ -23,7 +23,7 @@ func (s processSource) Process(group []votes.Vote) (*votes.Process, error) {
 func validProcess() *votes.Process {
 	return &votes.Process{
 		Steps: []votes.ProcessStep{
-			{Label: "Nationalrat", Detail: "Annahme", State: votes.StepCurrent},
+			{Label: "Nationalrat", Detail: "Annahme", State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
 			{Label: "In Kommission des Ständerats", State: votes.StepNext},
 		},
 		Next: "In Kommission des Ständerats",

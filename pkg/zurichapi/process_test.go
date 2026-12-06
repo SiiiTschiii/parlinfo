@@ -50,7 +50,7 @@ func TestProcessFor_RecordedPostulate(t *testing.T) {
 				{Label: "Eingang, Frist 3 Monate", Detail: "01.07.2026", State: votes.StepDone},
 				{Label: "Stadtrat, Entgegennahme", Detail: "08.07.2026", State: votes.StepDone},
 				{Label: "Ablehnung, beantragt", Detail: "19.08.2026", State: votes.StepDone},
-				{Label: "Gemeinderat", Detail: "28.10.2026 · Überweisung", State: votes.StepCurrent},
+				{Label: "Gemeinderat", Detail: "28.10.2026 · Überweisung", State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
 				{Label: "Stadtrat, Weisung", Detail: "Frist 24 Monate", State: votes.StepNext},
 			},
 			Next: "Stadtrat, Weisung, Frist 24 Monate", Kind: "Postulat", About: typeAbout["Postulat"],
@@ -104,7 +104,7 @@ func TestProcessFor_Motion(t *testing.T) {
 	// Ja may have been the Überweisung or the Umwandlung in a Postulat; the
 	// next step is the same, and this vote's step names no decision.
 	if p, _ := processFor(v("Ja"), motion("Eingang, Frist 6 Monate", "Stadtrat, Entgegennahme als Postulat")); p == nil || p.Next != "Stadtrat, Weisung, Frist 24 Monate" ||
-		p.Steps[len(p.Steps)-2] != (votes.ProcessStep{Label: "Gemeinderat", Detail: "01.03.2026", State: votes.StepCurrent}) {
+		p.Steps[len(p.Steps)-2] != (votes.ProcessStep{Label: "Gemeinderat", Detail: "01.03.2026", State: votes.StepCurrent, Verdict: votes.VerdictAdopted}) {
 		t.Errorf("motion the Stadtrat takes only as a Postulat: %+v", p)
 	}
 	if p, _ := processFor(v("Ja"), motion("Eingang, Frist 6 Monate", "Stadtrat, Ablehnung")); p != nil {

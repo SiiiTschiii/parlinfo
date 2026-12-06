@@ -227,7 +227,7 @@ func (c *Client) process(id int64, group []votes.Vote) (*votes.Process, error) {
 		if why == whyAmended {
 			// Back to the other chamber or on to the Bundesrat: the path is
 			// shown, the next step is not.
-			return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.amended, State: votes.StepCurrent}, false, false)
+			return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.amended, State: votes.StepCurrent, Verdict: votes.VerdictAdopted}, false, false)
 		}
 		if why != "" {
 			return nil, none(why)
@@ -244,7 +244,7 @@ func (c *Client) process(id int64, group []votes.Vote) (*votes.Process, error) {
 				// "Vorprüfung - in Kommission des Ständerates" or "In
 				// Kommission des Ständerats": the path is shown, the next
 				// step is not.
-				return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.leave, State: votes.StepCurrent}, false, false)
+				return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.leave, State: votes.StepCurrent, Verdict: votes.VerdictAdopted}, false, false)
 			}
 		}
 		// A vote on leave whose meaning cannot be read says so, rather than
@@ -323,7 +323,7 @@ func (c *Client) filedProcess(id int64, businessType string, v votes.Vote) (*vot
 		return nil, err
 	}
 	steps = votes.TrimHistory(steps, votes.MaxProcessSteps-2)
-	steps = append(steps, votes.ProcessStep{Label: w.council, Detail: dated(v.DateString(), w.adopted), State: votes.StepCurrent})
+	steps = append(steps, votes.ProcessStep{Label: w.council, Detail: dated(v.DateString(), w.adopted), State: votes.StepCurrent, Verdict: votes.VerdictAdopted})
 
 	if businessType == typePostulat || otherChamber {
 		steps = append(steps, votes.ProcessStep{Label: w.transmitted, State: votes.StepNext})
@@ -398,9 +398,9 @@ func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process,
 	case final:
 		p, err = c.closingProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.finalRejected, State: votes.StepEnded})
 	default:
-		detail := w.overallRejected
+		detail, verdict := w.overallRejected, votes.VerdictRejected
 		if adopted {
-			detail = w.overallAdopted
+			detail, verdict = w.overallAdopted, votes.VerdictAdopted
 		}
 		// Only a law and an ordinance are certain to see a
 		// Schlussabstimmung; and only while adopted, since a rejection
@@ -414,7 +414,7 @@ func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process,
 			pending = bill.BillType == billTypeLaw || bill.BillType == billTypeOrdinance
 		}
 		toStates := c.businessKind(v) == typeFederalCouncil
-		p, err = c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: detail, State: votes.StepCurrent}, pending, toStates)
+		p, err = c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: detail, State: votes.StepCurrent, Verdict: verdict}, pending, toStates)
 	}
 	if p != nil {
 		p.VoteAbout = w.finalAbout
@@ -486,11 +486,16 @@ func (c *Client) overallGroupProcess(id int64, group []votes.Vote) (*votes.Proce
 		adopted = adopted && plain && v.Decision == outcomeAdopted
 		rejected = rejected && plain && v.Decision == outcomeFailed
 	}
+	// The step's own mark follows the same rule: a tick where every bill was
+	// adopted, a cross where every one was rejected, and neither where they
+	// went both ways (26.041 on 3 December 2026, two of four rejected).
 	switch {
 	case adopted:
 		last.Decision = outcomeAdopted
+		step.Verdict = votes.VerdictAdopted
 	case rejected:
 		last.Decision = outcomeFailed
+		step.Verdict = votes.VerdictRejected
 	default:
 		last.Decision = ""
 	}
