@@ -639,6 +639,20 @@ func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
 	if ps, err := c.BillProcesses(unnamed); err != nil || ps[2] != nil || ps[1] == nil || ps[3] == nil {
 		t.Errorf("BillProcesses with a vote on no bill: %v, %v", ps, err)
 	}
+	// A vote a repetition replaced gets none, and its bill is the
+	// repetition's: two votes on bill 4, the first replaced, are not two on
+	// one bill.
+	l := c.labels[g[2].SourceID]
+	l.repeated = true
+	c.labels[g[2].SourceID] = l
+	again := append([]votes.Vote{}, g...)
+	again[3] = onBill(c, again[3], 4)
+	if ps, err := c.BillProcesses(again); err != nil || ps[2] != nil || ps[3] == nil || !strings.HasPrefix(ps[3].Bill, "Entwurf 4 von") {
+		t.Errorf("BillProcesses with a repeated vote: %v, %v", ps, err)
+	}
+	l.repeated = false
+	c.labels[g[2].SourceID] = l
+
 	// A group with two votes on the same bill gets none at all.
 	twice := append([]votes.Vote{}, g[1], g[1])
 	if _, err := c.BillProcesses(twice); !errors.As(err, &none) {
@@ -685,5 +699,23 @@ func TestProcess_OpenEndedNamesTheRecordedNextStep(t *testing.T) {
 				t.Errorf("last step %+v, want the recorded status to come", last)
 			}
 		})
+	}
+}
+
+// A decree's Ja adopts it whatever the note on its content says; a motion's Ja
+// does not, even where the motion is to adopt.
+func TestAdoptsBill(t *testing.T) {
+	for meaning, want := range map[string]bool{
+		"Annahme der Vorlage": true,
+		"Adopter le projet (recommandation de rejeter l'initiative)":         true, //nolint:misspell // French, as the service serves it
+		"Annahme der Vorlage (Empfehlung auf Ablehnung der Volksinitiative)": true,
+		"Antrag der Mehrheit (Annahme der Vorlage)":                          false,
+		"Antrag der Mehrheit (Ablehnung der Vorlage)":                        false,
+		"Annahme der Vorlage (unclosed":                                      false,
+		"":                                                                   false,
+	} {
+		if got := adoptsBill(meaning); got != want {
+			t.Errorf("adoptsBill(%q) = %v, want %v", meaning, got, want)
+		}
 	}
 }

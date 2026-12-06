@@ -336,6 +336,21 @@ func (c *Client) filedProcess(id int64, businessType string, v votes.Vote) (*vot
 	return &votes.Process{Steps: steps, Next: text}, nil
 }
 
+// adoptsBill reports whether a vote's Ja adopts its bill: one of the
+// plainMeanings, or one followed by a note on what the bill says, as a
+// Volksinitiative's decree carries it — "Annahme der Vorlage (Empfehlung auf
+// Ablehnung der Volksinitiative)", and the same in French on 25.059. Ja adopts
+// the decree either way; the note is its content. "Antrag der Mehrheit
+// (Annahme der Vorlage)" is not: its Ja is a motion's.
+func adoptsBill(meaningYes string) bool {
+	m := strings.ToLower(strings.TrimSpace(meaningYes))
+	if plainMeanings[m] {
+		return true
+	}
+	head, _, ok := strings.Cut(m, " (")
+	return ok && strings.HasSuffix(m, ")") && plainMeanings[head]
+}
+
 // finalVoteProcess is the process of a business whose group is a vote on a
 // whole bill. After its Schlussabstimmung, the last vote it takes, it is
 // "Erledigt" whichever way the vote went. After a Gesamtabstimmung it goes on
@@ -354,7 +369,7 @@ func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process,
 	if !final && !overall {
 		return nil, none("weder Schluss- noch Gesamtabstimmung (" + strings.TrimSpace(v.Subtitle) + "): nächster Status nicht eindeutig")
 	}
-	if !plainMeanings[strings.ToLower(c.labels[v.SourceID].meaningYes)] {
+	if !adoptsBill(c.labels[v.SourceID].meaningYes) {
 		return nil, none("Ja bedeutet nicht \"Annahme des Entwurfs\" (" + c.labels[v.SourceID].meaningYes + ")")
 	}
 	if v.Decision != outcomeAdopted && v.Decision != outcomeFailed {
@@ -419,7 +434,7 @@ func (c *Client) overallGroupProcess(id int64, group []votes.Vote) (*votes.Proce
 		if err != nil {
 			return nil, err
 		}
-		if !plainMeanings[strings.ToLower(c.labels[v.SourceID].meaningYes)] || v.Decision != outcomeAdopted ||
+		if !adoptsBill(c.labels[v.SourceID].meaningYes) || v.Decision != outcomeAdopted ||
 			(bill.BillType != billTypeLaw && bill.BillType != billTypeOrdinance) {
 			pending = false
 		}
@@ -451,7 +466,7 @@ func (c *Client) overallGroupProcess(id int64, group []votes.Vote) (*votes.Proce
 		if v.Date.After(last.Date) {
 			last = v
 		}
-		plain := plainMeanings[strings.ToLower(c.labels[v.SourceID].meaningYes)]
+		plain := adoptsBill(c.labels[v.SourceID].meaningYes)
 		adopted = adopted && plain && v.Decision == outcomeAdopted
 		rejected = rejected && plain && v.Decision == outcomeFailed
 	}
@@ -482,6 +497,11 @@ var _ votes.BillProcessSource = (*Client)(nil)
 func (c *Client) BillProcesses(group []votes.Vote) ([]*votes.Process, error) {
 	seen := map[int64]bool{}
 	for _, v := range group {
+		// A vote a repetition replaced says nothing any more; its bill is
+		// the repetition's.
+		if c.labels[v.SourceID].repeated {
+			continue
+		}
 		if !isFinalVote(v.Subtitle) && !isOverallVote(v.Subtitle) {
 			return nil, none("nicht jede Abstimmung eine Schluss- oder Gesamtabstimmung: kein Prozess je Entwurf")
 		}
@@ -493,7 +513,7 @@ func (c *Client) BillProcesses(group []votes.Vote) ([]*votes.Process, error) {
 	}
 	out := make([]*votes.Process, len(group))
 	for i, v := range group {
-		if c.labels[v.SourceID].billNumber <= 0 {
+		if l := c.labels[v.SourceID]; l.billNumber <= 0 || l.repeated {
 			continue
 		}
 		p, err := c.Process([]votes.Vote{v})
