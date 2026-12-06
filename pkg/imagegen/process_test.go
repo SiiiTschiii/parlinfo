@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/siiitschiii/parlinfo/pkg/voteposting/testfixtures"
+	"github.com/siiitschiii/parlinfo/pkg/voteposting/voteformat"
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
 
@@ -154,6 +155,7 @@ func TestProcessCards_PerBill(t *testing.T) {
 	group := testfixtures.ProcessMultiVote()
 	group = append(group, group[len(group)-1])
 	own := *votes.GroupProcess(group[:1])
+	own.Bill = "Entwurf 3 von 4"
 	other := own
 	other.Next = "Erledigt"
 	for i := range group {
@@ -178,6 +180,20 @@ func TestProcessCards_PerBill(t *testing.T) {
 	for i, next := range map[int]string{2: own.Next, 5: other.Next} {
 		if cards[i].footer.text != next || !strings.Contains(cards[i].alt, next) {
 			t.Errorf("%s: footer %q, want %q in it and its alt text", cards[i].name, cards[i].footer.text, next)
+		}
+	}
+	// Each bill's status card pairs with its result card: the same badge and
+	// title, and none of the business's own numbering of its bills.
+	for _, i := range []int{0, 2} {
+		status := cards[ResultCardIndex(group, i)+1]
+		if want := formatProgressBadge(i+1, len(group)); status.corner.badge != want {
+			t.Errorf("%s: badge %q, want %q", status.name, status.corner.badge, want)
+		}
+		if label := voteformat.CardSubVoteLabel(group[i], i, len(group)); label == "" || !strings.Contains(status.alt, label) {
+			t.Errorf("%s: alt text does not carry the result card's title %q:\n%s", status.name, label, status.alt)
+		}
+		if strings.Contains(status.alt, "Entwurf 3 von 4") {
+			t.Errorf("%s: alt text names the bill by the business's numbering:\n%s", status.name, status.alt)
 		}
 	}
 	for i := range group {

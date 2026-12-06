@@ -41,6 +41,22 @@ func HasVoteStatusCard(group []votes.Vote, i int) bool {
 	return len(group) > 1 && !HasStatusCard(group) && votes.VoteProcess(group[i]) != nil
 }
 
+// billStatusVote is the vote a bill's own status card is drawn for: titled as
+// the result card before it titles the vote, so the two read as a pair, and
+// without the process's "Entwurf 3 von 4", whose numbering follows the
+// business's bills, not the votes the post counts.
+func billStatusVote(v votes.Vote, title string) votes.Vote {
+	if t := strings.TrimSpace(title); t != "" {
+		v.Affair.Title = t
+	}
+	if p := votes.VoteProcess(v); p != nil {
+		own := *p
+		own.Bill = ""
+		v.Affair.Process = &own
+	}
+	return v
+}
+
 // ResultCardIndex is the carousel index of vote i's result card in a
 // multi-vote group: after the overview, the group's status card where there
 // is one, and the cards of the votes before it. A lone vote has no result card

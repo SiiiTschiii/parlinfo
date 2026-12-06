@@ -603,8 +603,8 @@ func carouselCards(group []votes.Vote, bg color.RGBA, fonts *fontSet) []card {
 			return nil
 		}, resultAlt(group, i), cardFooter{}})
 		if HasVoteStatusCard(group, i) {
-			own := []votes.Vote{v}
-			cards = append(cards, card{fmt.Sprintf("status card %d", i+1), v, dateCorner(v), func(img *image.RGBA, cur *layoutCursor, inset int) error {
+			own := []votes.Vote{billStatusVote(v, voteformat.CardSubVoteLabel(v, i, len(group)))}
+			cards = append(cards, card{fmt.Sprintf("status card %d", i+1), v, voteCorner(v, formatProgressBadge(i+1, len(group))), func(img *image.RGBA, cur *layoutCursor, inset int) error {
 				return layoutStatusCard(img, cur, inset, own, bg, fonts)
 			}, statusAlt(own), nextStepFooter(own)})
 		}
