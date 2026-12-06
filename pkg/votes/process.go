@@ -309,6 +309,19 @@ type ProcessSource interface {
 	Process(group []Vote) (*Process, error)
 }
 
+// BillProcessSource is implemented by a ProcessSource that can say where each
+// vote's bill stands when a group's votes are on several bills of one business
+// that do not stand together: the bills went through different steps before
+// this day, or the day adopted some and rejected others, so no one process
+// holds for the group. BillProcesses returns one entry per vote of the group,
+// nil for a vote it has no process for. A NoProcess means none for any of them.
+//
+// It is asked only after Process answered NoProcess for the whole group; a
+// process the group shares is shown once, not repeated for every vote.
+type BillProcessSource interface {
+	BillProcesses(group []Vote) ([]*Process, error)
+}
+
 // NoProcess is a ProcessSource's answer for a group it says no process for,
 // and why: "Gesamtabstimmung: nächster Status nicht eindeutig". It is an
 // expected answer, not a failure; the reason is there for the logs and for
@@ -331,6 +344,13 @@ func (p *Process) Equal(q *Process) bool {
 		}
 	}
 	return true
+}
+
+// VoteProcess returns the process one vote of a group reports, or nil when it
+// reports none: its own where the group's votes stand apart (see
+// BillProcessSource), the group's where they share one.
+func VoteProcess(v Vote) *Process {
+	return GroupProcess([]Vote{v})
 }
 
 // GroupProcess returns the process a posting group reports, or nil when there

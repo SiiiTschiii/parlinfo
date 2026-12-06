@@ -20,22 +20,56 @@ import (
 // The footer is what a reader scrolling past sees, next to the result it
 // follows from. The status card is for the reader who stops: it says who has
 // acted, what they did, and who acts next, in the sentence each step needs.
+//
+// A group whose votes are on bills that stand apart (votes.BillProcessSource)
+// has no process it shares, so no status card second: each vote's result card
+// is followed by a status card for its own bill instead, with that bill's next
+// step along its bottom edge. The first card's footer stays only where every
+// bill's next step is the same (voteformat.NextStep).
 
 // HasStatusCard reports whether GenerateCards draws a status card for the
-// group. It does whenever the group reports a process (votes.GroupProcess).
+// group as a whole. It does whenever the group reports a process
+// (votes.GroupProcess).
 func HasStatusCard(group []votes.Vote) bool {
 	return votes.GroupProcess(group) != nil
 }
 
+// HasVoteStatusCard reports whether GenerateCards follows vote i's result card
+// with a status card for its bill: in a multi-vote group that shares no
+// process, wherever the vote reports one of its own (votes.VoteProcess).
+func HasVoteStatusCard(group []votes.Vote, i int) bool {
+	return len(group) > 1 && !HasStatusCard(group) && votes.VoteProcess(group[i]) != nil
+}
+
 // ResultCardIndex is the carousel index of vote i's result card in a
-// multi-vote group: after the overview and, where there is one, the status
-// card. A lone vote has no result card of its own; its combined card is
-// index 0.
+// multi-vote group: after the overview, the group's status card where there
+// is one, and the cards of the votes before it. A lone vote has no result card
+// of its own; its combined card is index 0.
 func ResultCardIndex(group []votes.Vote, i int) int {
+	n := 1
 	if HasStatusCard(group) {
-		return i + 2
+		n++
 	}
-	return i + 1
+	for j := 0; j < i; j++ {
+		n++
+		if HasVoteStatusCard(group, j) {
+			n++
+		}
+	}
+	return n
+}
+
+// ResultCardIndices is ResultCardIndex for every vote of a multi-vote group,
+// in order, and nil for a lone vote.
+func ResultCardIndices(group []votes.Vote) []int {
+	if len(group) < 2 {
+		return nil
+	}
+	out := make([]int, len(group))
+	for i := range group {
+		out[i] = ResultCardIndex(group, i)
+	}
+	return out
 }
 
 // stepLabelSize is the size a status card sets each step's label at, in bold.

@@ -564,6 +564,8 @@ func (c card) inset(fonts *fontSet) int {
 // next step as a footer on its first card, and a status card right after it:
 // second, so Instagram's ten-card cap never cuts it, and on X and Bluesky on the
 // first reply, which carries the same line as text (platforms.ThreadCards).
+// A multi-vote group whose votes' bills stand apart gets a status card after
+// each vote's result card instead, for that vote's bill (HasVoteStatusCard).
 func carouselCards(group []votes.Vote, bg color.RGBA, fonts *fontSet) []card {
 	if votes.IsWahlgeschaeftGroup(group) {
 		v := group[0]
@@ -600,6 +602,12 @@ func carouselCards(group []votes.Vote, bg color.RGBA, fonts *fontSet) []card {
 			layoutResultCard(img, cur, inset, &v, bg, fonts, i+1, len(group))
 			return nil
 		}, resultAlt(group, i), cardFooter{}})
+		if HasVoteStatusCard(group, i) {
+			own := []votes.Vote{v}
+			cards = append(cards, card{fmt.Sprintf("status card %d", i+1), v, dateCorner(v), func(img *image.RGBA, cur *layoutCursor, inset int) error {
+				return layoutStatusCard(img, cur, inset, own, bg, fonts)
+			}, statusAlt(own), nextStepFooter(own)})
+		}
 	}
 	return cards
 }

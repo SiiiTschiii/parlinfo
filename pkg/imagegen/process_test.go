@@ -1,6 +1,7 @@
 package imagegen
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -136,6 +137,53 @@ func TestProcessCards_SayWhatComesNext(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A group whose votes' bills stand apart has no process it shares: no footer
+// on the overview and no status card second, but a status card after each
+// result card whose vote has a process, saying that bill's next step. The
+// indices the platforms map their posts by follow the cards.
+func TestProcessCards_PerBill(t *testing.T) {
+	fonts, err := loadFontSet()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Three votes: the first and last on bills with processes of their own,
+	// the middle one on a bill with none.
+	group := testfixtures.ProcessMultiVote()
+	group = append(group, group[len(group)-1])
+	own := *votes.GroupProcess(group[:1])
+	other := own
+	other.Next = "Erledigt"
+	for i := range group {
+		group[i].Affair.Process = nil
+	}
+	group[0].Affair.Process = &own
+	group[2].Affair.Process = &other
+
+	bg := SelectColor(group[0].Jurisdiction, group[0].Affair.Number)
+	cards := carouselCards(group, bg, fonts)
+	var names []string
+	for _, c := range cards {
+		names = append(names, c.name)
+	}
+	want := []string{"title card", "result card 1", "status card 1", "result card 2", "result card 3", "status card 3"}
+	if strings.Join(names, ", ") != strings.Join(want, ", ") {
+		t.Fatalf("cards = %v, want %v", names, want)
+	}
+	if cards[0].footer.text != "" {
+		t.Errorf("overview carries the footer %q for votes that do not share it", cards[0].footer.text)
+	}
+	for i, next := range map[int]string{2: own.Next, 5: other.Next} {
+		if cards[i].footer.text != next || !strings.Contains(cards[i].alt, next) {
+			t.Errorf("%s: footer %q, want %q in it and its alt text", cards[i].name, cards[i].footer.text, next)
+		}
+	}
+	for i := range group {
+		if got, want := cards[ResultCardIndex(group, i)].name, fmt.Sprintf("result card %d", i+1); got != want {
+			t.Errorf("ResultCardIndex(%d) points at %q, want %q", i, got, want)
+		}
 	}
 }
 

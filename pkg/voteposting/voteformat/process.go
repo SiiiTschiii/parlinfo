@@ -21,18 +21,13 @@ import (
 //
 // The card and the text posts render it each in their own way — the card sets
 // the label in bold — so it is returned in parts rather than as one line.
+//
+// A group whose votes' bills stand apart (votes.BillProcessSource) has no
+// process it shares; it says a next step only where every vote's bill has the
+// same one, and nothing where any differs or has none.
 func NextStep(group []votes.Vote) (label, text string) {
-	p := votes.GroupProcess(group)
-	if p == nil {
-		return "", ""
-	}
-	if p.Ended() || p.Open() {
-		if strings.TrimSpace(p.Next) == "" {
-			return "", ""
-		}
-		return strings.TrimSpace(p.StatusLabel), strings.TrimSpace(p.Next)
-	}
-	return W(groupLanguage(group)).NextStep, strings.TrimSpace(p.Next)
+	label, text, _ = nextStep(group)
+	return label, text
 }
 
 // NextStepLine is NextStep as a text post prints it, or "" when the group
@@ -41,16 +36,45 @@ func NextStep(group []votes.Vote) (label, text string) {
 // one whose next step is not known "⏳ Noch nicht endgültig: Schlussabstimmung
 // beider Räte steht aus".
 func NextStepLine(group []votes.Vote) string {
-	label, text := NextStep(group)
+	label, text, marker := nextStep(group)
 	if text == "" {
 		return ""
 	}
-	marker := "➡️"
-	switch p := votes.GroupProcess(group); {
-	case p.Ended():
-		marker = "🏁"
-	case p.Open():
-		marker = "⏳"
-	}
 	return marker + " " + label + " " + text
+}
+
+// nextStep is NextStep with the marker NextStepLine sets before it.
+func nextStep(group []votes.Vote) (label, text, marker string) {
+	if p := votes.GroupProcess(group); p != nil {
+		return processStep(p, groupLanguage(group))
+	}
+	if len(group) < 2 {
+		return "", "", ""
+	}
+	for i, v := range group {
+		p := votes.VoteProcess(v)
+		if p == nil {
+			return "", "", ""
+		}
+		l, t, m := processStep(p, groupLanguage(group))
+		if t == "" || (i > 0 && (l != label || t != text || m != marker)) {
+			return "", "", ""
+		}
+		label, text, marker = l, t, m
+	}
+	return label, text, marker
+}
+
+// processStep is what one process says about the next step, with its marker.
+func processStep(p *votes.Process, l votes.Language) (label, text, marker string) {
+	next := strings.TrimSpace(p.Next)
+	switch {
+	case next == "":
+		return "", "", ""
+	case p.Ended():
+		return strings.TrimSpace(p.StatusLabel), next, "🏁"
+	case p.Open():
+		return strings.TrimSpace(p.StatusLabel), next, "⏳"
+	}
+	return W(l).NextStep, next, "➡️"
 }

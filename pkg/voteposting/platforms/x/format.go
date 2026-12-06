@@ -87,7 +87,7 @@ func FormatVoteThreadWithCards(group []votes.Vote, contactMapper *contacts.Mappe
 	thread = append(thread, root)
 	thread = append(thread, replies...)
 
-	return thread, platforms.ThreadCards(len(group), len(thread), voteStarts, imagegen.HasStatusCard(group))
+	return thread, platforms.ThreadCards(len(thread), voteStarts, imagegen.ResultCardIndices(group), imagegen.HasStatusCard(group))
 }
 
 // replyEntry is one block of reply text: a link block (link) or a block of

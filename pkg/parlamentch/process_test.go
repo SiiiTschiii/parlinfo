@@ -596,10 +596,53 @@ func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
 	// service's history is per bill, and one card cannot show four. This
 	// business is the recording above with that decision added.
 	c = newProcessClient(t)
-	_, err = c.Process(group(c, "29990041"))
+	g := group(c, "29990041")
+	_, err = c.Process(g)
 	var none votes.NoProcess
 	if !errors.As(err, &none) {
 		t.Errorf("Process error = %v, want no process for bills that came different ways", err)
+	}
+
+	// Each vote then gets its own bill's process, as a vote on that bill
+	// alone would.
+	ps, err := c.BillProcesses(g)
+	if err != nil || len(ps) != len(g) {
+		t.Fatalf("BillProcesses = %d processes, %v; want %d", len(ps), err, len(g))
+	}
+	// Ja on bill 1 meant rejecting it: no rule, so no card for it.
+	if ps[0] != nil {
+		t.Errorf("bill 1, Ja meaning rejection: process %+v, want none", ps[0])
+	}
+	for i, want := range map[int]string{1: "Entwurf 2 von", 2: "Entwurf 4 von", 3: "Entwurf 5 von"} {
+		p := ps[i]
+		if p == nil || p.Validate() != nil {
+			t.Fatalf("vote %d: process %+v", i+1, p)
+		}
+		if !strings.HasPrefix(p.Bill, want) {
+			t.Errorf("vote %d: Bill = %q, want %q…", i+1, p.Bill, want)
+		}
+	}
+	if ps[1].Equal(ps[2]) {
+		t.Error("bills 2 and 4 have the same process, want each its own")
+	}
+
+	// A group with a vote that is no Schluss- or Gesamtabstimmung has no one
+	// bill per vote to follow.
+	mixed := append([]votes.Vote{}, g...)
+	mixed[1].Subtitle = "Detailberatung"
+	if _, err := c.BillProcesses(mixed); !errors.As(err, &none) {
+		t.Errorf("BillProcesses with a Detailberatung: %v, want no process", err)
+	}
+	// A vote that names no bill gets no process; the others keep theirs.
+	unnamed := append([]votes.Vote{}, g...)
+	unnamed[2] = onBill(c, unnamed[2], 0)
+	if ps, err := c.BillProcesses(unnamed); err != nil || ps[2] != nil || ps[1] == nil || ps[3] == nil {
+		t.Errorf("BillProcesses with a vote on no bill: %v, %v", ps, err)
+	}
+	// A group with two votes on the same bill gets none at all.
+	twice := append([]votes.Vote{}, g[1], g[1])
+	if _, err := c.BillProcesses(twice); !errors.As(err, &none) {
+		t.Errorf("BillProcesses on one bill twice: %v, want no process", err)
 	}
 }
 

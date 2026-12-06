@@ -468,6 +468,47 @@ func (c *Client) overallGroupProcess(id int64, group []votes.Vote) (*votes.Proce
 	return p, nil
 }
 
+var _ votes.BillProcessSource = (*Client)(nil)
+
+// BillProcesses implements votes.BillProcessSource, for a group whose votes
+// are each the Schluss- or Gesamtabstimmung on a different bill, named, of one
+// business: 25.059, a Volksinitiative's decree and the counter-proposal's law,
+// went through different steps before their Schlussabstimmungen; 26.051's
+// Gesamtabstimmungen adopted one bill and rejected another. Each vote gets the
+// process a vote on its bill alone gets, so each card shows the path its own
+// bill took. A vote that names no bill gets none, as it would alone: 25.059's
+// third Schlussabstimmung, 38971, names none. Any other group gets none at
+// all: votes on details, or two on one bill, have no one bill each to follow.
+func (c *Client) BillProcesses(group []votes.Vote) ([]*votes.Process, error) {
+	seen := map[int64]bool{}
+	for _, v := range group {
+		if !isFinalVote(v.Subtitle) && !isOverallVote(v.Subtitle) {
+			return nil, none("nicht jede Abstimmung eine Schluss- oder Gesamtabstimmung: kein Prozess je Entwurf")
+		}
+		n := c.labels[v.SourceID].billNumber
+		if n > 0 && seen[n] {
+			return nil, none("zwei Abstimmungen über denselben Entwurf: kein Prozess je Entwurf")
+		}
+		seen[n] = true
+	}
+	out := make([]*votes.Process, len(group))
+	for i, v := range group {
+		if c.labels[v.SourceID].billNumber <= 0 {
+			continue
+		}
+		p, err := c.Process([]votes.Vote{v})
+		var no votes.NoProcess
+		if errors.As(err, &no) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[i] = p
+	}
+	return out, nil
+}
+
 // The service's BillType codes for the bills whose adoption takes a
 // Schlussabstimmung without exception in its data: Bundesgesetz and
 // Verordnung (der Bundesversammlung).
