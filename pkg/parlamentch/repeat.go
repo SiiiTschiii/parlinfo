@@ -114,14 +114,14 @@ func (c *Client) markRepeats(group []votes.Vote) error {
 	if err != nil {
 		return err
 	}
-	r := repeats{c: c, group: group, orders: orders}
+	r := repeats{c: c, group: group, orders: orders, used: map[int64]bool{}}
 	for _, p := range pairs {
-		ok, err := r.between(p[0], p[1])
+		order, err := r.between(p[0], p[1])
 		if err != nil {
 			return err
 		}
-		if ok {
-			r.mark(p[0], p[1])
+		if order != 0 {
+			r.mark(p[0], p[1], order)
 		}
 	}
 	for _, j := range loose {
@@ -180,35 +180,39 @@ func (c *Client) namedBefore(group []votes.Vote, order []int, j int) []int {
 }
 
 // repeats marks the repetitions in one group against the day's
-// Ordnungsanträge.
+// Ordnungsanträge. Each order repeats one vote: used holds those a pairing
+// has taken, so a vote after a repetition is not paired by the same order
+// with another bill's vote.
 type repeats struct {
 	c      *Client
 	group  []votes.Vote
 	orders []repeatOrderDTO
+	used   map[int64]bool
 }
 
-// between reports whether an adopted Ordnungsantrag to repeat a vote was
-// taken between votes first and second.
-func (r repeats) between(first, second int) (bool, error) {
+// between is the ID of an adopted Ordnungsantrag to repeat a vote, not yet
+// used, taken between votes first and second, or 0 where there is none.
+func (r repeats) between(first, second int) (int64, error) {
 	from, to := r.group[first].Date, r.group[second].Date
 	for _, o := range r.orders {
-		if at := parseODataDate(o.VoteEnd); !at.After(from) || !at.Before(to) {
+		if at := parseODataDate(o.VoteEnd); r.used[o.ID] || !at.After(from) || !at.Before(to) {
 			continue
 		}
 		adopted, err := r.c.adopted(o.ID)
 		if err != nil {
-			return false, fmt.Errorf("parlamentch: business %s: reading Ordnungsantrag %d: %w", r.group[0].Affair.Number, o.ID, err)
+			return 0, fmt.Errorf("parlamentch: business %s: reading Ordnungsantrag %d: %w", r.group[0].Affair.Number, o.ID, err)
 		}
 		if adopted {
-			return true, nil
+			return o.ID, nil
 		}
 	}
-	return false, nil
+	return 0, nil
 }
 
-// mark records that second replaced first, giving second first's bill where
-// the service recorded it without one.
-func (r repeats) mark(first, second int) {
+// mark records that second replaced first under the given order, giving
+// second first's bill where the service recorded it without one.
+func (r repeats) mark(first, second int, order int64) {
+	r.used[order] = true
 	a, b := r.c.labels[r.group[first].SourceID], r.c.labels[r.group[second].SourceID]
 	a.repeated, b.repeat = true, true
 	if b.billNumber <= 0 {
@@ -222,24 +226,24 @@ func (r repeats) mark(first, second int) {
 // voted most like, where that one stands out clearly enough; see
 // minRepeatAgreement.
 func (r repeats) pairUnnamed(order []int, j int) error {
-	best, bestScore, second := -1, 0.0, 0.0
+	best, bestOrder, bestScore, second := -1, int64(0), 0.0, 0.0
 	for _, i := range r.c.namedBefore(r.group, order, j) {
-		ok, err := r.between(i, j)
+		o, err := r.between(i, j)
 		if err != nil {
 			return err
 		}
-		if !ok {
+		if o == 0 {
 			continue
 		}
 		switch score := agreement(r.group[i], r.group[j]); {
 		case score > bestScore:
-			best, bestScore, second = i, score, bestScore
+			best, bestOrder, bestScore, second = i, o, score, bestScore
 		case score > second:
 			second = score
 		}
 	}
 	if best >= 0 && bestScore >= minRepeatAgreement && bestScore-second >= minRepeatMargin {
-		r.mark(best, j)
+		r.mark(best, j, bestOrder)
 	}
 	return nil
 }

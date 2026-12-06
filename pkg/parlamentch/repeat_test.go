@@ -188,3 +188,32 @@ func TestNamesBusiness(t *testing.T) {
 		}
 	}
 }
+
+// One Ordnungsantrag repeats one vote. Where it already paired a vote alike
+// with its repetition, a later vote without a bill is not paired by it with
+// another bill's vote, however alike the members voted.
+func TestMarkRepeats_OrderRepeatsOneVote(t *testing.T) {
+	c := repeatServer(t, swiss(2025, 9, 8, 16, 58), "181", "0")
+	members := []votes.MemberVote{{Name: "x", Choice: "Ja"}, {Name: "y", Choice: "Nein"}}
+	at := []time.Time{swiss(2025, 9, 8, 16, 50), swiss(2025, 9, 8, 16, 52), swiss(2025, 9, 8, 16, 59), swiss(2025, 9, 8, 17, 1)}
+	bills := []int64{1, 2, 2, 0}
+	var g []votes.Vote
+	for i, id := range []string{"a", "b", "b2", "c"} {
+		g = append(g, votes.Vote{SourceID: id, Date: at[i], Subtitle: "Schlussabstimmung", MemberVotes: members,
+			Affair: votes.Affair{ID: "20250060", Number: "25.060"}})
+		bill := ""
+		if bills[i] > 0 {
+			bill = "Entwurf " + strconv.FormatInt(bills[i], 10)
+		}
+		c.labels[id] = voteLabel{subject: "Vote final", billNumber: bills[i], bill: bill, meaningYes: "Adopter le projet", meaningNo: "Rejeter le projet"}
+	}
+	if err := c.markRepeats(g); err != nil {
+		t.Fatal(err)
+	}
+	if got := standingIDs(c, g); got != "a,b2,c" {
+		t.Errorf("standing = %s, want b alone replaced", got)
+	}
+	if l := c.labels["c"]; l.repeat || l.billNumber != 0 {
+		t.Errorf("c paired by an order already used: %+v", l)
+	}
+}
