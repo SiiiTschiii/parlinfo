@@ -1,0 +1,61 @@
+{
+ "d": {
+  "results": [
+   {
+    "BusinessStatusId": 231,
+    "BusinessStatusName": "Beratung in Kommission des Nationalrates abgeschlossen",
+    "BusinessStatusDate": "/Date(1788427251000)/"
+   },
+   {
+    "BusinessStatusId": 229,
+    "BusinessStatusName": "Erledigt",
+    "BusinessStatusDate": "/Date(1790934574000)/"
+   },
+   {
+    "BusinessStatusId": 204,
+    "BusinessStatusName": "Zugewiesen an die behandelnde Kommission",
+    "BusinessStatusDate": "/Date(1692963688410)/"
+   },
+   {
+    "BusinessStatusId": 206,
+    "BusinessStatusName": "In Kommission des Ständerats",
+    "BusinessStatusDate": "/Date(1735817204000)/"
+   },
+   {
+    "BusinessStatusId": 231,
+    "BusinessStatusName": "Beratung in Kommission des Nationalrates abgeschlossen",
+    "BusinessStatusDate": "/Date(1731921085000)/"
+   },
+   {
+    "BusinessStatusId": 206,
+    "BusinessStatusName": "In Kommission des Ständerats",
+    "BusinessStatusDate": "/Date(1710868884000)/"
+   },
+   {
+    "BusinessStatusId": 208,
+    "BusinessStatusName": "In Kommission des Nationalrats",
+    "BusinessStatusDate": "/Date(1781792386000)/"
+   },
+   {
+    "BusinessStatusId": 208,
+    "BusinessStatusName": "In Kommission des Nationalrats",
+    "BusinessStatusDate": "/Date(1717675670000)/"
+   },
+   {
+    "BusinessStatusId": 202,
+    "BusinessStatusName": "Eingereicht",
+    "BusinessStatusDate": "/Date(1685404800000)/"
+   },
+   {
+    "BusinessStatusId": 230,
+    "BusinessStatusName": "Beratung in Kommission des Ständerates abgeschlossen",
+    "BusinessStatusDate": "/Date(1778068131000)/"
+   },
+   {
+    "BusinessStatusId": 230,
+    "BusinessStatusName": "Beratung in Kommission des Ständerates abgeschlossen",
+    "BusinessStatusDate": "/Date(1712739441000)/"
+   }
+  ]
+ }
+}

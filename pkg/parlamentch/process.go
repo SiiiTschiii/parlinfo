@@ -565,7 +565,7 @@ func (c *Client) withRecordedNext(id int64, v votes.Vote, steps []votes.ProcessS
 	w := c.processWords()
 	// A closed business marks this vote's step adopted or rejected, which
 	// needs one verdict; without one the card stays open.
-	if s, ok := c.statusAfter(id, v.Date); ok && (s.BusinessStatusID != statusDone || v.Decision == outcomeAdopted || v.Decision == outcomeFailed) {
+	if s, ok := c.statusAfter(id, v.Date, c.nextDecisionDay(id, v)); ok && (s.BusinessStatusID != statusDone || v.Decision == outcomeAdopted || v.Decision == outcomeFailed) {
 		if s.BusinessStatusID == statusDone {
 			step.State = votes.StepEnded
 			if v.Decision == outcomeAdopted {
@@ -595,9 +595,35 @@ type businessStatusDTO struct {
 	BusinessStatusDate string `json:"BusinessStatusDate"`
 }
 
+// nextDecisionDay is the day of the first decision on v's bill after v's day,
+// by either council or a committee, as "2006-01-02", or "" where the service
+// has recorded none yet or cannot be read.
+func (c *Client) nextDecisionDay(id int64, v votes.Vote) string {
+	bill, err := c.billOf(id, c.labels[v.SourceID].billNumber)
+	if err != nil {
+		return ""
+	}
+	rs, err := c.resolutions(bill)
+	if err != nil {
+		return ""
+	}
+	day := v.DateString()
+	for _, r := range rs {
+		if d := odataDay(r.ResolutionDate); d > day {
+			return d
+		}
+	}
+	return ""
+}
+
 // statusAfter is the first status the service recorded for the business
 // after at, and false where it has recorded none yet or cannot be read.
-func (c *Client) statusAfter(id int64, at time.Time) (businessStatusDTO, bool) {
+//
+// A status counts only before the bill's next decision, the day until: a card
+// drawn after the Ständerat and the Schlussabstimmung have followed finds
+// "Erledigt" as the first status after a Gesamtabstimmung where nothing was
+// recorded between, and that closure is the later vote's, not this one's.
+func (c *Client) statusAfter(id int64, at time.Time, until string) (businessStatusDTO, bool) {
 	if at.IsZero() {
 		return businessStatusDTO{}, false
 	}
@@ -616,6 +642,9 @@ func (c *Client) statusAfter(id int64, at time.Time) (businessStatusDTO, bool) {
 		// instant: "Überwiesen an den Bundesrat" on 24.09.2026 reads 07:31
 		// UTC, sixteen minutes after a vote stamped 09:15 Zürich time.
 		t := odataInstant(s.BusinessStatusDate)
+		if until != "" && t.In(zurich).Format("2006-01-02") >= until {
+			continue
+		}
 		if t.After(at) && strings.TrimSpace(s.BusinessStatusName) != "" && (firstAt.IsZero() || t.Before(firstAt)) {
 			first, firstAt = s, t
 		}

@@ -450,6 +450,9 @@ func TestProcess_OpenEnded(t *testing.T) {
 		{
 			// Keine Abgangsentschädigungen ans Topkader: its Schlussabstimmung
 			// followed the next day, and is history the card must not show.
+			// Its recorded status history leaves out "Geplant für die
+			// Schlussabstimmung", so the first status after this vote is the
+			// "Erledigt" of the Schlussabstimmung, which must not close it.
 			name: "law adopted in the Gesamtabstimmung",
 			vote: bill(processVote(c, "38927", "20230432", typeParlIv, "Vote sur l'ensemble", "angenommen", "",
 				"Adopter le projet", "Rejeter le projet", at(1790853286360)), 1),
