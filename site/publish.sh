@@ -4,7 +4,7 @@
 #   site/publish.sh <built-site-dir> [remote] [branch]
 #
 # The branch is shared. The bots commit carousel images for Instagram under
-# ig-images/ through the Contents API (pkg/igapi/hosting.go), several of them
+# ig-images/ through the Git Data API (pkg/igapi/hosting.go), several of them
 # side by side and at any moment, and delete them again once a post is live.
 # So this script:
 #
@@ -17,7 +17,8 @@
 #   - refuses a build that contains ig-images/.
 #
 # The other direction needs nothing new: a site commit landing in the middle
-# of a bot's write gives the bot a 409, which it already retries.
+# of a bot's write makes the bot's non-forced ref update fail as a
+# non-fast-forward, which it already retries.
 set -euo pipefail
 
 site=${1:?usage: publish.sh <built-site-dir> [remote] [branch]}

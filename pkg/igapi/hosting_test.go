@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -62,23 +61,183 @@ func TestImageHoster_SetBaseURL(t *testing.T) {
 	}
 }
 
-// The URLs handed to Instagram are on the custom domain, while the commits
-// still go to the repository through the API.
-func TestImageHoster_UploadImages_CustomBaseURL(t *testing.T) {
-	var paths []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet {
-			w.WriteHeader(http.StatusNotFound)
+// fakeGit is an in-memory stand-in for the Git Data API calls the hoster
+// makes against gh-pages. Before each of the first `racers` ref updates it
+// lets another writer commit first, as another channel's bot would, so the
+// update is not a fast-forward and is refused.
+type fakeGit struct {
+	t       *testing.T
+	racers  int
+	status  int // when set, the answer to every ref update
+	head    int // commits are named c0, c1, ...; trees t0, t1, ...
+	parent  map[string]string
+	files   map[string]map[string]string // tree -> path -> blob
+	blobs   map[string][]byte
+	commits []map[string]interface{} // bodies of POST git/commits
+	trees   []map[string]interface{} // bodies of POST git/trees
+	patches int
+}
+
+func newFakeGit(t *testing.T, racers int) (*fakeGit, *httptest.Server) {
+	t.Helper()
+	g := &fakeGit{
+		t: t, racers: racers,
+		parent: map[string]string{},
+		files:  map[string]map[string]string{"t0": {"index.html": "site"}},
+		blobs:  map[string][]byte{},
+	}
+	server := httptest.NewServer(http.HandlerFunc(g.serve))
+	t.Cleanup(server.Close)
+	return g, server
+}
+
+func (g *fakeGit) tip() map[string]string { return g.files[fmt.Sprintf("t%d", g.head)] }
+
+func (g *fakeGit) serve(w http.ResponseWriter, r *http.Request) {
+	const repo = "/repos/testorg/testrepo/"
+	if !strings.HasPrefix(r.URL.Path, repo) {
+		g.t.Errorf("request outside the repository: %s %s", r.Method, r.URL.Path)
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	path := strings.TrimPrefix(r.URL.Path, repo)
+	var body map[string]interface{}
+	if r.Method != http.MethodGet {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			g.t.Errorf("%s %s: body is not JSON: %v", r.Method, path, err)
+		}
+	}
+	switch {
+	case r.Method == http.MethodGet && path == "git/ref/heads/gh-pages":
+		_, _ = fmt.Fprintf(w, `{"object":{"sha":"c%d"}}`, g.head)
+	case r.Method == http.MethodGet && strings.HasPrefix(path, "git/commits/"):
+		_, _ = fmt.Fprintf(w, `{"tree":{"sha":"t%s"}}`, strings.TrimPrefix(path, "git/commits/c"))
+	case r.Method == http.MethodPost && path == "git/blobs":
+		if body["encoding"] != "base64" {
+			g.t.Errorf("blob encoding = %v, want base64", body["encoding"])
+		}
+		data, err := base64.StdEncoding.DecodeString(body["content"].(string))
+		if err != nil {
+			g.t.Errorf("blob content is not base64: %v", err)
+		}
+		sha := fmt.Sprintf("b%d", len(g.blobs))
+		g.blobs[sha] = data
+		w.WriteHeader(http.StatusCreated)
+		_, _ = fmt.Fprintf(w, `{"sha":%q}`, sha)
+	case r.Method == http.MethodPost && path == "git/trees":
+		g.trees = append(g.trees, body)
+		base := g.files[body["base_tree"].(string)]
+		files := map[string]string{}
+		for k, v := range base {
+			files[k] = v
+		}
+		for _, e := range body["tree"].([]interface{}) {
+			entry := e.(map[string]interface{})
+			p := entry["path"].(string)
+			if entry["sha"] == nil {
+				if _, ok := files[p]; !ok {
+					w.WriteHeader(http.StatusUnprocessableEntity)
+					return
+				}
+				delete(files, p)
+			} else {
+				files[p] = entry["sha"].(string)
+			}
+		}
+		sha := fmt.Sprintf("tree-%d", len(g.trees))
+		g.files[sha] = files
+		w.WriteHeader(http.StatusCreated)
+		_, _ = fmt.Fprintf(w, `{"sha":%q}`, sha)
+	case r.Method == http.MethodPost && path == "git/commits":
+		g.commits = append(g.commits, body)
+		sha := fmt.Sprintf("new-%d", len(g.commits))
+		g.files[sha] = g.files[body["tree"].(string)]
+		g.parent[sha] = body["parents"].([]interface{})[0].(string)
+		w.WriteHeader(http.StatusCreated)
+		_, _ = fmt.Fprintf(w, `{"sha":%q}`, sha)
+	case r.Method == http.MethodPatch && path == "git/refs/heads/gh-pages":
+		g.patches++
+		if body["force"] != false {
+			g.t.Errorf("ref update force = %v, want false", body["force"])
+		}
+		if g.status != 0 {
+			w.WriteHeader(g.status)
+			_, _ = w.Write([]byte(`{"message":"refused"}`))
 			return
 		}
-		paths = append(paths, r.URL.Path)
-		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{}`))
-	}))
-	defer server.Close()
+		if g.racers > 0 {
+			g.racers--
+			// Another writer's commit lands first, keeping every file.
+			g.files[fmt.Sprintf("t%d", g.head+1)] = g.tip()
+			g.head++
+		}
+		sha := body["sha"].(string)
+		if g.parent[sha] != fmt.Sprintf("c%d", g.head) {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = w.Write([]byte(`{"message":"Update is not a fast forward","status":"422"}`))
+			return
+		}
+		g.head++
+		g.files[fmt.Sprintf("t%d", g.head)] = g.files[sha]
+		_, _ = fmt.Fprintf(w, `{"object":{"sha":"c%d"}}`, g.head)
+	default:
+		g.t.Errorf("unexpected request %s %s", r.Method, path)
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
 
+// testHoster is a hoster against server that records its pauses instead of
+// taking them.
+func testHoster(server *httptest.Server, pauses *[]time.Duration) *ImageHoster {
 	h := NewImageHoster("testorg", "testrepo", "ghp_test")
 	h.SetAPIBase(server.URL)
+	h.sleep = func(d time.Duration) { *pauses = append(*pauses, d) }
+	return h
+}
+
+// Every image of a carousel lands on gh-pages in one commit, on top of what
+// the branch already holds.
+func TestImageHoster_UploadImages(t *testing.T) {
+	g, server := newFakeGit(t, 0)
+	var pauses []time.Duration
+	h := testHoster(server, &pauses)
+
+	images := [][]byte{{0xFF, 0xD8, 0xFF, 0xE0}, {0xFF, 0xD8, 0xFF, 0xE1}}
+	urls, err := h.UploadImages(images, []string{"img_0.jpg", "img_1.jpg"})
+	if err != nil {
+		t.Fatalf("UploadImages: %v", err)
+	}
+
+	want := []string{
+		"https://testorg.github.io/testrepo/ig-images/img_0.jpg",
+		"https://testorg.github.io/testrepo/ig-images/img_1.jpg",
+	}
+	if strings.Join(urls, " ") != strings.Join(want, " ") {
+		t.Errorf("urls = %v, want %v", urls, want)
+	}
+	if len(g.commits) != 1 || g.patches != 1 {
+		t.Errorf("made %d commits and %d ref updates, want 1 of each", len(g.commits), g.patches)
+	}
+	files := g.tip()
+	if files["index.html"] != "site" {
+		t.Errorf("the site's files did not survive the upload: %v", files)
+	}
+	for i, name := range []string{"ig-images/img_0.jpg", "ig-images/img_1.jpg"} {
+		if got := string(g.blobs[files[name]]); got != string(images[i]) {
+			t.Errorf("%s holds %q, want %q", name, got, images[i])
+		}
+	}
+	if len(pauses) != 0 {
+		t.Errorf("paused %v without a conflict", pauses)
+	}
+}
+
+// The URLs handed to Instagram are on the custom domain, while the commit
+// still goes to the repository through the API.
+func TestImageHoster_UploadImages_CustomBaseURL(t *testing.T) {
+	g, server := newFakeGit(t, 0)
+	var pauses []time.Duration
+	h := testHoster(server, &pauses)
 	if err := h.SetBaseURL("https://parlinfo.ch"); err != nil {
 		t.Fatal(err)
 	}
@@ -90,81 +249,8 @@ func TestImageHoster_UploadImages_CustomBaseURL(t *testing.T) {
 	if want := "https://parlinfo.ch/ig-images/img_0.jpg"; len(urls) != 1 || urls[0] != want {
 		t.Errorf("urls = %v, want [%s]", urls, want)
 	}
-	if want := "/repos/testorg/testrepo/contents/ig-images/img_0.jpg"; len(paths) != 1 || paths[0] != want {
-		t.Errorf("committed to %v, want [%s]", paths, want)
-	}
-}
-
-func TestImageHoster_UploadImages(t *testing.T) {
-	var requests []requestCapture
-
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		requests = append(requests, requestCapture{
-			method: r.Method,
-			path:   r.URL.Path,
-			body:   string(body),
-		})
-
-		if r.Method == http.MethodGet {
-			// getFileSHA: file not found (new file)
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-
-		// PUT: create file
-		w.WriteHeader(http.StatusCreated)
-		_, _ = w.Write([]byte(`{"content":{"sha":"abc123"}}`))
-	}))
-	defer server.Close()
-
-	h := NewImageHoster("testorg", "testrepo", "ghp_test")
-	h.SetAPIBase(server.URL)
-
-	images := [][]byte{
-		{0xFF, 0xD8, 0xFF, 0xE0}, // fake JPEG
-		{0xFF, 0xD8, 0xFF, 0xE1}, // another fake JPEG
-	}
-	names := []string{"img_0.jpg", "img_1.jpg"}
-
-	urls, err := h.UploadImages(images, names)
-	if err != nil {
-		t.Fatalf("UploadImages: %v", err)
-	}
-
-	if len(urls) != 2 {
-		t.Fatalf("expected 2 URLs, got %d", len(urls))
-	}
-
-	expectedURL0 := "https://testorg.github.io/testrepo/ig-images/img_0.jpg"
-	if urls[0] != expectedURL0 {
-		t.Errorf("urls[0] = %q, want %q", urls[0], expectedURL0)
-	}
-
-	// Verify PUT requests were made with correct content
-	putCount := 0
-	for _, req := range requests {
-		if req.method == http.MethodPut {
-			putCount++
-			var payload map[string]interface{}
-			if err := json.Unmarshal([]byte(req.body), &payload); err != nil {
-				t.Fatalf("parse PUT body: %v", err)
-			}
-			if payload["branch"] != "gh-pages" {
-				t.Errorf("expected branch=gh-pages, got %v", payload["branch"])
-			}
-			// Verify content is base64 encoded
-			contentStr, ok := payload["content"].(string)
-			if !ok {
-				t.Error("expected content to be a string")
-			}
-			if _, err := base64.StdEncoding.DecodeString(contentStr); err != nil {
-				t.Errorf("content is not valid base64: %v", err)
-			}
-		}
-	}
-	if putCount != 2 {
-		t.Errorf("expected 2 PUT requests, got %d", putCount)
+	if _, ok := g.tip()["ig-images/img_0.jpg"]; !ok {
+		t.Errorf("image not committed: %v", g.tip())
 	}
 }
 
@@ -176,70 +262,35 @@ func TestImageHoster_UploadImages_MismatchedLengths(t *testing.T) {
 	}
 }
 
+// Cleanup removes a post's images in one commit and leaves the rest.
 func TestImageHoster_CleanupImages(t *testing.T) {
-	var requests []requestCapture
+	g, server := newFakeGit(t, 0)
+	var pauses []time.Duration
+	h := testHoster(server, &pauses)
+	if _, err := h.UploadImages([][]byte{{1}, {2}, {3}}, []string{"a_0.jpg", "a_1.jpg", "other.jpg"}); err != nil {
+		t.Fatal(err)
+	}
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		requests = append(requests, requestCapture{
-			method: r.Method,
-			path:   r.URL.Path,
-			body:   string(body),
-		})
-
-		if r.Method == http.MethodGet {
-			// getFileSHA: file exists
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"sha":"sha_to_delete"}`))
-			return
-		}
-
-		if r.Method == http.MethodDelete {
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{}`))
-			return
-		}
-
-		w.WriteHeader(http.StatusMethodNotAllowed)
-	}))
-	defer server.Close()
-
-	h := NewImageHoster("testorg", "testrepo", "ghp_test")
-	h.SetAPIBase(server.URL)
-
-	err := h.CleanupImages([]string{"img_0.jpg", "img_1.jpg"})
-	if err != nil {
+	if err := h.CleanupImages([]string{"a_0.jpg", "a_1.jpg"}); err != nil {
 		t.Fatalf("CleanupImages: %v", err)
 	}
-
-	// Verify DELETE requests include the correct SHA
-	deleteCount := 0
-	for _, req := range requests {
-		if req.method == http.MethodDelete {
-			deleteCount++
-			var payload map[string]interface{}
-			if err := json.Unmarshal([]byte(req.body), &payload); err != nil {
-				t.Fatalf("parse DELETE body: %v", err)
-			}
-			if payload["sha"] != "sha_to_delete" {
-				t.Errorf("expected sha=sha_to_delete, got %v", payload["sha"])
-			}
-			if payload["branch"] != "gh-pages" {
-				t.Errorf("expected branch=gh-pages, got %v", payload["branch"])
-			}
-		}
+	files := g.tip()
+	if _, ok := files["ig-images/a_0.jpg"]; ok {
+		t.Errorf("a_0.jpg still hosted: %v", files)
 	}
-	if deleteCount != 2 {
-		t.Errorf("expected 2 DELETE requests, got %d", deleteCount)
+	if _, ok := files["ig-images/a_1.jpg"]; ok {
+		t.Errorf("a_1.jpg still hosted: %v", files)
+	}
+	if _, ok := files["ig-images/other.jpg"]; !ok || files["index.html"] != "site" {
+		t.Errorf("cleanup removed more than its images: %v", files)
+	}
+	if len(g.commits) != 2 {
+		t.Errorf("made %d commits, want 2 (upload, cleanup)", len(g.commits))
 	}
 }
 
 func TestImageHoster_UploadImages_APIError(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte(`{"message":"forbidden"}`))
 	}))
@@ -257,47 +308,6 @@ func TestImageHoster_UploadImages_APIError(t *testing.T) {
 	}
 }
 
-func TestImageHoster_UploadExistingFile(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet {
-			// File exists — return SHA
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"sha":"existing_sha"}`))
-			return
-		}
-		if r.Method == http.MethodPut {
-			body, _ := io.ReadAll(r.Body)
-			var payload map[string]interface{}
-			if err := json.Unmarshal(body, &payload); err != nil {
-				w.WriteHeader(http.StatusBadRequest)
-				return
-			}
-			// Verify SHA is included for update
-			if payload["sha"] != "existing_sha" {
-				w.WriteHeader(http.StatusConflict)
-				_, _ = w.Write([]byte(`{"message":"sha mismatch"}`))
-				return
-			}
-			w.WriteHeader(http.StatusOK)
-			_, _ = w.Write([]byte(`{"content":{"sha":"new_sha"}}`))
-			return
-		}
-		w.WriteHeader(http.StatusMethodNotAllowed)
-	}))
-	defer server.Close()
-
-	h := NewImageHoster("org", "repo", "token")
-	h.SetAPIBase(server.URL)
-
-	urls, err := h.UploadImages([][]byte{{1}}, []string{"img.jpg"})
-	if err != nil {
-		t.Fatalf("UploadImages (existing file): %v", err)
-	}
-	if len(urls) != 1 {
-		t.Fatalf("expected 1 URL, got %d", len(urls))
-	}
-}
-
 func TestImageHoster_SetHeaders(t *testing.T) {
 	var capturedHeaders http.Header
 
@@ -310,8 +320,7 @@ func TestImageHoster_SetHeaders(t *testing.T) {
 	h := NewImageHoster("org", "repo", "ghp_mytoken")
 	h.SetAPIBase(server.URL)
 
-	// Trigger a request (getFileSHA will make a GET)
-	_, _ = h.getFileSHA("test/path")
+	_, _ = h.createBlob([]byte{1})
 
 	if got := capturedHeaders.Get("Authorization"); got != "Bearer ghp_mytoken" {
 		t.Errorf("Authorization = %q, want %q", got, "Bearer ghp_mytoken")
@@ -321,68 +330,33 @@ func TestImageHoster_SetHeaders(t *testing.T) {
 	}
 }
 
-type requestCapture struct {
-	method string
-	path   string
-	body   string
-}
-
-// conflictServer answers the first `conflicts` writes with 409, as the Contents
-// API does when another writer moved gh-pages first, and every later one with
-// success. Reads report an existing file whose SHA changes with each write
-// attempt, so a test can tell whether a retry re-read it.
-func conflictServer(t *testing.T, conflicts int, writes *[]requestCapture) *httptest.Server {
-	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet {
-			_, _ = fmt.Fprintf(w, `{"sha":"sha-%d"}`, len(*writes))
-			return
-		}
-		body, _ := io.ReadAll(r.Body)
-		*writes = append(*writes, requestCapture{method: r.Method, path: r.URL.Path, body: string(body)})
-		if len(*writes) <= conflicts {
-			w.WriteHeader(http.StatusConflict)
-			_, _ = w.Write([]byte(`{"message":"is at 1a2b but expected 3c4d"}`))
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{}`))
-	}))
-	t.Cleanup(server.Close)
-	return server
-}
-
-// conflictHoster is a hoster against server that records its pauses instead of
-// taking them.
-func conflictHoster(server *httptest.Server, pauses *[]time.Duration) *ImageHoster {
-	h := NewImageHoster("testorg", "testrepo", "ghp_test")
-	h.SetAPIBase(server.URL)
-	h.sleep = func(d time.Duration) { *pauses = append(*pauses, d) }
-	return h
-}
-
-// Two channels' bots commit to gh-pages side by side, so a write can lose the
-// race for the branch head. It must be tried again, with the file's SHA read
-// afresh, rather than fail the post.
+// Every channel's bot commits to gh-pages side by side, so a commit can lose
+// the race for the branch head. It is rebuilt on the new head — keeping the
+// other writer's commit — rather than failing the post, and the images are
+// not sent again.
 func TestImageHoster_UploadRetriesConflict(t *testing.T) {
-	var writes []requestCapture
+	g, server := newFakeGit(t, 2)
 	var pauses []time.Duration
-	h := conflictHoster(conflictServer(t, 2, &writes), &pauses)
+	h := testHoster(server, &pauses)
 
-	urls, err := h.UploadImages([][]byte{{0xFF, 0xD8}}, []string{"img_0.jpg"})
-	if err != nil {
+	if _, err := h.UploadImages([][]byte{{0xFF, 0xD8}, {0xFF, 0xD9}}, []string{"img_0.jpg", "img_1.jpg"}); err != nil {
 		t.Fatalf("UploadImages: %v", err)
 	}
-	if len(urls) != 1 {
-		t.Fatalf("expected 1 URL, got %d", len(urls))
+	if len(g.blobs) != 2 {
+		t.Errorf("created %d blobs, want 2: a retry must not upload the images again", len(g.blobs))
 	}
-	if len(writes) != 3 {
-		t.Fatalf("expected 3 PUT attempts, got %d", len(writes))
+	if g.patches != 3 {
+		t.Errorf("made %d ref updates, want 3", g.patches)
 	}
-	for i, want := range []string{"sha-0", "sha-1", "sha-2"} {
-		if !strings.Contains(writes[i].body, `"sha":"`+want+`"`) {
-			t.Errorf("attempt %d sent %s, want sha %s", i+1, writes[i].body, want)
+	// Each attempt builds on the head it read: c0, then c1 and c2 after the
+	// two other writers.
+	for i, want := range []string{"c0", "c1", "c2"} {
+		if got := g.commits[i]["parents"].([]interface{})[0]; got != want {
+			t.Errorf("attempt %d built on %v, want %s", i+1, got, want)
 		}
+	}
+	if g.head != 3 {
+		t.Errorf("head = c%d, want c3 (two racers, then this upload)", g.head)
 	}
 	if len(pauses) != 2 || pauses[0] != conflictBackoff || pauses[1] != 2*conflictBackoff {
 		t.Errorf("pauses = %v, want [%v %v]", pauses, conflictBackoff, 2*conflictBackoff)
@@ -390,63 +364,83 @@ func TestImageHoster_UploadRetriesConflict(t *testing.T) {
 }
 
 func TestImageHoster_CleanupRetriesConflict(t *testing.T) {
-	var writes []requestCapture
+	g, server := newFakeGit(t, 0)
 	var pauses []time.Duration
-	h := conflictHoster(conflictServer(t, 1, &writes), &pauses)
+	h := testHoster(server, &pauses)
+	if _, err := h.UploadImages([][]byte{{1}}, []string{"img_0.jpg"}); err != nil {
+		t.Fatal(err)
+	}
+	g.racers = 1
 
 	if err := h.CleanupImages([]string{"img_0.jpg"}); err != nil {
 		t.Fatalf("CleanupImages: %v", err)
 	}
-	if len(writes) != 2 || writes[1].method != http.MethodDelete {
-		t.Fatalf("expected 2 DELETE attempts, got %+v", writes)
+	if _, ok := g.tip()["ig-images/img_0.jpg"]; ok {
+		t.Errorf("image still hosted after a retried cleanup")
 	}
-	if !strings.Contains(writes[1].body, `"sha":"sha-1"`) {
-		t.Errorf("retry sent %s, want the re-read sha-1", writes[1].body)
+	if len(pauses) != 1 {
+		t.Errorf("pauses = %v, want one", pauses)
 	}
 }
 
-// A branch that never stops conflicting ends the attempts with an error that
-// still names the conflict, and without a pause after the last one.
+// A branch that never stops moving ends the attempts with an error that still
+// names the conflict, without a pause after the last one, and with nothing
+// committed: no half-uploaded carousel is left on gh-pages.
 func TestImageHoster_UploadGivesUpOnLastingConflict(t *testing.T) {
-	var writes []requestCapture
+	g, server := newFakeGit(t, 1000)
 	var pauses []time.Duration
-	h := conflictHoster(conflictServer(t, 1000, &writes), &pauses)
+	h := testHoster(server, &pauses)
 
-	_, err := h.UploadImages([][]byte{{0xFF, 0xD8}}, []string{"img_0.jpg"})
+	_, err := h.UploadImages([][]byte{{0xFF, 0xD8}, {0xFF, 0xD9}}, []string{"img_0.jpg", "img_1.jpg"})
 	if err == nil {
 		t.Fatal("expected an error")
 	}
-	if !errors.Is(err, errConflict) || !strings.Contains(err.Error(), "409") {
-		t.Errorf("error = %v, want one naming the 409 conflict", err)
+	if !errors.Is(err, errConflict) || !strings.Contains(err.Error(), "fast forward") {
+		t.Errorf("error = %v, want one naming the refused fast-forward", err)
 	}
-	if len(writes) != conflictAttempts {
-		t.Errorf("expected %d PUT attempts, got %d", conflictAttempts, len(writes))
+	if g.patches != conflictAttempts {
+		t.Errorf("made %d ref updates, want %d", g.patches, conflictAttempts)
 	}
 	if len(pauses) != conflictAttempts-1 {
 		t.Errorf("expected %d pauses, got %d", conflictAttempts-1, len(pauses))
 	}
+	for path := range g.tip() {
+		if strings.HasPrefix(path, "ig-images/") {
+			t.Errorf("%s is on gh-pages after a failed upload", path)
+		}
+	}
 }
 
-// Only a conflict is worth another attempt: any other refusal would be refused
-// again.
+// Only a lost race is worth another attempt: any other refusal of the ref
+// update would be refused again.
 func TestImageHoster_UploadDoesNotRetryOtherErrors(t *testing.T) {
-	puts := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet {
-			w.WriteHeader(http.StatusNotFound)
-			return
-		}
-		puts++
-		w.WriteHeader(http.StatusUnprocessableEntity)
-	}))
-	defer server.Close()
-	var pauses []time.Duration
-	h := conflictHoster(server, &pauses)
+	for _, status := range []int{http.StatusUnprocessableEntity, http.StatusForbidden} {
+		g, server := newFakeGit(t, 0)
+		g.status = status
+		var pauses []time.Duration
+		h := testHoster(server, &pauses)
 
-	if _, err := h.UploadImages([][]byte{{0xFF, 0xD8}}, []string{"img_0.jpg"}); err == nil {
-		t.Fatal("expected an error")
+		_, err := h.UploadImages([][]byte{{0xFF, 0xD8}}, []string{"img_0.jpg"})
+		if err == nil || errors.Is(err, errConflict) {
+			t.Errorf("status %d: error = %v, want a non-conflict error", status, err)
+		}
+		if g.patches != 1 || len(pauses) != 0 {
+			t.Errorf("status %d: %d ref updates and %d pauses, want 1 and none", status, g.patches, len(pauses))
+		}
 	}
-	if puts != 1 || len(pauses) != 0 {
-		t.Errorf("expected 1 PUT and no pause, got %d PUTs and %d pauses", puts, len(pauses))
+}
+
+// A 409 on the ref update counts as a lost race too.
+func TestImageHoster_UploadRetries409(t *testing.T) {
+	g, server := newFakeGit(t, 0)
+	g.status = http.StatusConflict
+	var pauses []time.Duration
+	h := testHoster(server, &pauses)
+
+	if _, err := h.UploadImages([][]byte{{1}}, []string{"img_0.jpg"}); !errors.Is(err, errConflict) {
+		t.Errorf("error = %v, want errConflict", err)
+	}
+	if g.patches != conflictAttempts {
+		t.Errorf("made %d ref updates, want %d", g.patches, conflictAttempts)
 	}
 }
