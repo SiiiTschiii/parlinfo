@@ -48,6 +48,7 @@ type Words struct {
 	LinkVote       string
 	ThreadHint     string
 	CaptionCut     string // Instagram, when the caption had to drop votes
+	CarouselCut    string // fmt verbs: Instagram's image cap, images shown and made
 	CardOverview   string // fmt verb: how many votes the card lists
 	OverviewMore   string // fmt verb: how many rows the card dropped
 	NextStep       string // opens the line on what happens to a business next
@@ -105,6 +106,7 @@ var (
 		LinkVote:       "Abstimmung",
 		ThreadHint:     "Details im Thread",
 		CaptionCut:     "Gekürzt – weitere Teilabstimmungen im Link.",
+		CarouselCut:    "Unvollständig – Instagram zeigt höchstens %d Bilder, hier %d von %d; alle Abstimmungen im Link.",
 		CardOverview:   "%d Abstimmungen",
 		OverviewMore:   "… und %d weitere Abstimmungen",
 		NextStep:       "Nächster Schritt:",
@@ -153,6 +155,7 @@ var (
 		LinkVote:       "Vote",
 		ThreadHint:     "Détails dans le fil",
 		CaptionCut:     "Abrégé – autres votes dans le lien.",
+		CarouselCut:    "Incomplet – Instagram affiche au plus %d images, ici %d sur %d ; tous les votes dans le lien.",
 		CardOverview:   "%d votes",
 		OverviewMore:   "… et %d autres votes",
 		NextStep:       "Prochaine étape :",
@@ -200,7 +203,8 @@ var (
 		LinkBulletin:   "Bollettino",
 		LinkVote:       "Votazione",
 		ThreadHint:     "Dettagli nel thread",
-		CaptionCut:     "Abbreviato – altre votazioni nel link.", //nolint:misspell // Italian
+		CaptionCut:     "Abbreviato – altre votazioni nel link.",                                                           //nolint:misspell // Italian
+		CarouselCut:    "Incompleto – Instagram mostra al massimo %d immagini, qui %d su %d; tutte le votazioni nel link.", //nolint:misspell // Italian
 		CardOverview:   "%d votazioni",
 		OverviewMore:   "… e altre %d votazioni",
 		NextStep:       "Prossima tappa:",
