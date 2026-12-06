@@ -3,6 +3,7 @@ package parlamentch
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/siiitschiii/parlinfo/pkg/votes"
@@ -100,11 +101,21 @@ func agreement(a, b votes.Vote) float64 {
 // A group with neither two votes alike nor a vote without a bill after one
 // with costs no request.
 func (c *Client) markRepeats(group []votes.Vote) error {
-	order := make([]int, len(group))
-	for i := range order {
-		order[i] = i
+	order := byTime(group)
+	// A vote without a bill whose original was posted in an earlier run has
+	// nothing in its group to be paired with: the votes already posted are
+	// dropped before grouping. The day's earlier votes on the business are
+	// read back for it, to be matched against, not posted.
+	if c.lacksCandidates(group, order) {
+		earlier, err := c.dayVotes(group)
+		if err != nil {
+			return err
+		}
+		if len(earlier) > 0 {
+			group = append(earlier, group...)
+			order = byTime(group)
+		}
 	}
-	sort.SliceStable(order, func(a, b int) bool { return group[order[a]].Date.Before(group[order[b]].Date) })
 
 	pairs, loose := c.alikePairs(group, order), c.unnamedVotes(group, order)
 	if len(pairs) == 0 && len(loose) == 0 {
@@ -130,6 +141,62 @@ func (c *Client) markRepeats(group []votes.Vote) error {
 		}
 	}
 	return nil
+}
+
+// byTime is the indices of a group's votes in the order they were taken.
+func byTime(group []votes.Vote) []int {
+	order := make([]int, len(group))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return group[order[a]].Date.Before(group[order[b]].Date) })
+	return order
+}
+
+// lacksCandidates reports whether the group holds a vote without a bill and
+// no earlier vote of its subject that names one.
+func (c *Client) lacksCandidates(group []votes.Vote, order []int) bool {
+	for _, j := range order {
+		if l := c.labels[group[j].SourceID]; l.subject != "" && l.billNumber <= 0 && len(c.namedBefore(group, order, j)) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// dayVotes are the votes on the group's business that day, of a subject one
+// of its votes has, that are not in the group and name a bill, with their
+// member rows: the context lacksCandidates asks for.
+func (c *Client) dayVotes(group []votes.Vote) ([]votes.Vote, error) {
+	day := group[0].Date.Format("2006-01-02")
+	next := group[0].Date.AddDate(0, 0, 1).Format("2006-01-02")
+	var rows []voteDTO
+	if err := c.get("/Vote", query{
+		"$filter": fmt.Sprintf("Language eq '%s' and BusinessNumber eq %s and VoteEnd ge datetime'%sT00:00:00' and VoteEnd lt datetime'%sT00:00:00'", c.odataLanguage(), group[0].Affair.ID, day, next),
+		"$select": "ID,RegistrationNumber,BusinessNumber,BusinessShortNumber,BusinessTitle,BillNumber,BillTitle,IdLegislativePeriod,IdSession,Subject,MeaningYes,MeaningNo,VoteEnd",
+	}, &rows); err != nil {
+		return nil, fmt.Errorf("parlamentch: business %s: reading the day's votes: %w", group[0].Affair.Number, err)
+	}
+	in, subjects := map[string]bool{}, map[string]bool{}
+	for _, v := range group {
+		in[v.SourceID] = true
+		subjects[c.labels[v.SourceID].subject] = true
+	}
+	var out []votes.Vote
+	for _, r := range rows {
+		if strconv.FormatInt(r.BusinessNumber, 10) != group[0].Affair.ID {
+			continue
+		}
+		v := c.remember(r)
+		if l := c.labels[v.SourceID]; in[v.SourceID] || !subjects[l.subject] || l.billNumber <= 0 {
+			continue
+		}
+		if err := c.enrich(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
 }
 
 // alikePairs are the group's votes, by index, each with the next vote alike

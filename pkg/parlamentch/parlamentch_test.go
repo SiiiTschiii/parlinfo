@@ -54,6 +54,9 @@ func newTestClient(t *testing.T) (*Client, *[]string) {
 				// a vote on 25.059, adopted (see /Voting/$count).
 				_, _ = w.Write([]byte(`{"d":{"results":[{"ID":38738,"Subject":"Motion d'ordre Marti Samira (répéter le vote sur l'objet 25. 059)","VoteEnd":"/Date(1790933598040)/"}]}}`))
 				return
+			case strings.Contains(f, "VoteEnd ge datetime") && strings.Contains(r.URL.Query().Get("$select"), "BillNumber"):
+				// The day's votes on a business, read back as context for a
+				// repetition: the recorded listing, as above.
 			case strings.Contains(f, "VoteEnd ge datetime"):
 				// None filed on the business itself.
 				_, _ = w.Write([]byte(`{"d":{"results":[]}}`))
@@ -718,5 +721,33 @@ func TestFetchMembers_AsksForItsCouncil(t *testing.T) {
 		if !strings.HasSuffix(filter, tc.want) {
 			t.Errorf("council %d: filter = %q, want it to end in %q", tc.council, filter, tc.want)
 		}
+	}
+}
+
+// A repetition recorded without a bill, posted in a later run than the vote
+// it repeated, is still recognised: its group holds it alone, and the day's
+// earlier votes are read back to pair it, without being posted again.
+func TestGroupByAffair_RepetitionAfterItsOriginalWasPosted(t *testing.T) {
+	c, _ := newTestClient(t)
+	vs, err := c.FetchRecent(10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var alone []votes.Vote
+	for _, v := range vs {
+		if v.SourceID == "38971" {
+			alone = append(alone, v)
+		}
+	}
+	groups, err := c.GroupByAffair(alone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 1 || len(groups[0]) != 1 {
+		t.Fatalf("groups = %v, want the repetition alone", groups)
+	}
+	want := "Schlussabstimmung: Bundesbeschluss über die Volksinitiative «Ja zum Importverbot für tierquälerisch erzeugte Pelzprodukte (Pelz-Initiative)» (Wiederholung)"
+	if got := groups[0][0].Subtitle; got != want {
+		t.Errorf("subtitle = %q, want %q", got, want)
 	}
 }
