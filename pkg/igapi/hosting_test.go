@@ -167,9 +167,15 @@ func (g *fakeGit) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		if g.racers > 0 {
 			g.racers--
-			// Another writer's commit lands first, keeping every file.
-			g.files[fmt.Sprintf("t%d", g.head+1)] = g.tip()
+			// Another writer's commit lands first, adding a file of its own
+			// that a retry built on a stale tree would drop.
+			files := map[string]string{}
+			for k, v := range g.tip() {
+				files[k] = v
+			}
 			g.head++
+			files[fmt.Sprintf("racer_%d.html", g.head)] = "racer"
+			g.files[fmt.Sprintf("t%d", g.head)] = files
 		}
 		sha := body["sha"].(string)
 		if g.parent[sha] != fmt.Sprintf("c%d", g.head) {
@@ -330,6 +336,22 @@ func TestImageHoster_SetHeaders(t *testing.T) {
 	}
 }
 
+// assertRacersKept checks that the files the given racing commits added are
+// still on gh-pages, along with the site: a retry has to build on the tree of
+// the head it re-read, not on the one it read first.
+func assertRacersKept(t *testing.T, g *fakeGit, racers ...int) {
+	t.Helper()
+	files := g.tip()
+	for _, n := range racers {
+		if name := fmt.Sprintf("racer_%d.html", n); files[name] != "racer" {
+			t.Errorf("%s, committed by another writer, was lost: %v", name, files)
+		}
+	}
+	if files["index.html"] != "site" {
+		t.Errorf("the site's files were lost: %v", files)
+	}
+}
+
 // Every channel's bot commits to gh-pages side by side, so a commit can lose
 // the race for the branch head. It is rebuilt on the new head — keeping the
 // other writer's commit — rather than failing the post, and the images are
@@ -358,6 +380,7 @@ func TestImageHoster_UploadRetriesConflict(t *testing.T) {
 	if g.head != 3 {
 		t.Errorf("head = c%d, want c3 (two racers, then this upload)", g.head)
 	}
+	assertRacersKept(t, g, 1, 2)
 	if len(pauses) != 2 || pauses[0] != conflictBackoff || pauses[1] != 2*conflictBackoff {
 		t.Errorf("pauses = %v, want [%v %v]", pauses, conflictBackoff, 2*conflictBackoff)
 	}
@@ -378,6 +401,7 @@ func TestImageHoster_CleanupRetriesConflict(t *testing.T) {
 	if _, ok := g.tip()["ig-images/img_0.jpg"]; ok {
 		t.Errorf("image still hosted after a retried cleanup")
 	}
+	assertRacersKept(t, g, 2)
 	if len(pauses) != 1 {
 		t.Errorf("pauses = %v, want one", pauses)
 	}
