@@ -2,6 +2,7 @@ package parlamentch
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -202,14 +203,14 @@ func TestProcess_NoRuleNoProcess(t *testing.T) {
 	c := newProcessClient(t)
 
 	cases := map[string][]votes.Vote{
-		"amended motion": {processVote(c, "a", "20253007", typeMotion, "", "angenommen", outcomeAdopted,
-			"Proposition de la majorité (adopter la motion modifiée)", "Proposition de la minorité (rejeter la motion)", swiss(2026, 9, 14, 18, 1))},
-		"initiative given leave": {processVote(c, "b", "20264000", typeParlIv, "", "angenommen", outcomeLeave,
-			"donner suite", "ne pas donner suite", swiss(2026, 9, 14, 18, 1))},
-		"Gesamtabstimmung": {processVote(c, "c", "20260033", typeFederalCouncil, "Vote sur l'ensemble", "angenommen", "",
-			"Adopter le projet", "Rejeter le projet", swiss(2026, 9, 14, 18, 1))},
+		"Gesamtabstimmung whose Ja rejects the bill": {processVote(c, "c", "20260033", typeFederalCouncil, "Gesamtabstimmung", "angenommen", "",
+			"Antrag der Mehrheit (Ablehnung der Vorlage)", "Antrag der Minderheit (Annahme der Vorlage)", swiss(2026, 9, 14, 18, 1))},
 		"final vote whose Ja is not adopting the bill": {processVote(c, "d", "20250059", typeFederalCouncil, "Vote final", "angenommen", "",
 			"Recommander de rejeter l'initiative", "Rejeter le projet", swiss(2026, 9, 14, 18, 1))},
+		"amendment named only by the losing side": {processVote(c, "h", "20243732", typeMotion, "", "angenommen", outcomeAdopted,
+			"Proposition de la majorité (adopter la motion)", "Proposition de la minorité (adopter la motion modifiée)", swiss(2026, 9, 24, 18, 1))},
+		"adopted without amendment": {processVote(c, "i", "20243732", typeMotion, "", "angenommen", outcomeAdopted,
+			"Annahme der Motion ohne Änderung", "Ablehnung der Motion", swiss(2026, 9, 24, 18, 1))},
 		"no readable outcome": {processVote(c, "e", "20264001", typeMotion, "", "", "",
 			"Adopter le point 1", "Rejeter le point 1", swiss(2026, 9, 14, 18, 1))},
 		"unknown type": {processVote(c, "f", "20264002", "Petition", "", "angenommen", "",
@@ -421,5 +422,317 @@ func TestProcess_CommitteeDecisions(t *testing.T) {
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("steps =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// A vote after which the business goes on under a status that is not certain
+// gets the path up to it and no next step; after an adopted Gesamtabstimmung
+// on a law, the line that its Schlussabstimmung is still ahead.
+func TestProcess_OpenEnded(t *testing.T) {
+	c := newProcessClient(t)
+	bill := func(v votes.Vote, n int64) votes.Vote {
+		l := c.labels[v.SourceID]
+		l.billNumber = n
+		c.labels[v.SourceID] = l
+		return v
+	}
+	at := func(ms int64) time.Time { return parseODataDate(fmt.Sprintf("/Date(%d)/", ms)) }
+
+	tests := []struct {
+		name       string
+		vote       votes.Vote
+		step       string
+		label      string
+		next       string
+		voteAbout  string
+		afterSteps int
+	}{
+		{
+			// Keine Abgangsentschädigungen ans Topkader: its Schlussabstimmung
+			// followed the next day, and is history the card must not show.
+			// Its recorded status history leaves out "Geplant für die
+			// Schlussabstimmung", so the first status after this vote is the
+			// "Erledigt" of the Schlussabstimmung, which must not close it.
+			name: "law adopted in the Gesamtabstimmung",
+			vote: bill(processVote(c, "38927", "20230432", typeParlIv, "Vote sur l'ensemble", "angenommen", "",
+				"Adopter le projet", "Rejeter le projet", at(1790853286360)), 1),
+			step: "01.10.2026 · Annahme in der Gesamtabstimmung", label: "Noch nicht endgültig:", next: "Schlussabstimmung beider Räte steht aus",
+			voteAbout: "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
+		},
+		{
+			// The Tabakproduktegesetz went on: the Ständerat held to it, and
+			// the Nationalrat adopted it a year later.
+			name: "law rejected in the Gesamtabstimmung",
+			vote: bill(processVote(c, "31954", "20230049", typeFederalCouncil, "Gesamtabstimmung", "abgelehnt", "",
+				"Annahme der Vorlage", "Ablehnung der Vorlage", at(1709202687375)), 1),
+			step:      "29.02.2024 · Ablehnung in der Gesamtabstimmung",
+			voteAbout: "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, err := c.Process([]votes.Vote{tt.vote})
+			if err != nil || p == nil {
+				t.Fatalf("Process = %+v, %v", p, err)
+			}
+			if err := p.Validate(); err != nil {
+				t.Fatalf("invalid process %+v: %v", p, err)
+			}
+			if !p.Open() {
+				t.Errorf("process is not open: %+v", p.Steps)
+			}
+			last := p.Steps[len(p.Steps)-1]
+			if last.Label != "Nationalrat" || last.Detail != tt.step || last.State != votes.StepCurrent {
+				t.Errorf("last step = %+v, want Nationalrat %q, this vote's", last, tt.step)
+			}
+			if p.StatusLabel != tt.label || p.Next != tt.next {
+				t.Errorf("line = %q %q, want %q %q", p.StatusLabel, p.Next, tt.label, tt.next)
+			}
+			if p.VoteAbout != tt.voteAbout {
+				t.Errorf("VoteAbout = %q, want %q", p.VoteAbout, tt.voteAbout)
+			}
+			for _, s := range p.Steps[:len(p.Steps)-1] {
+				if s.State != votes.StepDone && s.State != votes.StepSkipped {
+					t.Errorf("history step %+v is not a step taken", s)
+				}
+				if s.Label == "Nationalrat" && strings.HasPrefix(s.Detail, tt.vote.Date.Format("02.01.2006")) {
+					t.Errorf("the Nationalrat's decision of the vote's day is listed as history: %+v", s)
+				}
+			}
+		})
+	}
+}
+
+// A Schlussabstimmung's status card says what one is.
+func TestProcess_FinalVoteSaysWhatItIs(t *testing.T) {
+	c := newProcessClient(t)
+	v := processVote(c, "38948", "20230432", typeParlIv, "Vote final", "angenommen", "",
+		"Adopter le projet", "Rejeter le projet", parseODataDate("/Date(1790933072759)/"))
+	l := c.labels["38948"]
+	l.billNumber = 1
+	c.labels["38948"] = l
+	p, err := c.Process([]votes.Vote{v})
+	if err != nil || p == nil || !p.Ended() {
+		t.Fatalf("Process = %+v, %v; want the business closed", p, err)
+	}
+	if !strings.HasSuffix(p.VoteAbout, "ist er als Erlass der Bundesversammlung gültig zu Stande gekommen.") {
+		t.Errorf("VoteAbout = %q, want the Parlamentswörterbuch on the Schlussabstimmung", p.VoteAbout)
+	}
+}
+
+// The French and Italian posts word the open process in their own language.
+func TestProcess_OpenEndedInFrenchAndItalian(t *testing.T) {
+	for _, tt := range []struct {
+		lang                        votes.Language
+		subtitle, step, label, next string
+	}{
+		{votes.French, "Vote sur l'ensemble", "01.10.2026 · Adoption (vote sur l’ensemble)", "Pas encore définitif:", "vote final des deux conseils encore à venir"},
+		{votes.Italian, "Votazione sul complesso", "01.10.2026 · Adozione nella votazione sul complesso", "Non ancora definitivo:", "votazione finale delle due Camere ancora da svolgere"}, //nolint:misspell // Italian
+	} {
+		t.Run(string(tt.lang), func(t *testing.T) {
+			c := newProcessClient(t)
+			c.jurisdiction.Language = tt.lang
+			c.businessCodes[20230432] = 4
+			v := onBill(c, processVote(c, "38927", "20230432", "", tt.subtitle, "angenommen", "",
+				"Adopter le projet", "Rejeter le projet", parseODataDate("/Date(1790853286360)/")), 1)
+			p, err := c.Process([]votes.Vote{v})
+			if err != nil || p == nil || p.Validate() != nil {
+				t.Fatalf("Process = %+v, %v", p, err)
+			}
+			if last := p.Steps[len(p.Steps)-1]; last.Detail != tt.step {
+				t.Errorf("this vote's step = %q, want %q", last.Detail, tt.step)
+			}
+			if p.StatusLabel != tt.label || p.Next != tt.next {
+				t.Errorf("line = %q %q, want %q %q", p.StatusLabel, p.Next, tt.label, tt.next)
+			}
+			if germanWords.MatchString(p.StatusLabel + p.Next + p.VoteAbout + p.Steps[len(p.Steps)-1].Detail) {
+				t.Errorf("German in %+v", p)
+			}
+		})
+	}
+}
+
+// voranschlagVotes are the Voranschlag 2027's four Gesamtabstimmungen of
+// 03.12.2026, filed on business.
+func voranschlagVotes(c *Client, business string) []votes.Vote {
+	var g []votes.Vote
+	for _, v := range []struct {
+		id                string
+		bill              int64
+		decision, yes, no string
+		ms                int64
+	}{
+		{"39162", 1, "abgelehnt", "Antrag der Mehrheit (Ablehnung der Vorlage)", "Antrag der Minderheit Kaufmann (Annahme der Vorlage)", 1796318055000},
+		{"39163", 2, "abgelehnt", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318336329},
+		{"39164", 4, "angenommen", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318431012},
+		{"39165", 5, "angenommen", "Annahme der Vorlage", "Ablehnung der Vorlage", 1796318492025},
+	} {
+		g = append(g, onBill(c, processVote(c, v.id, business, typeFederalCouncil, "Gesamtabstimmung", v.decision, "",
+			v.yes, v.no, parseODataDate(fmt.Sprintf("/Date(%d)/", v.ms))), v.bill))
+	}
+	return g
+}
+
+// The Voranschlag 2027's four Gesamtabstimmungen of 03.12.2026, one per bill,
+// posted as one group: two bills rejected, two adopted. Every bill had come
+// the same way, so the card shows that path once, and this vote's step names
+// the votes rather than a verdict. The Ständerat had decided on none of them,
+// so it is next, for the rejected bills as for the adopted.
+func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
+	c := newProcessClient(t)
+	p, err := c.Process(voranschlagVotes(c, "20260041"))
+	if err != nil || p == nil || p.Validate() != nil {
+		t.Fatalf("Process = %+v, %v", p, err)
+	}
+	if step := p.Steps[len(p.Steps)-2]; step.Detail != "03.12.2026 · Gesamtabstimmungen über 4 Entwürfe" || step.State != votes.StepCurrent {
+		t.Errorf("this vote's step = %+v", step)
+	}
+	if next := p.Steps[len(p.Steps)-1]; next.Label != "Ständerat" || next.State != votes.StepNext {
+		t.Errorf("next step = %+v, want the Ständerat", next)
+	}
+	if p.StatusLabel != "" || p.Next != "Ständerat" {
+		t.Errorf("line = %q %q, want the Ständerat", p.StatusLabel, p.Next)
+	}
+	if p.Bill != "" {
+		t.Errorf("Bill = %q, want none for votes on four bills", p.Bill)
+	}
+	if p.VoteAbout == "" {
+		t.Error("no sentence on the Gesamtabstimmung")
+	}
+
+}
+
+// The same votes, where one bill had a decision the others did not: the
+// service's history is per bill, and one card cannot show four. This business
+// is the recording of 26.041 with that decision added.
+func TestBillProcesses_Voranschlag(t *testing.T) {
+	c := newProcessClient(t)
+	g := voranschlagVotes(c, "29990041")
+	_, err := c.Process(g)
+	var none votes.NoProcess
+	if !errors.As(err, &none) {
+		t.Errorf("Process error = %v, want no process for bills that came different ways", err)
+	}
+
+	// Each vote then gets its own bill's process, as a vote on that bill
+	// alone would.
+	ps, err := c.BillProcesses(g)
+	if err != nil || len(ps) != len(g) {
+		t.Fatalf("BillProcesses = %d processes, %v; want %d", len(ps), err, len(g))
+	}
+	// Ja on bill 1 meant rejecting it: no rule, so no card for it.
+	if ps[0] != nil {
+		t.Errorf("bill 1, Ja meaning rejection: process %+v, want none", ps[0])
+	}
+	for i, want := range map[int]string{1: "Entwurf 2 von", 2: "Entwurf 4 von", 3: "Entwurf 5 von"} {
+		p := ps[i]
+		if p == nil || p.Validate() != nil {
+			t.Fatalf("vote %d: process %+v", i+1, p)
+		}
+		if !strings.HasPrefix(p.Bill, want) {
+			t.Errorf("vote %d: Bill = %q, want %q…", i+1, p.Bill, want)
+		}
+		// Bills 4 and 5 go to the Ständerat. Bill 2 is the one with the
+		// decision the others lack, the Ständerat's: the Nationalrat decided
+		// it second, and what follows is not certain.
+		if want := map[int]string{1: "", 2: "Ständerat", 3: "Ständerat"}[i]; p.Next != want {
+			t.Errorf("vote %d: Next = %q, want %q", i+1, p.Next, want)
+		}
+	}
+	if ps[1].Equal(ps[2]) {
+		t.Error("bills 2 and 4 have the same process, want each its own")
+	}
+
+	// A group with a vote that is no Schluss- or Gesamtabstimmung has no one
+	// bill per vote to follow.
+	mixed := append([]votes.Vote{}, g...)
+	mixed[1].Subtitle = "Detailberatung"
+	if _, err := c.BillProcesses(mixed); !errors.As(err, &none) {
+		t.Errorf("BillProcesses with a Detailberatung: %v, want no process", err)
+	}
+	// A vote that names no bill gets no process; the others keep theirs.
+	unnamed := append([]votes.Vote{}, g...)
+	unnamed[2] = onBill(c, unnamed[2], 0)
+	if ps, err := c.BillProcesses(unnamed); err != nil || ps[2] != nil || ps[1] == nil || ps[3] == nil {
+		t.Errorf("BillProcesses with a vote on no bill: %v, %v", ps, err)
+	}
+	// A vote a repetition replaced gets none, and its bill is the
+	// repetition's: two votes on bill 4, the first replaced, are not two on
+	// one bill.
+	l := c.labels[g[2].SourceID]
+	l.repeated = true
+	c.labels[g[2].SourceID] = l
+	again := append([]votes.Vote{}, g...)
+	again[3] = onBill(c, again[3], 4)
+	if ps, err := c.BillProcesses(again); err != nil || ps[2] != nil || ps[3] == nil || !strings.HasPrefix(ps[3].Bill, "Entwurf 4 von") {
+		t.Errorf("BillProcesses with a repeated vote: %v, %v", ps, err)
+	}
+	l.repeated = false
+	c.labels[g[2].SourceID] = l
+
+	// A group with two votes on the same bill gets none at all.
+	twice := append([]votes.Vote{}, g[1], g[1])
+	if _, err := c.BillProcesses(twice); !errors.As(err, &none) {
+		t.Errorf("BillProcesses on one bill twice: %v, want no process", err)
+	}
+}
+
+// Where the service has recorded where the business went after the vote, the
+// card names it: the first status timed after the vote. Without one, as at
+// posting time for 23.432 (no status history recorded here), it ends at the
+// vote.
+func TestProcess_OpenEndedNamesTheRecordedNextStep(t *testing.T) {
+	c := newProcessClient(t)
+	at := func(ms int64) time.Time { return parseODataDate(fmt.Sprintf("/Date(%d)/", ms)) }
+	tests := []struct {
+		name   string
+		vote   votes.Vote
+		next   string
+		status string
+		closed votes.StepState
+	}{
+		{name: "initiative given leave", next: "Vorprüfung - in Kommission des Ständerates",
+			vote: processVote(c, "38787", "20260404", typeParlIv, "", "angenommen", outcomeLeave,
+				"Proposition de la majorité (donner suite)", "Proposition de la minorité (ne pas donner suite)", at(1790189649837))},
+		{name: "motion adopted as amended", next: "Überwiesen an den Bundesrat",
+			vote: processVote(c, "38799", "20243732", typeMotion, "", "angenommen", outcomeAdopted,
+				"Proposition de la majorité (adopter la motion modifiée)", "Proposition de la minorité Källin et du Conseil fédéral (rejeter la motion)", at(1790241324310))},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p, err := c.Process([]votes.Vote{tt.vote})
+			if err != nil || p == nil || p.Validate() != nil {
+				t.Fatalf("Process = %+v, %v", p, err)
+			}
+			if p.Next != tt.next || p.StatusLabel != tt.status {
+				t.Errorf("next = %q %q, want %q %q", p.StatusLabel, p.Next, tt.status, tt.next)
+			}
+			last := p.Steps[len(p.Steps)-1]
+			if tt.closed != 0 {
+				if last.State != tt.closed || !p.Ended() {
+					t.Errorf("last step %+v, want this vote's, closing the business", last)
+				}
+			} else if last.State != votes.StepNext || last.Label != tt.next {
+				t.Errorf("last step %+v, want the recorded status to come", last)
+			}
+		})
+	}
+}
+
+// A decree's Ja adopts it whatever the note on its content says; a motion's Ja
+// does not, even where the motion is to adopt.
+func TestAdoptsBill(t *testing.T) {
+	for meaning, want := range map[string]bool{
+		"Annahme der Vorlage": true,
+		"Adopter le projet (recommandation de rejeter l'initiative)":         true, //nolint:misspell // French, as the service serves it
+		"Annahme der Vorlage (Empfehlung auf Ablehnung der Volksinitiative)": true,
+		"Antrag der Mehrheit (Annahme der Vorlage)":                          false,
+		"Antrag der Mehrheit (Ablehnung der Vorlage)":                        false,
+		"Annahme der Vorlage (unclosed":                                      false,
+		"":                                                                   false,
+	} {
+		if got := adoptsBill(meaning); got != want {
+			t.Errorf("adoptsBill(%q) = %v, want %v", meaning, got, want)
+		}
 	}
 }

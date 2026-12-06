@@ -26,8 +26,9 @@ type voteDTO struct {
 	IdLegislativePeriod int64   `json:"IdLegislativePeriod"`
 	IdSession           int64   `json:"IdSession"`
 	// Subject, MeaningYes and MeaningNo are served in French in every
-	// language's feed since the Wintersession 2025. The German posts publish
-	// them as served; see subjectLabels for the others. Subject is null on about a third of votes; none of those
+	// language's feed since the Wintersession 2025. The final and overall
+	// votes' Subjects are renamed into the post's language (subjectLabels);
+	// the German posts publish the meanings as served. Subject is null on about a third of votes; none of those
 	// is a final or overall vote.
 	Subject    *string `json:"Subject"`
 	MeaningYes *string `json:"MeaningYes"`
@@ -75,7 +76,17 @@ func (c *Client) FetchRecent(limit int) ([]votes.Vote, error) {
 
 	out := make([]votes.Vote, 0, len(rows))
 	for _, r := range rows {
-		v := c.toVote(r)
+		out = append(out, c.remember(r))
+	}
+	return out, nil
+}
+
+// remember is the vote a listing row describes, with what the row says
+// beyond it kept as its label (see voteLabel). A label already kept, which
+// markRepeats may have added to, is not overwritten.
+func (c *Client) remember(r voteDTO) votes.Vote {
+	v := c.toVote(r)
+	if _, ok := c.labels[v.SourceID]; !ok {
 		c.labels[v.SourceID] = voteLabel{
 			bill:       strings.TrimSpace(deref(r.BillTitle)),
 			billNumber: r.BillNumber,
@@ -83,9 +94,8 @@ func (c *Client) FetchRecent(limit int) ([]votes.Vote, error) {
 			meaningYes: strings.TrimSpace(deref(r.MeaningYes)),
 			meaningNo:  strings.TrimSpace(deref(r.MeaningNo)),
 		}
-		out = append(out, v)
 	}
-	return out, nil
+	return v
 }
 
 // voteFilter builds the $filter for FetchRecent.

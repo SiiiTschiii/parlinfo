@@ -3,10 +3,12 @@ package parlamentch
 import (
 	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
@@ -26,11 +28,37 @@ import (
 //   - an initiative given no leave ("Keine Folge gegeben"): "Erledigt", 15 of 15
 //   - a Schlussabstimmung, adopted or rejected: "Erledigt", 15 of 15
 //
-// Everything else gets no process: a business with several bills, a motion
-// adopted as amended (2 of its 3
-// went back to the Ständerat), an initiative given leave and a Gesamtabstimmung
-// (each continues under more than one status), a group whose outcome the
-// meanings do not settle, and any business type not named here.
+// Three kinds of vote continue under more than one status: a motion adopted as
+// amended (2 of its 3 went back to the Ständerat), an initiative given leave
+// and a Gesamtabstimmung, after which a bill goes to the other chamber, into
+// the Differenzbereinigung or to the Schlussabstimmung. They get the path up
+// to the vote and no next step (votes.Process.Open). An adopted
+// Gesamtabstimmung on a federal law or an ordinance of the Federal Assembly
+// says instead that the Schlussabstimmung is still ahead. A law is never
+// adopted without one (Parlamentsgesetz Art. 81), so at the vote it always is:
+// of the 154 such votes in the legislature since December 2023, 125 were
+// followed by one, and the rest are still before parliament or failed later in
+// the other chamber. Bundesbeschlüsse do not get the line: the service types
+// some it never holds a Schlussabstimmung on as Bundesbeschluss rather than
+// Einfacher Bundesbeschluss (the Rüstungsprogramm 2025, two credits of
+// 24.017).
+//
+// A Gesamtabstimmung on a bill of the Bundesrat's that the Ständerat has not
+// decided on yet names the Ständerat as the next step, adopted or rejected
+// alike: a bill needs both chambers, and a rejection counts as Nichteintreten,
+// which the other chamber decides on too (Parlamentsgesetz Art. 74 Abs. 5,
+// Art. 95). Of the 838 Nationalrat Gesamtabstimmungen from December 2019 to
+// December 2026, 440 were on a bill the Ständerat had not decided on: 413
+// were followed by the Ständerat and 23 still wait for it. One was filed on a
+// bill whose debate had not begun (22.041, vote 29454). The other four were
+// Parlamentarische Initiativen on the Nationalrat's own rules and committees,
+// which it decides alone, and which the service tells apart from no other
+// bill; so initiatives keep the open end. The line takes the place of the
+// Schlussabstimmung's, since the Ständerat's turn comes first.
+//
+// Everything else gets no process: a business with several bills, a group
+// whose outcome the meanings do not settle, and any business type not named
+// here.
 //
 // The rules read the service's codes — the business type, the council, the
 // decision — which are the same in every language's feed, and the history is
@@ -76,6 +104,7 @@ type processBusinessDTO struct {
 type billDTO struct {
 	ID         string `json:"ID"`
 	BillNumber int64  `json:"BillNumber"`
+	BillType   int    `json:"BillType"`
 }
 
 type resolutionDTO struct {
@@ -112,7 +141,8 @@ func (c *Client) Process(group []votes.Vote) (*votes.Process, error) {
 	}
 	if p != nil {
 		p.About = typeAbout[c.language()][c.businessKind(group[0])]
-		if n, bill := c.billCounts[id], c.labels[group[0].SourceID].billNumber; n > 1 && bill > 0 {
+		// A group on several bills is about none of them in particular.
+		if n, bill := c.billCounts[id], c.labels[group[0].SourceID].billNumber; n > 1 && bill > 0 && oneBill(c, group) {
 			p.Bill = fmt.Sprintf(c.processWords().bill, bill, n)
 		}
 	}
@@ -164,6 +194,16 @@ func (c *Client) businessKind(v votes.Vote) string {
 
 func none(reason string) error { return votes.NoProcess{Reason: reason} }
 
+// oneBill reports whether every vote of a group is on the same bill.
+func oneBill(c *Client, group []votes.Vote) bool {
+	for _, v := range group[1:] {
+		if c.labels[v.SourceID].billNumber != c.labels[group[0].SourceID].billNumber {
+			return false
+		}
+	}
+	return true
+}
+
 // errSeveralBills stops a business with more than one bill when the vote does
 // not say which it was on. Such a business — a Volksinitiative and its
 // counter-proposal, a law and its decree — has a history for each, and a card
@@ -184,6 +224,11 @@ func (c *Client) process(id int64, group []votes.Vote) (*votes.Process, error) {
 	switch t := c.businessKind(group[0]); t {
 	case typeMotion, typePostulat:
 		v, why := c.decisiveFiledVote(group)
+		if why == whyAmended {
+			// Back to the other chamber or on to the Bundesrat: the path is
+			// shown, the next step is not.
+			return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.amended, State: votes.StepCurrent}, false, false)
+		}
 		if why != "" {
 			return nil, none(why)
 		}
@@ -196,7 +241,10 @@ func (c *Client) process(id int64, group []votes.Vote) (*votes.Process, error) {
 				return c.closingProcess(id, v, votes.ProcessStep{
 					Label: w.council, Detail: w.noLeave, State: votes.StepEnded})
 			case outcomeLeave:
-				return nil, none("Folge gegeben: nächster Status nicht eindeutig (\"Vorprüfung - in Kommission des Ständerates\" oder \"In Kommission des Ständerats\")")
+				// "Vorprüfung - in Kommission des Ständerates" or "In
+				// Kommission des Ständerats": the path is shown, the next
+				// step is not.
+				return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.leave, State: votes.StepCurrent}, false, false)
 			}
 		}
 		// A vote on leave whose meaning cannot be read says so, rather than
@@ -233,11 +281,32 @@ func (c *Client) decisiveFiledVote(group []votes.Vote) (votes.Vote, string) {
 	}
 	v := decisive[0]
 	l := c.labels[v.SourceID]
-	if amended.MatchString(l.meaningYes) || amended.MatchString(l.meaningNo) {
-		return votes.Vote{}, "Annahme mit Änderung: geht zurück an den anderen Rat, nächster Status nicht eindeutig"
+	if !amended.MatchString(l.meaningYes) && !amended.MatchString(l.meaningNo) {
+		return v, ""
 	}
-	return v, ""
+	// The card says "Annahme mit Änderung", so the meaning that won must say
+	// the motion was adopted as amended: Ja's where Ja carried the vote,
+	// Nein's where Nein did. A mention on the losing side, or "ohne
+	// Änderung", is not that.
+	won := l.meaningNo
+	if v.Decision == outcomeAdopted {
+		won = l.meaningYes
+	}
+	if v.Outcome == outcomeAdopted && (v.Decision == outcomeAdopted || v.Decision == outcomeFailed) &&
+		amended.MatchString(won) && !unamended.MatchString(won) {
+		return v, whyAmended
+	}
+	return votes.Vote{}, "Abstimmung, deren Antrag eine Änderung nennt, ohne dass die gewonnene Bedeutung die Annahme mit Änderung ist: keine Regel"
 }
+
+// unamended matches a meaning that adopts a motion unchanged while naming a
+// change, which amended alone would read as an amendment.
+var unamended = regexp.MustCompile(`(?i)ohne\s+änderung|sans\s+modification|senza\s+modific|non\s+modifi`)
+
+// whyAmended is decisiveFiledVote's answer for a business adopted as amended,
+// which goes back to the other chamber or on to the Bundesrat. The vote comes
+// with it.
+const whyAmended = "Annahme mit Änderung: geht zurück an den anderen Rat oder an den Bundesrat, nächster Status nicht eindeutig"
 
 // filedProcess is the process of a motion or postulate after the Nationalrat
 // decided it.
@@ -280,31 +349,333 @@ func (c *Client) filedProcess(id int64, businessType string, v votes.Vote) (*vot
 	return &votes.Process{Steps: steps, Next: text}, nil
 }
 
-// finalVoteProcess is the process of a business whose group is its
-// Schlussabstimmung: the last vote it takes, after which it is "Erledigt"
-// whichever way the vote went. The group must be that one vote, with Ja meaning
-// to adopt the bill, so the verdict says what the vote did.
+// adoptsBill reports whether a vote's Ja adopts its bill: one of the
+// plainMeanings, or one followed by a note on what the bill says, as a
+// Volksinitiative's decree carries it — "Annahme der Vorlage (Empfehlung auf
+// Ablehnung der Volksinitiative)", and the same in French on 25.059. Ja adopts
+// the decree either way; the note is its content. "Antrag der Mehrheit
+// (Annahme der Vorlage)" is not: its Ja is a motion's.
+func adoptsBill(meaningYes string) bool {
+	m := strings.ToLower(strings.TrimSpace(meaningYes))
+	if plainMeanings[m] {
+		return true
+	}
+	head, _, ok := strings.Cut(m, " (")
+	return ok && strings.HasSuffix(m, ")") && plainMeanings[head]
+}
+
+// finalVoteProcess is the process of a business whose group is a vote on a
+// whole bill. After its Schlussabstimmung, the last vote it takes, it is
+// "Erledigt" whichever way the vote went. After a Gesamtabstimmung it goes on
+// under a status that is not certain, so the process ends at the vote; see the
+// rules at the top. The group must be that one vote, with Ja meaning to adopt
+// the bill, so the verdict says what the vote did.
 func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process, error) {
+	if len(group) > 1 {
+		return c.overallGroupProcess(id, group)
+	}
 	if len(group) != 1 {
-		return nil, none(fmt.Sprintf("%d Abstimmungen am selben Tag (z. B. Detailberatung, Gesamtabstimmung): nur eine Schlussabstimmung allein hat eine Regel", len(group)))
+		return nil, none(fmt.Sprintf("%d Abstimmungen am selben Tag (z. B. Detailberatung, Gesamtabstimmung): nur eine Schluss- oder Gesamtabstimmung allein hat eine Regel", len(group)))
 	}
 	v := group[0]
-	if !isFinalVote(v.Subtitle) {
-		return nil, none("keine Schlussabstimmung (" + strings.TrimSpace(v.Subtitle) + "): nächster Status nicht eindeutig")
+	final, overall := isFinalVote(v.Subtitle), isOverallVote(v.Subtitle)
+	if !final && !overall {
+		return nil, none("weder Schluss- noch Gesamtabstimmung (" + strings.TrimSpace(v.Subtitle) + "): nächster Status nicht eindeutig")
 	}
-	if !plainMeanings[strings.ToLower(c.labels[v.SourceID].meaningYes)] {
+	if !adoptsBill(c.labels[v.SourceID].meaningYes) {
 		return nil, none("Ja bedeutet nicht \"Annahme des Entwurfs\" (" + c.labels[v.SourceID].meaningYes + ")")
 	}
-	w := c.processWords()
-	switch v.Decision {
-	case outcomeAdopted:
-		return c.closingProcess(id, v, votes.ProcessStep{
-			Label: w.council, Detail: w.finalAdopted, State: votes.StepCompleted})
-	case outcomeFailed:
-		return c.closingProcess(id, v, votes.ProcessStep{
-			Label: w.council, Detail: w.finalRejected, State: votes.StepEnded})
+	if v.Decision != outcomeAdopted && v.Decision != outcomeFailed {
+		return nil, none("kein Ausgang (Stimmengleichheit)")
 	}
-	return nil, none("kein Ausgang (Stimmengleichheit)")
+	w := c.processWords()
+	adopted := v.Decision == outcomeAdopted
+	var p *votes.Process
+	var err error
+	switch {
+	case final && adopted:
+		p, err = c.closingProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.finalAdopted, State: votes.StepCompleted})
+	case final:
+		p, err = c.closingProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.finalRejected, State: votes.StepEnded})
+	default:
+		detail := w.overallRejected
+		if adopted {
+			detail = w.overallAdopted
+		}
+		// Only a law and an ordinance are certain to see a
+		// Schlussabstimmung; and only while adopted, since a rejection
+		// counts as Nichteintreten and can end the bill without one.
+		var pending bool
+		if adopted {
+			bill, berr := c.billOf(id, c.labels[v.SourceID].billNumber)
+			if berr != nil {
+				return nil, berr
+			}
+			pending = bill.BillType == billTypeLaw || bill.BillType == billTypeOrdinance
+		}
+		toStates := c.businessKind(v) == typeFederalCouncil
+		p, err = c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: detail, State: votes.StepCurrent}, pending, toStates)
+	}
+	if p != nil {
+		p.VoteAbout = w.finalAbout
+		if overall {
+			p.VoteAbout = w.overallAbout
+		}
+	}
+	return p, err
+}
+
+// overallGroupProcess is the process of a business whose group is its
+// Gesamtabstimmungen on several of its bills, one each: the Voranschlag's
+// Bundesbeschlüsse on one afternoon, a law and its credit. The service keeps a
+// history per bill, so the card shows one only where every bill's is the
+// same, and this vote's step names the votes rather than a verdict, which
+// differs from bill to bill and stands on the result cards. The line that the
+// Schlussabstimmung is still ahead holds only where it holds for every bill.
+func (c *Client) overallGroupProcess(id int64, group []votes.Vote) (*votes.Process, error) {
+	seen := map[int64]bool{}
+	pending := true
+	for _, v := range group {
+		if !isOverallVote(v.Subtitle) {
+			return nil, none(fmt.Sprintf("%d Abstimmungen am selben Tag, nicht alle Gesamtabstimmungen: nur eine Schluss- oder Gesamtabstimmung allein hat eine Regel", len(group)))
+		}
+		n := c.labels[v.SourceID].billNumber
+		if n <= 0 || seen[n] {
+			return nil, none("mehrere Gesamtabstimmungen, nicht je eine über einen genannten Entwurf")
+		}
+		seen[n] = true
+		bill, err := c.billOf(id, n)
+		if err != nil {
+			return nil, err
+		}
+		if !adoptsBill(c.labels[v.SourceID].meaningYes) || v.Decision != outcomeAdopted ||
+			(bill.BillType != billTypeLaw && bill.BillType != billTypeOrdinance) {
+			pending = false
+		}
+	}
+
+	var steps []votes.ProcessStep
+	toStates := c.businessKind(group[0]) == typeFederalCouncil
+	for i, v := range group {
+		h, _, otherChamber, err := c.history(id, v)
+		if err != nil {
+			return nil, err
+		}
+		toStates = toStates && !otherChamber
+		if i > 0 && !(&votes.Process{Steps: h}).Equal(&votes.Process{Steps: steps}) {
+			return nil, none("Entwürfe mit verschiedenem Verlauf: kein gemeinsamer Prozess")
+		}
+		steps = h
+	}
+	w := c.processWords()
+	step := votes.ProcessStep{
+		Label:  w.council,
+		Detail: dated(group[0].DateString(), fmt.Sprintf(w.overallVotes, len(group))),
+		State:  votes.StepCurrent,
+	}
+	// The last vote of the group is the one a status after it follows. A
+	// closing status marks the step adopted where every bill was, rejected
+	// where every bill was, and is not shown where they went both ways.
+	last := group[0]
+	adopted, rejected := true, true
+	for _, v := range group {
+		if v.Date.After(last.Date) {
+			last = v
+		}
+		plain := adoptsBill(c.labels[v.SourceID].meaningYes)
+		adopted = adopted && plain && v.Decision == outcomeAdopted
+		rejected = rejected && plain && v.Decision == outcomeFailed
+	}
+	switch {
+	case adopted:
+		last.Decision = outcomeAdopted
+	case rejected:
+		last.Decision = outcomeFailed
+	default:
+		last.Decision = ""
+	}
+	p := c.withRecordedNext(id, last, steps, step, pending, toStates)
+	p.VoteAbout = w.overallAbout
+	return p, nil
+}
+
+var _ votes.BillProcessSource = (*Client)(nil)
+
+// BillProcesses implements votes.BillProcessSource, for a group whose votes
+// are each the Schluss- or Gesamtabstimmung on a different bill, named, of one
+// business: 25.059, a Volksinitiative's decree and the counter-proposal's law,
+// went through different steps before their Schlussabstimmungen; 26.051's
+// Gesamtabstimmungen adopted one bill and rejected another. Each vote gets the
+// process a vote on its bill alone gets, so each card shows the path its own
+// bill took. A vote that names no bill gets none, as it would alone: 25.059's
+// third Schlussabstimmung, 38971, names none. Any other group gets none at
+// all: votes on details, or two on one bill, have no one bill each to follow.
+func (c *Client) BillProcesses(group []votes.Vote) ([]*votes.Process, error) {
+	seen := map[int64]bool{}
+	for _, v := range group {
+		// A vote a repetition replaced says nothing any more; its bill is
+		// the repetition's.
+		if c.labels[v.SourceID].repeated {
+			continue
+		}
+		if !isFinalVote(v.Subtitle) && !isOverallVote(v.Subtitle) {
+			return nil, none("nicht jede Abstimmung eine Schluss- oder Gesamtabstimmung: kein Prozess je Entwurf")
+		}
+		n := c.labels[v.SourceID].billNumber
+		if n > 0 && seen[n] {
+			return nil, none("zwei Abstimmungen über denselben Entwurf: kein Prozess je Entwurf")
+		}
+		seen[n] = true
+	}
+	out := make([]*votes.Process, len(group))
+	for i, v := range group {
+		if l := c.labels[v.SourceID]; l.billNumber <= 0 || l.repeated {
+			continue
+		}
+		p, err := c.Process([]votes.Vote{v})
+		var no votes.NoProcess
+		if errors.As(err, &no) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[i] = p
+	}
+	return out, nil
+}
+
+// The service's BillType codes for the bills whose adoption takes a
+// Schlussabstimmung without exception in its data: Bundesgesetz and
+// Verordnung (der Bundesversammlung).
+const (
+	billTypeLaw       = 6
+	billTypeOrdinance = 7
+)
+
+// openProcess is the process of a business this vote moved on without its next
+// status being certain: the history and the vote's step, and nothing after
+// it, or, where pending, the line that the Schlussabstimmung is still ahead.
+// Where toStates and the Ständerat has not decided on the bill yet, the next
+// step is the Ständerat instead.
+func (c *Client) openProcess(id int64, v votes.Vote, step votes.ProcessStep, pending, toStates bool) (*votes.Process, error) {
+	steps, _, otherChamber, err := c.history(id, v)
+	if err != nil {
+		return nil, err
+	}
+	step.Detail = dated(v.DateString(), step.Detail)
+	return c.withRecordedNext(id, v, steps, step, pending, toStates && !otherChamber), nil
+}
+
+// withRecordedNext ends an open process at this vote's step, or at the status
+// the service has recorded since the vote, where it has.
+//
+// After the votes the rules cannot follow, parlament.ch records where the
+// business went, usually within hours: "Geplant für die Schlussabstimmung"
+// six hours after a Gesamtabstimmung, "Überwiesen an den Bundesrat" sixteen
+// minutes after a motion adopted as amended, "Erledigt" the same morning
+// after a Gesamtabstimmung that closed an Einfacher Bundesbeschluss. A post
+// that goes out first has none of it and ends at the vote; a card drawn
+// later, as the LinkedIn digest draws them, names the step. The first status
+// timed after the vote is the one it led to. A source that cannot be reached
+// leaves the process open rather than holding it back.
+//
+// Without a recorded status, toStates names the Ständerat as the next step,
+// which a Gesamtabstimmung as first chamber leads to (see the rules at the
+// top), and pending the Schlussabstimmung still ahead.
+func (c *Client) withRecordedNext(id int64, v votes.Vote, steps []votes.ProcessStep, step votes.ProcessStep, pending, toStates bool) *votes.Process {
+	w := c.processWords()
+	// A closed business marks this vote's step adopted or rejected, which
+	// needs one verdict; without one the card stays open.
+	if s, ok := c.statusAfter(id, v.Date, c.nextDecisionDay(id, v)); ok && (s.BusinessStatusID != statusDone || v.Decision == outcomeAdopted || v.Decision == outcomeFailed) {
+		if s.BusinessStatusID == statusDone {
+			step.State = votes.StepEnded
+			if v.Decision == outcomeAdopted {
+				step.State = votes.StepCompleted
+			}
+			steps = votes.TrimHistory(steps, votes.MaxProcessSteps-1)
+			return &votes.Process{Steps: append(steps, step), Next: strings.TrimSpace(s.BusinessStatusName), StatusLabel: w.statusHeading}
+		}
+		steps = votes.TrimHistory(steps, votes.MaxProcessSteps-2)
+		name := strings.TrimSpace(s.BusinessStatusName)
+		return &votes.Process{Steps: append(steps, step, votes.ProcessStep{Label: name, State: votes.StepNext}), Next: name}
+	}
+	if toStates {
+		steps = votes.TrimHistory(steps, votes.MaxProcessSteps-2)
+		return &votes.Process{Steps: append(steps, step, votes.ProcessStep{Label: w.standerat, State: votes.StepNext}), Next: w.standerat}
+	}
+	steps = votes.TrimHistory(steps, votes.MaxProcessSteps-1)
+	p := &votes.Process{Steps: append(steps, step)}
+	if pending {
+		p.StatusLabel, p.Next = w.pendingHeading, w.pendingFinal
+	}
+	return p
+}
+
+// statusDone is the service's BusinessStatusId for "Erledigt".
+const statusDone = 229
+
+type businessStatusDTO struct {
+	BusinessStatusID   int    `json:"BusinessStatusId"`
+	BusinessStatusName string `json:"BusinessStatusName"`
+	BusinessStatusDate string `json:"BusinessStatusDate"`
+}
+
+// nextDecisionDay is the day of the first decision on v's bill after v's day,
+// by either council or a committee, as "2006-01-02", or "" where the service
+// has recorded none yet or cannot be read.
+func (c *Client) nextDecisionDay(id int64, v votes.Vote) string {
+	bill, err := c.billOf(id, c.labels[v.SourceID].billNumber)
+	if err != nil {
+		return ""
+	}
+	rs, err := c.resolutions(bill)
+	if err != nil {
+		return ""
+	}
+	day := v.DateString()
+	for _, r := range rs {
+		if d := odataDay(r.ResolutionDate); d > day {
+			return d
+		}
+	}
+	return ""
+}
+
+// statusAfter is the first status the service recorded for the business
+// after at, and false where it has recorded none yet or cannot be read.
+//
+// A status counts only before the bill's next decision, the day until: a card
+// drawn after the Ständerat and the Schlussabstimmung have followed finds
+// "Erledigt" as the first status after a Gesamtabstimmung where nothing was
+// recorded between, and that closure is the later vote's, not this one's.
+func (c *Client) statusAfter(id int64, at time.Time, until string) (businessStatusDTO, bool) {
+	if at.IsZero() {
+		return businessStatusDTO{}, false
+	}
+	var ss []businessStatusDTO
+	if err := c.get("/BusinessStatus", query{
+		"$filter": fmt.Sprintf("Language eq '%s' and BusinessNumber eq %d", c.odataLanguage(), id),
+		"$select": "BusinessStatusId,BusinessStatusName,BusinessStatusDate",
+	}, &ss); err != nil {
+		log.Printf("⚠️  parlamentch: no status history for %d, the card ends at the vote: %v", id, err)
+		return businessStatusDTO{}, false
+	}
+	var first businessStatusDTO
+	var firstAt time.Time
+	for _, s := range ss {
+		// Unlike VoteEnd (see parseODataDate), a status's date is a true
+		// instant: "Überwiesen an den Bundesrat" on 24.09.2026 reads 07:31
+		// UTC, sixteen minutes after a vote stamped 09:15 Zürich time.
+		t := odataInstant(s.BusinessStatusDate)
+		if until != "" && t.In(zurich).Format("2006-01-02") >= until {
+			continue
+		}
+		if t.After(at) && strings.TrimSpace(s.BusinessStatusName) != "" && (firstAt.IsZero() || t.Before(firstAt)) {
+			first, firstAt = s, t
+		}
+	}
+	return first, !firstAt.IsZero()
 }
 
 // isFinalVote reports whether a vote's subtitle names a Schlussabstimmung, in
@@ -313,6 +684,13 @@ func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process,
 func isFinalVote(subtitle string) bool {
 	s := strings.ToLower(strings.TrimSpace(subtitle))
 	return strings.HasPrefix(s, "vote final") || strings.HasPrefix(s, "schlussabstimmung") || strings.HasPrefix(s, "votazione finale")
+}
+
+// isOverallVote reports whether a vote's subtitle names a Gesamtabstimmung, in
+// the same languages as isFinalVote. "Gesamtabstimmung zur Vorlage 2" is one.
+func isOverallVote(subtitle string) bool {
+	s := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(subtitle)), "’", "'")
+	return strings.HasPrefix(s, "vote sur l'ensemble") || strings.HasPrefix(s, "gesamtabstimmung") || strings.HasPrefix(s, "votazione sul complesso")
 }
 
 // closingProcess is a process this vote ends: the history, the vote's own
@@ -423,7 +801,7 @@ func (c *Client) billOf(id, billNumber int64) (billDTO, error) {
 	var bills []billDTO
 	if err := c.get("/Bill", query{
 		"$filter": fmt.Sprintf("Language eq '%s' and BusinessNumber eq %d", c.odataLanguage(), id),
-		"$select": "ID,BillNumber",
+		"$select": "ID,BillNumber,BillType",
 	}, &bills); err != nil {
 		return billDTO{}, err
 	}
@@ -533,4 +911,21 @@ func dayDE(day string) string {
 		return day
 	}
 	return day[8:10] + "." + day[5:7] + "." + day[0:4]
+}
+
+// odataInstant reads an OData date as the instant it says, in UTC.
+func odataInstant(s string) time.Time {
+	inner, ok := strings.CutPrefix(s, "/Date(")
+	if !ok {
+		return time.Time{}
+	}
+	inner, _ = strings.CutSuffix(inner, ")/")
+	if i := strings.IndexAny(inner[1:], "+-"); i >= 0 {
+		inner = inner[:i+1]
+	}
+	ms, err := strconv.ParseInt(inner, 10, 64)
+	if err != nil {
+		return time.Time{}
+	}
+	return time.UnixMilli(ms).UTC()
 }

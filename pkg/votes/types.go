@@ -240,7 +240,8 @@ type Affair struct {
 
 	// Process is where the business stands as of this vote, and what comes
 	// next. Nil when the source adapter cannot say, which posts as if the
-	// feature did not exist. Read it through GroupProcess, never directly.
+	// feature did not exist. Read it through GroupProcess or VoteProcess, never
+	// directly.
 	Process *Process
 }
 

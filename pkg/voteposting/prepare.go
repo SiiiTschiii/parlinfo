@@ -106,6 +106,7 @@ func attachProcesses(src votes.Source, groups [][]votes.Vote) {
 		p, err := ps.Process(group)
 		var none votes.NoProcess
 		if errors.As(err, &none) {
+			attachBillProcesses(src, group)
 			continue
 		}
 		if err != nil {
@@ -113,18 +114,57 @@ func attachProcesses(src votes.Source, groups [][]votes.Vote) {
 				group[0].Jurisdiction, group[0].Affair.Number, group[0].DateString(), err)
 			continue
 		}
-		if p == nil {
-			continue
-		}
-		if err := p.Validate(); err != nil {
-			log.Printf("⚠️  dropping invalid process for %s %s (%s): %v",
-				group[0].Jurisdiction, group[0].Affair.Number, group[0].DateString(), err)
+		if !attachable(p, group[0]) {
 			continue
 		}
 		for i := range group {
 			group[i].Affair.Process = p
 		}
 	}
+}
+
+// attachBillProcesses gives each vote of a group on several bills its own
+// process, where the group has none it shares and the source can say one per
+// bill (see votes.BillProcessSource). A lone vote has nothing to split.
+func attachBillProcesses(src votes.Source, group []votes.Vote) {
+	bs, ok := src.(votes.BillProcessSource)
+	if !ok || len(group) < 2 {
+		return
+	}
+	ps, err := bs.BillProcesses(group)
+	var none votes.NoProcess
+	if errors.As(err, &none) {
+		return
+	}
+	if err != nil {
+		log.Printf("⚠️  no process per bill for %s %s (%s): %v",
+			group[0].Jurisdiction, group[0].Affair.Number, group[0].DateString(), err)
+		return
+	}
+	if len(ps) != len(group) {
+		log.Printf("⚠️  dropping processes per bill for %s %s (%s): %d for %d votes",
+			group[0].Jurisdiction, group[0].Affair.Number, group[0].DateString(), len(ps), len(group))
+		return
+	}
+	for i, p := range ps {
+		if attachable(p, group[i]) {
+			group[i].Affair.Process = p
+		}
+	}
+}
+
+// attachable reports whether p is a process to attach, logging one that
+// fails votes.Validate.
+func attachable(p *votes.Process, v votes.Vote) bool {
+	if p == nil {
+		return false
+	}
+	if err := p.Validate(); err != nil {
+		log.Printf("⚠️  dropping invalid process for %s %s (%s): %v",
+			v.Jurisdiction, v.Affair.Number, v.DateString(), err)
+		return false
+	}
+	return true
 }
 
 // withoutPostedVotes drops votes the log already has from grouped output.

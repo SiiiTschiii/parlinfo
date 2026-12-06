@@ -65,3 +65,67 @@ func TestAttachProcesses(t *testing.T) {
 		}
 	}
 }
+
+// billSource is a processSource that also says where each vote's bill stands.
+type billSource struct {
+	processSource
+	bills map[string][]*votes.Process
+}
+
+func (s billSource) BillProcesses(group []votes.Vote) ([]*votes.Process, error) {
+	ps, ok := s.bills[group[0].Affair.Number]
+	if !ok {
+		return nil, votes.NoProcess{Reason: "keine Regel"}
+	}
+	return ps, nil
+}
+
+// A group with no process it shares gets one per bill where the source has
+// them: each vote its own, a vote without one none. A process the group shares
+// is never split, and a source's answer that does not match the votes one to
+// one is dropped whole rather than pinned to the wrong votes.
+func TestAttachProcesses_PerBill(t *testing.T) {
+	group := func(n string, size int) []votes.Vote {
+		g := make([]votes.Vote, size)
+		for i := range g {
+			g[i].Affair.Number = n
+		}
+		return g
+	}
+	second := validProcess()
+	second.Next = "Erledigt"
+	second.StatusLabel = "Stand der Beratungen:"
+	second.Steps = []votes.ProcessStep{{Label: "Nationalrat", Detail: "Ablehnung", State: votes.StepEnded}}
+
+	src := billSource{
+		processSource: processSource{
+			answers: map[string]*votes.Process{"shared": validProcess()},
+			errs: map[string]error{
+				"apart":    votes.NoProcess{Reason: "Entwürfe mit verschiedenem Verlauf"},
+				"mismatch": votes.NoProcess{Reason: "Entwürfe mit verschiedenem Verlauf"},
+			},
+		},
+		bills: map[string][]*votes.Process{
+			"apart":    {validProcess(), nil, second},
+			"mismatch": {validProcess()},
+			"shared":   {nil, nil},
+		},
+	}
+	apart, mismatch, shared := group("apart", 3), group("mismatch", 2), group("shared", 2)
+	attachProcesses(src, [][]votes.Vote{apart, mismatch, shared})
+
+	if !apart[0].Affair.Process.Equal(validProcess()) || apart[1].Affair.Process != nil || !apart[2].Affair.Process.Equal(second) {
+		t.Errorf("apart: got %+v, %+v, %+v", apart[0].Affair.Process, apart[1].Affair.Process, apart[2].Affair.Process)
+	}
+	if votes.GroupProcess(apart) != nil {
+		t.Error("apart: the group reports a process it does not share")
+	}
+	for _, v := range mismatch {
+		if v.Affair.Process != nil {
+			t.Errorf("mismatch: a vote got %+v from an answer for fewer votes", v.Affair.Process)
+		}
+	}
+	if votes.GroupProcess(shared) == nil {
+		t.Error("shared: the group's own process was replaced")
+	}
+}

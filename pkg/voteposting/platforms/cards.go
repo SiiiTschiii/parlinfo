@@ -8,21 +8,20 @@ const NoCard = -1
 //
 // The root carries the first card — the combined card of a lone vote, or the
 // overview of a multi-vote group — which shows what the root says: the title
-// and the verdicts. In a multi-vote group each vote's result card goes on the
-// reply that opens that vote, given by voteStarts (reply indices, the root not
-// counted). A lone vote's replies carry nothing else, its one result card being
-// on the root already.
+// and the verdicts. In a multi-vote group each vote's result card, at the
+// index resultCards gives (imagegen.ResultCardIndices), goes on the reply that
+// opens that vote, given by voteStarts (reply indices, the root not counted).
+// A lone vote passes no resultCards: its one result card is on the root
+// already.
 //
-// statusCard says the carousel has a status card (see imagegen.HasStatusCard).
-// It goes on the first reply, which opens with the links and the next-step line
-// the card illustrates, provided that reply carries no vote's card already —
-// it never does while the group has links, which every source supplies. Where
-// it would, the status card is left out of the thread rather than displacing a
-// result.
-//
-// The indices follow imagegen.GenerateCards: the first card, the status card if
-// there is one, then one result card per vote of a multi-vote group.
-func ThreadCards(groupSize, posts int, voteStarts []int, statusCard bool) []int {
+// statusCard says the carousel has a status card for the whole group (see
+// imagegen.HasStatusCard), at index 1. It goes on the first reply, which
+// opens with the links and the next-step line the card illustrates, provided
+// that reply carries no vote's card already — it never does while the group
+// has links, which every source supplies. Where it would, the status card is
+// left out of the thread rather than displacing a result. A status card for
+// one vote's bill has no post of its own to go on and stays in the carousel.
+func ThreadCards(posts int, voteStarts, resultCards []int, statusCard bool) []int {
 	out := make([]int, posts)
 	for i := range out {
 		out[i] = NoCard
@@ -31,15 +30,9 @@ func ThreadCards(groupSize, posts int, voteStarts []int, statusCard bool) []int 
 		return out
 	}
 	out[0] = 0
-	first := 1
-	if statusCard {
-		first = 2
-	}
-	if groupSize >= 2 {
-		for v, reply := range voteStarts {
-			if post := 1 + reply; post < posts {
-				out[post] = v + first
-			}
+	for v, reply := range voteStarts {
+		if post := 1 + reply; v < len(resultCards) && post < posts {
+			out[post] = resultCards[v]
 		}
 	}
 	if statusCard && posts > 1 && out[1] == NoCard {

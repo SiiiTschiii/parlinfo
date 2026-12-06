@@ -11,7 +11,8 @@
    "IdSession": 5215,
    "Subject": "Vote final",
    "MeaningYes": "Adopter le projet",
-   "VoteEnd": "/Date(1790934036907)/"
+   "VoteEnd": "/Date(1790934036907)/",
+   "BillNumber": 1
   },
   {
    "ID": 38971,
@@ -37,7 +38,8 @@
    "IdSession": 5215,
    "Subject": "Vote final",
    "MeaningYes": "Adopter le projet",
-   "VoteEnd": "/Date(1790933414682)/"
+   "VoteEnd": "/Date(1790933414682)/",
+   "BillNumber": 2
   },
   {
    "ID": 38953,
@@ -50,7 +52,8 @@
    "IdSession": 5215,
    "Subject": "Vote final",
    "MeaningYes": "Adopter le projet (recommandation de rejeter l'initiative)",
-   "VoteEnd": "/Date(1790933358735)/"
+   "VoteEnd": "/Date(1790933358735)/",
+   "BillNumber": 1
   }
  ]
 }

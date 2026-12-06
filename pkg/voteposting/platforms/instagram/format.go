@@ -22,6 +22,13 @@ func captionTruncatedNotice(l votes.Language) string {
 	return "ℹ️ " + voteformat.W(l).CaptionCut
 }
 
+// carouselCutNotice is the caption's line for a carousel Instagram's cap cut
+// short, made being how many cards there were: "ℹ️ Unvollständig – Instagram
+// zeigt höchstens 10 Bilder, hier 10 von 13; alle Abstimmungen im Link."
+func carouselCutNotice(l votes.Language, made int) string {
+	return "ℹ️ " + fmt.Sprintf(voteformat.W(l).CarouselCut, maxCarouselImages, maxCarouselImages, made)
+}
+
 // InstagramContent implements platforms.Content for Instagram
 type InstagramContent struct {
 	Images  [][]byte // JPEG-encoded carousel images
@@ -54,13 +61,16 @@ func FormatCarouselWithContacts(group []votes.Vote, contactMapper *contacts.Mapp
 		return nil, fmt.Errorf("generating carousel images: %w", err)
 	}
 
-	// Enforce Instagram's 10-image carousel cap
-	if len(images) > maxCarouselImages {
+	// Instagram takes ten images at most. The carousel stops there and the
+	// caption says so, rather than dropping cards from the middle to make the
+	// rest fit: a post that says it is incomplete misleads no one.
+	var cut string
+	if made := len(images); made > maxCarouselImages {
 		images = images[:maxCarouselImages]
+		cut = carouselCutNotice(group[0].Language, made)
 	}
 
-	// Build caption text
-	caption := buildCaption(group, contactMapper)
+	caption := buildCaption(group, contactMapper, cut)
 
 	return &InstagramContent{
 		Images:  images,
@@ -70,7 +80,10 @@ func FormatCarouselWithContacts(group []votes.Vote, contactMapper *contacts.Mapp
 
 // buildCaption creates the caption text for an Instagram carousel post.
 // The body is voteformat.LongFormBody, shared with Facebook, plus the link block.
-func buildCaption(group []votes.Vote, contactMapper *contacts.Mapper) string {
+//
+// cut is the notice that the carousel stops at Instagram's cap, or "". It
+// rides in the tail with the links, so a caption cut for length keeps it.
+func buildCaption(group []votes.Vote, contactMapper *contacts.Mapper, cut string) string {
 	// A Wahlgeschäft gets its own caption: the title, the sentence saying we
 	// have no result, and the links — no counts, no verdict emoji. Its only
 	// votes are attendance roll calls, so this must run before anything below
@@ -99,6 +112,9 @@ func buildCaption(group []votes.Vote, contactMapper *contacts.Mapper) string {
 	tail := voteformat.LinkLine(group)
 	if next := voteformat.NextStepLine(group); next != "" {
 		tail = next + "\n\n" + strings.TrimLeft(tail, "\n")
+	}
+	if cut != "" {
+		tail = cut + "\n\n" + strings.TrimLeft(tail, "\n")
 	}
 	return buildCaptionWithPreservedLink(voteformat.LongFormBody(group, tags), tail, group[0].Language)
 }
