@@ -18,7 +18,9 @@ const (
 	// defaultGitHubAPIBase is the base URL for the GitHub REST API.
 	defaultGitHubAPIBase = "https://api.github.com"
 
-	// ghPagesImageDir is the directory on the gh-pages branch where images are hosted.
+	// ghPagesBranch is the branch GitHub Pages serves, and ghPagesImageDir
+	// the directory on it where images are hosted.
+	ghPagesBranch   = "gh-pages"
 	ghPagesImageDir = "ig-images"
 
 	// conflictAttempts is how often one write to gh-pages is tried before a
@@ -28,9 +30,9 @@ const (
 	conflictBackoff  = 500 * time.Millisecond
 )
 
-// errConflict marks a write the Contents API refused with 409: the branch
-// moved between GitHub reading its head and committing onto it, because
-// another writer — another channel's bot — committed in between.
+// errConflict marks a commit gh-pages could not be moved to: the branch moved
+// between reading its head and updating it, because another writer — another
+// channel's bot, or the site deploy — committed in between.
 var errConflict = errors.New("conflict")
 
 // ImageHoster uploads and cleans up images on GitHub Pages for Instagram to fetch.
@@ -107,32 +109,53 @@ func (h *ImageHoster) PagesBaseURL() string {
 }
 
 // UploadImages commits JPEG images to the gh-pages branch and returns their public URLs.
-// Each image is uploaded as a separate file under the ig-images/ directory.
+// All of them go up in one commit, under the ig-images/ directory, so a post
+// either has every image hosted or none: a lost race leaves nothing behind.
 // names[i] corresponds to images[i].
 func (h *ImageHoster) UploadImages(images [][]byte, names []string) ([]string, error) {
 	if len(images) != len(names) {
 		return nil, fmt.Errorf("images and names length mismatch: %d vs %d", len(images), len(names))
 	}
+	if len(images) == 0 {
+		return nil, nil
+	}
 
+	// Blobs are content-addressed and belong to no branch, so they are made
+	// once, outside the retry: only the commit that points at them can lose
+	// a race, and redoing that is three small requests.
+	entries := make([]treeEntry, len(images))
 	urls := make([]string, len(images))
 	for i, imgData := range images {
 		path := ghPagesImageDir + "/" + names[i]
-		if err := h.putFileContent(path, imgData, fmt.Sprintf("upload %s for Instagram carousel", names[i])); err != nil {
+		sha, err := h.createBlob(imgData)
+		if err != nil {
 			return nil, fmt.Errorf("uploading %s: %w", names[i], err)
 		}
+		entries[i] = treeEntry{Path: path, Mode: "100644", Type: "blob", SHA: &sha}
 		urls[i] = fmt.Sprintf("%s/%s", h.PagesBaseURL(), path)
 	}
 
+	message := fmt.Sprintf("upload %s for Instagram carousel", strings.Join(names, ", "))
+	if err := h.commitTree(entries, message); err != nil {
+		return nil, fmt.Errorf("uploading %s: %w", strings.Join(names, ", "), err)
+	}
 	return urls, nil
 }
 
-// CleanupImages removes previously uploaded images from the gh-pages branch.
+// CleanupImages removes previously uploaded images from the gh-pages branch,
+// all in one commit.
 func (h *ImageHoster) CleanupImages(names []string) error {
-	for _, name := range names {
-		path := ghPagesImageDir + "/" + name
-		if err := h.deleteFileContent(path, fmt.Sprintf("cleanup %s after Instagram publish", name)); err != nil {
-			return fmt.Errorf("deleting %s: %w", name, err)
-		}
+	if len(names) == 0 {
+		return nil
+	}
+	// A tree entry with a null SHA removes that path from the base tree.
+	entries := make([]treeEntry, len(names))
+	for i, name := range names {
+		entries[i] = treeEntry{Path: ghPagesImageDir + "/" + name, Mode: "100644", Type: "blob"}
+	}
+	message := fmt.Sprintf("cleanup %s after Instagram publish", strings.Join(names, ", "))
+	if err := h.commitTree(entries, message); err != nil {
+		return fmt.Errorf("deleting %s: %w", strings.Join(names, ", "), err)
 	}
 	return nil
 }
@@ -157,138 +180,136 @@ func (h *ImageHoster) retryOnConflict(write func() error) error {
 	return fmt.Errorf("still conflicting after %d attempts: %w", conflictAttempts, err)
 }
 
-// putFileContent creates or updates a file on the gh-pages branch, retrying
-// when another writer got in first.
-func (h *ImageHoster) putFileContent(path string, content []byte, message string) error {
-	return h.retryOnConflict(func() error { return h.putFileContentOnce(path, content, message) })
+// treeEntry is one path of a tree created with the Git Data API. SHA nil is
+// sent as null, which deletes the path from the base tree.
+type treeEntry struct {
+	Path string  `json:"path"`
+	Mode string  `json:"mode"`
+	Type string  `json:"type"`
+	SHA  *string `json:"sha"`
 }
 
-// putFileContentOnce makes a single attempt using the GitHub Contents API.
-// PUT /repos/{owner}/{repo}/contents/{path}
-func (h *ImageHoster) putFileContentOnce(path string, content []byte, message string) error {
-	endpoint := fmt.Sprintf("%s/repos/%s/%s/contents/%s", h.apiBase, h.repoOwner, h.repoName, path)
-
-	// Check if file already exists to get its SHA (needed for update)
-	sha, _ := h.getFileSHA(path)
-
-	payload := map[string]interface{}{
-		"message": message,
-		"content": encodeBase64(content),
-		"branch":  "gh-pages",
-	}
-	if sha != "" {
-		payload["sha"] = sha
-	}
-
-	jsonPayload, err := json.Marshal(payload)
-	if err != nil {
-		return fmt.Errorf("marshaling payload: %w", err)
-	}
-
-	req, err := http.NewRequest("PUT", endpoint, bytes.NewReader(jsonPayload))
-	if err != nil {
-		return fmt.Errorf("creating request: %w", err)
-	}
-	h.setHeaders(req)
-
-	resp, err := h.httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("PUT %s: %w", path, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode == http.StatusConflict {
-		return fmt.Errorf("PUT %s returned status %d: %s: %w", path, resp.StatusCode, string(body), errConflict)
-	}
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		return fmt.Errorf("PUT %s returned status %d: %s", path, resp.StatusCode, string(body))
-	}
-
-	return nil
+// commitTree applies entries to the tip of gh-pages as one commit, retrying
+// when another writer moved the branch first.
+func (h *ImageHoster) commitTree(entries []treeEntry, message string) error {
+	return h.retryOnConflict(func() error { return h.commitTreeOnce(entries, message) })
 }
 
-// deleteFileContent removes a file from the gh-pages branch, retrying when
-// another writer got in first.
-func (h *ImageHoster) deleteFileContent(path, message string) error {
-	return h.retryOnConflict(func() error { return h.deleteFileContentOnce(path, message) })
-}
+// commitTreeOnce reads the branch head, builds a commit on it and moves the
+// branch to that commit without force. GitHub refuses the move unless it is a
+// fast-forward, so a commit another bot or the site deploy made in between is
+// never overwritten: the move fails with errConflict and is redone on the new
+// head.
+func (h *ImageHoster) commitTreeOnce(entries []treeEntry, message string) error {
+	var ref struct {
+		Object struct {
+			SHA string `json:"sha"`
+		} `json:"object"`
+	}
+	if err := h.call(http.MethodGet, "git/ref/heads/"+ghPagesBranch, nil, &ref, http.StatusOK); err != nil {
+		return fmt.Errorf("reading %s head: %w", ghPagesBranch, err)
+	}
+	head := ref.Object.SHA
 
-// deleteFileContentOnce makes a single attempt using the GitHub Contents API.
-// DELETE /repos/{owner}/{repo}/contents/{path}
-func (h *ImageHoster) deleteFileContentOnce(path, message string) error {
-	sha, err := h.getFileSHA(path)
-	if err != nil {
-		return fmt.Errorf("getting SHA for %s: %w", path, err)
+	var commit struct {
+		Tree struct {
+			SHA string `json:"sha"`
+		} `json:"tree"`
+	}
+	if err := h.call(http.MethodGet, "git/commits/"+head, nil, &commit, http.StatusOK); err != nil {
+		return fmt.Errorf("reading commit %s: %w", head, err)
 	}
 
-	endpoint := fmt.Sprintf("%s/repos/%s/%s/contents/%s", h.apiBase, h.repoOwner, h.repoName, path)
-
-	payload := map[string]interface{}{
-		"message": message,
-		"sha":     sha,
-		"branch":  "gh-pages",
-	}
-	jsonPayload, err := json.Marshal(payload)
-	if err != nil {
-		return fmt.Errorf("marshaling payload: %w", err)
-	}
-
-	req, err := http.NewRequest("DELETE", endpoint, bytes.NewReader(jsonPayload))
-	if err != nil {
-		return fmt.Errorf("creating request: %w", err)
-	}
-	h.setHeaders(req)
-
-	resp, err := h.httpClient.Do(req)
-	if err != nil {
-		return fmt.Errorf("DELETE %s: %w", path, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode == http.StatusConflict {
-		return fmt.Errorf("DELETE %s returned status %d: %s: %w", path, resp.StatusCode, string(body), errConflict)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("DELETE %s returned status %d: %s", path, resp.StatusCode, string(body))
-	}
-
-	return nil
-}
-
-// getFileSHA returns the SHA of a file on the gh-pages branch, or empty string if not found.
-func (h *ImageHoster) getFileSHA(path string) (string, error) {
-	endpoint := fmt.Sprintf("%s/repos/%s/%s/contents/%s?ref=gh-pages", h.apiBase, h.repoOwner, h.repoName, path)
-
-	req, err := http.NewRequest("GET", endpoint, nil)
-	if err != nil {
-		return "", fmt.Errorf("creating request: %w", err)
-	}
-	h.setHeaders(req)
-
-	resp, err := h.httpClient.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("GET %s: %w", path, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode == http.StatusNotFound {
-		return "", nil
-	}
-
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("GET %s returned status %d: %s", path, resp.StatusCode, string(body))
-	}
-
-	var result struct {
+	var tree struct {
 		SHA string `json:"sha"`
 	}
-	if err := json.Unmarshal(body, &result); err != nil {
-		return "", fmt.Errorf("parsing file response: %w", err)
+	treeReq := map[string]interface{}{"base_tree": commit.Tree.SHA, "tree": entries}
+	if err := h.call(http.MethodPost, "git/trees", treeReq, &tree, http.StatusCreated); err != nil {
+		return fmt.Errorf("creating tree: %w", err)
 	}
-	return result.SHA, nil
+
+	var created struct {
+		SHA string `json:"sha"`
+	}
+	commitReq := map[string]interface{}{"message": message, "tree": tree.SHA, "parents": []string{head}}
+	if err := h.call(http.MethodPost, "git/commits", commitReq, &created, http.StatusCreated); err != nil {
+		return fmt.Errorf("creating commit: %w", err)
+	}
+
+	refReq := map[string]interface{}{"sha": created.SHA, "force": false}
+	err := h.call(http.MethodPatch, "git/refs/heads/"+ghPagesBranch, refReq, nil, http.StatusOK)
+	var apiErr *apiError
+	// GitHub answers a move that is not a fast-forward with 422 "Update is
+	// not a fast forward"; 409 is accepted too, as the Contents API used it.
+	if errors.As(err, &apiErr) && (apiErr.status == http.StatusConflict ||
+		(apiErr.status == http.StatusUnprocessableEntity && strings.Contains(strings.ToLower(apiErr.body), "fast forward"))) {
+		return fmt.Errorf("moving %s to %s: %w: %w", ghPagesBranch, created.SHA, err, errConflict)
+	}
+	if err != nil {
+		return fmt.Errorf("moving %s to %s: %w", ghPagesBranch, created.SHA, err)
+	}
+	return nil
+}
+
+// createBlob stores content in the repository and returns its SHA.
+func (h *ImageHoster) createBlob(content []byte) (string, error) {
+	var blob struct {
+		SHA string `json:"sha"`
+	}
+	req := map[string]string{"content": encodeBase64(content), "encoding": "base64"}
+	if err := h.call(http.MethodPost, "git/blobs", req, &blob, http.StatusCreated); err != nil {
+		return "", fmt.Errorf("creating blob: %w", err)
+	}
+	return blob.SHA, nil
+}
+
+// apiError is a GitHub API answer with an unexpected status.
+type apiError struct {
+	method, path string
+	status       int
+	body         string
+}
+
+func (e *apiError) Error() string {
+	return fmt.Sprintf("%s %s returned status %d: %s", e.method, e.path, e.status, e.body)
+}
+
+// call sends one request to /repos/{owner}/{repo}/{path}, with payload as its
+// JSON body when not nil, and decodes the answer into out when not nil. Any
+// status but want is an *apiError.
+func (h *ImageHoster) call(method, path string, payload, out interface{}, want int) error {
+	endpoint := fmt.Sprintf("%s/repos/%s/%s/%s", h.apiBase, h.repoOwner, h.repoName, path)
+
+	var body io.Reader
+	if payload != nil {
+		jsonPayload, err := json.Marshal(payload)
+		if err != nil {
+			return fmt.Errorf("marshaling payload: %w", err)
+		}
+		body = bytes.NewReader(jsonPayload)
+	}
+	req, err := http.NewRequest(method, endpoint, body)
+	if err != nil {
+		return fmt.Errorf("creating request: %w", err)
+	}
+	h.setHeaders(req)
+
+	resp, err := h.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("%s %s: %w", method, path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	respBody, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != want {
+		return &apiError{method: method, path: path, status: resp.StatusCode, body: string(respBody)}
+	}
+	if out != nil {
+		if err := json.Unmarshal(respBody, out); err != nil {
+			return fmt.Errorf("parsing %s %s response: %w", method, path, err)
+		}
+	}
+	return nil
 }
 
 // setHeaders sets common headers for GitHub API requests.
