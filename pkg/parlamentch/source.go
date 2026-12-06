@@ -3,6 +3,7 @@ package parlamentch
 import (
 	"fmt"
 	"log"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -213,6 +214,41 @@ var plainMeanings = map[string]bool{
 	"annahme des entwurfs": true,
 }
 
+var (
+	// What a meaning says about the bill itself, in the three languages the
+	// field has been served in. Only the bill's own noun counts: "Empfehlung
+	// auf Ablehnung der Volksinitiative" is a bill adopted, not one rejected.
+	reRejectsBill = regexp.MustCompile(`ablehnung (?:der vorlage|des entwurfs)|rejeter le projet|respingere il progetto`)
+	reAdoptsBill  = regexp.MustCompile(`annahme (?:der vorlage|des entwurfs)|zustimmung zur vorlage|adopter le projet|approuver le projet|accogliere il progetto|accettare il progetto`)
+)
+
+// billOutcome returns what a vote on a bill did to it where its Ja stood for
+// rejecting the bill, or "" for every other vote, nearly all of which put the
+// bill itself to Ja.
+//
+// On 26.041, the Voranschlag 2027, the majority proposed to reject the draft
+// in the Gesamtabstimmung: Ja won 113 to 65, the budget failed, and the card
+// put ✅ beside it. Of the 4,172 Gesamt- and Schlussabstimmungen the service
+// held in December 2026, six were put that way — "Antrag der Mehrheit
+// (Ablehnung der Vorlage)" five times, "Proposta della maggioranza =
+// respingere il progetto" once — and each put the minority's adoption to
+// Nein. Both sides must be read, as in outcomeOf: a bare "Proposition de la
+// majorité" says nothing, and its vote keeps the Ja result.
+func billOutcome(meaningYes, meaningNo, decision string) string {
+	yes, no := strings.ToLower(meaningYes), strings.ToLower(meaningNo)
+	if !reRejectsBill.MatchString(yes) || reAdoptsBill.MatchString(yes) ||
+		!reAdoptsBill.MatchString(no) || reRejectsBill.MatchString(no) {
+		return ""
+	}
+	switch decision {
+	case outcomeAdopted:
+		return outcomeFailed
+	case outcomeFailed:
+		return outcomeAdopted
+	}
+	return ""
+}
+
 // label sets each vote's Subtitle to its Subject plus whatever a reader needs
 // to tell it apart and to read its Ja correctly, and reports whether the group
 // is ready to post. See bulletinWait for when it is not.
@@ -308,6 +344,9 @@ func (c *Client) label(group []votes.Vote) bool {
 		case l.meaningYes != "" && !plainMeanings[strings.ToLower(l.meaningYes)]:
 			sub += " (" + yesLabels[c.language()] + ": " + l.meaningYes + ")"
 		}
+		// The meaning in brackets says what Ja stood for; the verdict says
+		// what became of the bill, so the two agree at a glance.
+		group[i].Outcome = billOutcome(l.meaningYes, l.meaningNo, group[i].Decision)
 		group[i].Subtitle = strings.TrimSpace(sub)
 		// Selected by its Subject, so it is one of the few votes of its
 		// business that are posted, and the post says how many are not.
