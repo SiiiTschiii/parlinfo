@@ -1165,9 +1165,9 @@ func LongAbstimmungsgegenstand() []votes.Vote {
 
 // NationalratBudgetRejected is the first two Gesamtabstimmungen on 26.041, the
 // Voranschlag 2027, as the Nationalrat adapter readies them once the Amtliches
-// Bulletin is out: each decree named from its heading, and the first, put to
-// the chamber as "Ja: Antrag der Mehrheit (Ablehnung der Vorlage)", counted
-// for and against the bill with a line saying so.
+// Bulletin is out: each decree named from its heading. The first was put to
+// the chamber as "Ja: Antrag der Mehrheit (Ablehnung der Vorlage)": Ja won and
+// the budget failed, so it is marked by the bill's fate, not by Ja.
 func NationalratBudgetRejected() []votes.Vote {
 	const title = "Voranschlag 2027 mit integriertem Aufgaben- und Finanzplan 2028-2030"
 	const affairURL = "https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20260041"
@@ -1177,6 +1177,10 @@ func NationalratBudgetRejected() []votes.Vote {
 		Ja, Nein, Enth, Abw int
 	}
 	mk := func(id, registration string, minute int, decree string, ja, nein, enth, abw int, fraktionen []split) votes.Vote {
+		decision := "abgelehnt"
+		if ja > nein {
+			decision = "angenommen"
+		}
 		v := votes.Vote{
 			SourceID:     id,
 			Jurisdiction: "nationalrat",
@@ -1188,7 +1192,7 @@ func NationalratBudgetRejected() []votes.Vote {
 			Title:        title,
 			Subtitle:     "Gesamtabstimmung: " + decree,
 			Type:         "Normal",
-			Decision:     "abgelehnt",
+			Decision:     decision,
 			Yes:          intPtr(ja),
 			No:           intPtr(nein),
 			Abstention:   intPtr(enth),
@@ -1209,11 +1213,12 @@ func NationalratBudgetRejected() []votes.Vote {
 		v.MemberVotes = makeStimmabgaben(fraktionen)
 		return v
 	}
-	first := mk("39162", "33424", 14, "Voranschlag 2027", 65, 113, 7, 14, []split{
-		{"SVP", 1, 52, 7, 6}, {"SP", 0, 40, 0, 1}, {"Mitte-EVP", 29, 0, 0, 2},
-		{"FDP", 26, 0, 0, 1}, {"Grüne", 0, 21, 0, 2}, {"GLP", 9, 0, 0, 1}, {"Fraktionslos", 0, 0, 0, 1},
+	first := mk("39162", "33424", 14, "Voranschlag 2027", 113, 65, 7, 14, []split{
+		{"SVP", 52, 1, 7, 6}, {"SP", 40, 0, 0, 1}, {"Mitte-EVP", 0, 29, 0, 2},
+		{"FDP", 0, 26, 0, 1}, {"Grüne", 21, 0, 0, 2}, {"GLP", 0, 9, 0, 1}, {"Fraktionslos", 0, 0, 0, 1},
 	})
-	first.Question = "Ja: Annahme der Vorlage (die Kommissionsmehrheit beantragte Ablehnung)"
+	first.Subtitle += " (Ja: Antrag der Mehrheit (Ablehnung der Vorlage))"
+	first.Outcome = "abgelehnt"
 	second := mk("39163", "33425", 18, "Planungsgrössen im Voranschlag 2027", 65, 110, 6, 18, []split{
 		{"SVP", 1, 51, 6, 8}, {"SP", 0, 38, 0, 3}, {"Mitte-EVP", 29, 0, 0, 2},
 		{"FDP", 26, 0, 0, 1}, {"Grüne", 0, 21, 0, 2}, {"GLP", 9, 0, 0, 1}, {"Fraktionslos", 0, 0, 0, 1},

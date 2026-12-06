@@ -91,24 +91,6 @@ func TestDecreeTitle(t *testing.T) {
 	}
 }
 
-func TestIsInverted(t *testing.T) {
-	tests := []struct {
-		yes, no string
-		want    bool
-	}{
-		{"Antrag der Mehrheit (Ablehnung der Vorlage)", "Antrag der Minderheit Kaufmann (Annahme der Vorlage)", true},
-		{"Annahme der Vorlage", "Ablehnung der Vorlage", false},
-		// Ja adopted the bill, which recommends rejecting an initiative.
-		{"Annahme der Vorlage (Empfehlung auf Ablehnung der Volksinitiative)", "Ablehnung der Vorlage", false},
-		{"Proposition de la majorité", "Proposition de la minorité", false},
-	}
-	for _, tt := range tests {
-		if got := isInverted(tt.yes, tt.no); got != tt.want {
-			t.Errorf("isInverted(%q, %q) = %v, want %v", tt.yes, tt.no, got, tt.want)
-		}
-	}
-}
-
 // bulletinServer serves a business with two untitled bills, and the Bulletin
 // rows of vote 33424 once published is set.
 func bulletinServer(t *testing.T, published *bool) *Client {
@@ -183,8 +165,8 @@ func TestLabel_WaitsForTheDecreeTitle(t *testing.T) {
 	}
 }
 
-// An inverted vote waits for the Bulletin's count even where the service
-// titles its bill.
+// A vote whose Ja rejected the bill waits for the Bulletin's count even where
+// the service titles its bill: billOutcome's reading rests on typed meanings.
 func TestLabel_InvertedVoteWaitsForTheCount(t *testing.T) {
 	published := false
 	c := bulletinServer(t, &published)
@@ -209,17 +191,11 @@ func TestLabel_ReadsTheBulletin(t *testing.T) {
 		t.Fatal("held although the Bulletin is out and agrees")
 	}
 	v := group[0]
-	if got, want := v.Subtitle, "Gesamtabstimmung: Voranschlag 2027"; got != want {
+	if got, want := v.Subtitle, "Gesamtabstimmung: Voranschlag 2027 (Ja: Antrag der Mehrheit (Ablehnung der Vorlage))"; got != want {
 		t.Errorf("subtitle = %q, want %q", got, want)
 	}
-	if *v.Yes != 65 || *v.No != 113 || v.Decision != "abgelehnt" {
-		t.Errorf("result = %d:%d %s, want 65:113 abgelehnt", *v.Yes, *v.No, v.Decision)
-	}
-	if v.MemberVotes[0].Choice != "Nein" || v.MemberVotes[1].Choice != "Ja" {
-		t.Errorf("member choices not swapped: %+v", v.MemberVotes)
-	}
-	if got, want := v.Question, "Ja: Annahme der Vorlage (die Kommissionsmehrheit beantragte Ablehnung)"; got != want {
-		t.Errorf("question = %q, want %q", got, want)
+	if *v.Yes != 113 || *v.No != 65 || v.Outcome != "abgelehnt" {
+		t.Errorf("result = %d:%d, outcome %q; want 113:65 as served, the bill abgelehnt", *v.Yes, *v.No, v.Outcome)
 	}
 	if got, want := v.BulletinURL, "https://www.parlament.ch/de/ratsbetrieb/amtliches-bulletin/amtliches-bulletin-die-verhandlungen?SubjectId=83357"; got != want {
 		t.Errorf("bulletin = %q, want %q", got, want)
@@ -250,11 +226,11 @@ func TestLabel_PostsWithoutTheBulletinOnceTheWaitIsOver(t *testing.T) {
 		t.Fatal("still held after bulletinWait")
 	}
 	v := group[0]
-	if got, want := v.Subtitle, "Gesamtabstimmung: Vorlage 1"; got != want {
+	if got, want := v.Subtitle, "Gesamtabstimmung: Vorlage 1 (Ja: Antrag der Mehrheit (Ablehnung der Vorlage))"; got != want {
 		t.Errorf("subtitle = %q, want %q", got, want)
 	}
-	if *v.Yes != 65 || v.Decision != "abgelehnt" {
-		t.Errorf("result = %d:%d %s, want it read from the meanings, 65:113 abgelehnt", *v.Yes, *v.No, v.Decision)
+	if *v.Yes != 113 || v.Outcome != "abgelehnt" {
+		t.Errorf("result = %d:%d, outcome %q; want 113:65 read from the meanings, the bill abgelehnt", *v.Yes, *v.No, v.Outcome)
 	}
 	if v.BulletinURL != "" {
 		t.Errorf("bulletin link %q for a vote not in the Bulletin", v.BulletinURL)

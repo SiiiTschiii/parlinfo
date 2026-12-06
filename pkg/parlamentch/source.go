@@ -274,7 +274,7 @@ func billOutcome(meaningYes, meaningNo, decision string) string {
 // then the verdict is easy to misread. On the Pelz-Initiative the bill adopted
 // is the one recommending that the people reject the initiative, so
 // "Angenommen" on its own reads as the opposite of what happened. A vote whose
-// Ja rejected the bill is counted the other way round instead; see inverted.go.
+// Ja rejected the bill is marked by what became of the bill; see billOutcome.
 //
 // The bill is published as the service serves it, which is in the post's
 // language; the Subject is renamed into it where the service has not — see
@@ -337,11 +337,7 @@ func (c *Client) label(group []votes.Vote) bool {
 			}
 			continue
 		}
-		switch {
-		case isInverted(l.meaningYes, l.meaningNo):
-			invert(&group[i])
-			group[i].Question = invertedQuestion(c.language(), l.meaningYes)
-		case l.meaningYes != "" && !plainMeanings[strings.ToLower(l.meaningYes)]:
+		if l.meaningYes != "" && !plainMeanings[strings.ToLower(l.meaningYes)] {
 			sub += " (" + yesLabels[c.language()] + ": " + l.meaningYes + ")"
 		}
 		// The meaning in brackets says what Ja stood for; the verdict says
@@ -355,7 +351,7 @@ func (c *Client) label(group []votes.Vote) bool {
 		// The Bulletin's count is the check on the reading above. Where it
 		// disagrees, or is not out yet for a vote whose reading needed one, the
 		// post waits for it.
-		if !c.resultConfirmed(group[i], l, b) && c.mayWait(group[i]) {
+		if !c.resultConfirmed(group[i], b) && c.mayWait(group[i]) {
 			ready = false
 		}
 	}
@@ -384,23 +380,27 @@ func (c *Client) bulletinOf(v votes.Vote, l voteLabel) bulletinEntry {
 	return b
 }
 
-// resultConfirmed reports whether a vote's counts can be posted as read. A
-// vote whose Ja meant adoption needs no confirmation until the Bulletin is
-// out; once it is, its count must match. An inverted vote needs the Bulletin's
-// count to match before it is posted, because a misreading there states the
-// opposite of what the chamber decided, which is what happened on 03.12.2026.
-func (c *Client) resultConfirmed(v votes.Vote, l voteLabel, b bulletinEntry) bool {
+// resultConfirmed reports whether the Bulletin's count agrees with the vote's,
+// read the way billOutcome reads it: for and against the bill are Ja and Nein,
+// or Nein and Ja where Ja stood for rejecting it. A vote read that way is held
+// until the Bulletin confirms it, since the reading rests on hand-typed
+// meanings; any other vote goes out when the Bulletin is not out yet.
+func (c *Client) resultConfirmed(v votes.Vote, b bulletinEntry) bool {
 	if !b.published() || !b.resultKnown {
-		return !isInverted(l.meaningYes, l.meaningNo)
+		return v.Outcome == ""
 	}
 	if v.Yes == nil || v.No == nil {
 		return true
 	}
-	if *v.Yes == b.forBill && *v.No == b.against {
+	forBill, against := *v.Yes, *v.No
+	if v.Outcome != "" {
+		forBill, against = against, forBill
+	}
+	if forBill == b.forBill && against == b.against {
 		return true
 	}
-	log.Printf("⚠️  parlamentch: vote %s counts %d:%d, the Bulletin %d for and %d against the bill",
-		v.SourceID, *v.Yes, *v.No, b.forBill, b.against)
+	log.Printf("⚠️  parlamentch: vote %s counts %d for and %d against the bill, the Bulletin %d and %d",
+		v.SourceID, forBill, against, b.forBill, b.against)
 	return false
 }
 
