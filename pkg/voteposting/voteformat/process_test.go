@@ -57,7 +57,7 @@ func TestNextStepLine_PerBill(t *testing.T) {
 	proc := func(next string) *votes.Process {
 		return &votes.Process{
 			Steps: []votes.ProcessStep{
-				{Label: "Nationalrat", Detail: "Annahme in der Gesamtabstimmung", State: votes.StepCurrent},
+				{Label: "Nationalrat", Detail: "Annahme in der Gesamtabstimmung", State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
 				{Label: next, State: votes.StepNext},
 			},
 			Next: next,

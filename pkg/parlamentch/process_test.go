@@ -111,7 +111,7 @@ func TestProcess_RealBusinesses(t *testing.T) {
 			steps: []votes.ProcessStep{
 				{Label: "Eingereicht", Detail: "18.01.2024", State: votes.StepDone},
 				{Label: "Antrag des Bundesrates", Detail: "21.02.2024 · Ablehnung", State: votes.StepDone},
-				{Label: "Nationalrat", Detail: "07.03.2024 · Annahme", State: votes.StepCurrent},
+				{Label: "Nationalrat", Detail: "07.03.2024 · Annahme", State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
 				{Label: "In Kommission des Ständerats", Detail: "Kommission für soziale Sicherheit und Gesundheit Ständerat (SGK-S)", State: votes.StepNext},
 			},
 			next: "In Kommission des Ständerats (SGK-S)",
@@ -445,6 +445,7 @@ func TestProcess_OpenEnded(t *testing.T) {
 		label      string
 		next       string
 		voteAbout  string
+		verdict    votes.StepVerdict
 		afterSteps int
 	}{
 		{
@@ -458,6 +459,7 @@ func TestProcess_OpenEnded(t *testing.T) {
 				"Adopter le projet", "Rejeter le projet", at(1790853286360)), 1),
 			step: "01.10.2026 · Annahme in der Gesamtabstimmung", label: "Noch nicht endgültig:", next: "Schlussabstimmung beider Räte steht aus",
 			voteAbout: "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
+			verdict:   votes.VerdictAdopted,
 		},
 		{
 			// The Tabakproduktegesetz went on: the Ständerat held to it, and
@@ -467,6 +469,7 @@ func TestProcess_OpenEnded(t *testing.T) {
 				"Annahme der Vorlage", "Ablehnung der Vorlage", at(1709202687375)), 1),
 			step:      "29.02.2024 · Ablehnung in der Gesamtabstimmung",
 			voteAbout: "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
+			verdict:   votes.VerdictRejected,
 		},
 	}
 	for _, tt := range tests {
@@ -484,6 +487,11 @@ func TestProcess_OpenEnded(t *testing.T) {
 			last := p.Steps[len(p.Steps)-1]
 			if last.Label != "Nationalrat" || last.Detail != tt.step || last.State != votes.StepCurrent {
 				t.Errorf("last step = %+v, want Nationalrat %q, this vote's", last, tt.step)
+			}
+			// The business goes on either way, so the verdict is what keeps
+			// a rejected bill's step from being drawn with a tick.
+			if last.Verdict != tt.verdict {
+				t.Errorf("verdict = %d, want %d", last.Verdict, tt.verdict)
 			}
 			if p.StatusLabel != tt.label || p.Next != tt.next {
 				t.Errorf("line = %q %q, want %q %q", p.StatusLabel, p.Next, tt.label, tt.next)
@@ -576,7 +584,8 @@ func voranschlagVotes(c *Client, business string) []votes.Vote {
 // The Voranschlag 2027's four Gesamtabstimmungen of 03.12.2026, one per bill,
 // posted as one group: two bills rejected, two adopted. Every bill had come
 // the same way, so the card shows that path once, and this vote's step names
-// the votes rather than a verdict. The Ständerat had decided on none of them,
+// the votes rather than a verdict, and claims none: no tick, no cross. The
+// Ständerat had decided on none of them,
 // so it is next, for the rejected bills as for the adopted.
 func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
 	c := newProcessClient(t)
@@ -584,7 +593,7 @@ func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
 	if err != nil || p == nil || p.Validate() != nil {
 		t.Fatalf("Process = %+v, %v", p, err)
 	}
-	if step := p.Steps[len(p.Steps)-2]; step.Detail != "03.12.2026 · Gesamtabstimmungen über 4 Entwürfe" || step.State != votes.StepCurrent {
+	if step := p.Steps[len(p.Steps)-2]; step.Detail != "03.12.2026 · Gesamtabstimmungen über 4 Entwürfe" || step.State != votes.StepCurrent || step.Verdict != votes.VerdictNone {
 		t.Errorf("this vote's step = %+v", step)
 	}
 	if next := p.Steps[len(p.Steps)-1]; next.Label != "Ständerat" || next.State != votes.StepNext {

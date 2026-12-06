@@ -131,9 +131,30 @@ type ProcessStep struct {
 	// Ablehnung"). Optional.
 	Detail string
 	State  StepState
+	// Verdict is what this vote decided, on a StepCurrent step: the business
+	// goes on whichever way it went (a Gesamtabstimmung rejected as first
+	// chamber still goes to the Ständerat), so the state alone does not say.
+	// Unset claims nothing, and a card draws no tick for it.
+	Verdict StepVerdict
 	// Skipped is how many steps a StepSkipped placeholder stands for.
 	Skipped int
 }
+
+// StepVerdict is the decision a vote's own step records where the business
+// carries on after it.
+type StepVerdict int
+
+const (
+	// VerdictNone states no decision: several bills voted on together went
+	// different ways, or what Ja meant is not known.
+	VerdictNone StepVerdict = iota
+	// VerdictAdopted is a step the vote adopted: a motion passed, leave
+	// given, a bill adopted in its Gesamtabstimmung.
+	VerdictAdopted
+	// VerdictRejected is a step the vote rejected without ending the
+	// business: a bill rejected in its Gesamtabstimmung as first chamber.
+	VerdictRejected
+)
 
 // StepState is where a step stands relative to the vote a post reports.
 type StepState int

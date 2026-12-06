@@ -236,7 +236,7 @@ func TestStatusCard_ShowsSkippedSteps(t *testing.T) {
 // past this vote, whether or not it says more; one with a next step draws that
 // step instead, and a closed one stops at the vote.
 func TestPendingTail(t *testing.T) {
-	this := votes.ProcessStep{Label: "Nationalrat", Detail: "Annahme in der Gesamtabstimmung", State: votes.StepCurrent}
+	this := votes.ProcessStep{Label: "Nationalrat", Detail: "Annahme in der Gesamtabstimmung", State: votes.StepCurrent, Verdict: votes.VerdictAdopted}
 	pending := &votes.Process{Steps: []votes.ProcessStep{this}, StatusLabel: "Noch nicht endgültig:", Next: "Schlussabstimmung beider Räte steht aus"}
 	unknown := &votes.Process{Steps: []votes.ProcessStep{this}}
 	known := &votes.Process{Steps: []votes.ProcessStep{this, {Label: "In Kommission des Ständerats", State: votes.StepNext}}, Next: "In Kommission des Ständerats"}
@@ -268,6 +268,29 @@ func TestPendingTail(t *testing.T) {
 	for _, c := range carouselCards(group, bg, fonts) {
 		if _, err := renderCard(c, bg, fonts); err != nil {
 			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+}
+
+// This vote's step carries a tick only where the vote adopted what it decided:
+// the business goes on after a rejected Gesamtabstimmung too, so its state
+// alone would tick the 26.041 card whose drafts went both ways.
+func TestStepMarkKind(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		state   votes.StepState
+		verdict votes.StepVerdict
+		want    markKind
+	}{
+		{"step taken", votes.StepDone, votes.VerdictNone, markAccepted},
+		{"adopted, business goes on", votes.StepCurrent, votes.VerdictAdopted, markAccepted},
+		{"rejected, business goes on", votes.StepCurrent, votes.VerdictRejected, markRejected},
+		{"bills went both ways", votes.StepCurrent, votes.VerdictNone, markNone},
+		{"Schlussabstimmung adopted", votes.StepCompleted, votes.VerdictNone, markAccepted},
+		{"business ended", votes.StepEnded, votes.VerdictNone, markRejected},
+	} {
+		if got := stepMarkKind(c.state, c.verdict); got != c.want {
+			t.Errorf("%s: mark = %d, want %d", c.name, got, c.want)
 		}
 	}
 }

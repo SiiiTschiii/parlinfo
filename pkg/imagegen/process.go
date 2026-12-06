@@ -223,9 +223,10 @@ func (f cardFooter) draw(img *image.RGBA, fonts *fontSet, bg color.RGBA) {
 // statusStep is one step as the status card draws it: its label, its detail
 // wrapped to the column, and its state.
 type statusStep struct {
-	label  string
-	detail []string
-	state  votes.StepState
+	label   string
+	detail  []string
+	state   votes.StepState
+	verdict votes.StepVerdict
 }
 
 // stepMarkSize is the diameter of a step's marker, and stepMarkCol the column
@@ -258,7 +259,7 @@ func statusSteps(p *votes.Process, lang votes.Language, fonts *fontSet, maxLines
 		}
 		detail := wrapText(fonts.partyNum, s.Detail, width)
 		detail = ellipsizeLines(fonts.partyNum, detail, width, titleBlockHeight(fonts.partyNum, maxLines))
-		steps[i] = statusStep{label: s.Label, detail: detail, state: s.State}
+		steps[i] = statusStep{label: s.Label, detail: detail, state: s.State, verdict: s.Verdict}
 	}
 	return steps
 }
@@ -491,7 +492,7 @@ func layoutStatusCard(img *image.RGBA, cur *layoutCursor, inset int, group []vot
 				dashed := s.state == votes.StepNext || s.state == votes.StepSkipped || steps[i-1].state == votes.StepSkipped
 				drawStepConnector(img, markX+stepMarkSize/2, prevMarkBottom+stepMarkHalo+4, markY-stepMarkHalo-4, dashed, bg)
 			}
-			drawStepMark(img, markX, markY, s.state, bg)
+			drawStepMark(img, markX, markY, s.state, s.verdict, bg)
 			if s.state == votes.StepSkipped {
 				drawTrackedText(img, fonts.partyNum, textX, base, s.label, 0, blend(bg, 0xB0))
 			} else {
@@ -536,9 +537,10 @@ func drawStepConnector(img *image.RGBA, x, y1, y2 int, dashed bool, bg color.RGB
 
 // drawStepMark draws a step's marker: a white disc with a check for a step
 // taken, and a dashed ring for a step to come. The step this vote took is a
-// step taken too, so it gets the same disc — with a cross where it ended the
-// business — and a ring around it, which is what marks it as this post's vote.
-func drawStepMark(img *image.RGBA, x, y int, state votes.StepState, bg color.RGBA) {
+// step taken too, so it gets the same disc and a ring around it, which is what
+// marks it as this post's vote; inside, the stroke stepMarkKind picks, which is
+// a tick only where the vote adopted what it decided.
+func drawStepMark(img *image.RGBA, x, y int, state votes.StepState, verdict votes.StepVerdict, bg color.RGBA) {
 	white := color.RGBA{0xFF, 0xFF, 0xFF, 0xFF}
 	size := stepMarkSize
 	switch state {
@@ -554,11 +556,7 @@ func drawStepMark(img *image.RGBA, x, y int, state votes.StepState, bg color.RGB
 		disc := circleMask(size, 0, 0)
 		drawMask(img, disc, x+shadowOff, y+shadowOff, darken(bg))
 		drawMask(img, disc, x, y, white)
-		kind := markAccepted
-		if state == votes.StepEnded {
-			kind = markRejected
-		}
-		drawMask(img, strokeMask(kind, size), x, y, bg)
+		drawMask(img, strokeMask(stepMarkKind(state, verdict), size), x, y, bg)
 	case votes.StepNext:
 		drawMask(img, circleMask(size, 0.09, 0, 12), x, y, blend(bg, 0x99))
 	case votes.StepSkipped:
@@ -571,6 +569,27 @@ func drawStepMark(img *image.RGBA, x, y int, state votes.StepState, bg color.RGB
 }
 
 // drawInfoMark draws an ⓘ, a ring with an i in it, at x, y.
+// stepMarkKind is the stroke inside a taken step's disc: a tick for a step
+// taken, a cross for the vote that ended the business, and for this vote's
+// step where the business goes on, its verdict: rejected in a Gesamtabstimmung
+// as first chamber is a cross although the Ständerat follows, and bills that
+// went both ways get no stroke, the ring alone marking the step.
+func stepMarkKind(state votes.StepState, verdict votes.StepVerdict) markKind {
+	switch state {
+	case votes.StepDone, votes.StepCompleted:
+		return markAccepted
+	case votes.StepEnded:
+		return markRejected
+	}
+	switch verdict {
+	case votes.VerdictAdopted:
+		return markAccepted
+	case votes.VerdictRejected:
+		return markRejected
+	}
+	return markNone
+}
+
 func drawInfoMark(img *image.RGBA, x, y int, c color.RGBA) {
 	drawMask(img, circleMask(infoMarkSize, 0.09, 0), x, y, c)
 	dot := infoMarkSize / 6
