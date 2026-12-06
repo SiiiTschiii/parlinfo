@@ -48,6 +48,28 @@ func newTestClient(t *testing.T) (*Client, *[]string) {
 		switch r.URL.Path {
 		case "/Vote":
 			name = "votes.json"
+			switch f := r.URL.Query().Get("$filter"); {
+			case strings.Contains(f, "BusinessNumber eq 1 "):
+				// The day's Ordnungsanträge on 00.000: Marti's, to repeat
+				// a vote on 25.059, adopted (see /Voting/$count).
+				_, _ = w.Write([]byte(`{"d":{"results":[{"ID":38738,"Subject":"Motion d'ordre Marti Samira (répéter le vote sur l'objet 25. 059)","VoteEnd":"/Date(1790933598040)/"}]}}`))
+				return
+			case strings.Contains(f, "VoteEnd ge datetime"):
+				// None filed on the business itself.
+				_, _ = w.Write([]byte(`{"d":{"results":[]}}`))
+				return
+			}
+		case "/Voting/$count":
+			// Marti's Ordnungsantrag, 38738, carried 196:0.
+			n := "0"
+			if f := r.URL.Query().Get("$filter"); strings.Contains(f, "IdVote eq 38738 ") {
+				n = "0"
+				if strings.Contains(f, "Decision eq 1") {
+					n = "196"
+				}
+			}
+			_, _ = w.Write([]byte(n))
+			return
 		case "/Vote/$count":
 			// Only the Pelzinitiative's business has a second bill. Asked for
 			// all its votes, it has 31; 26.033 has only the one fetched.
@@ -274,8 +296,10 @@ func TestGroupByAffair_LabelsBillsAndUnusualMeanings(t *testing.T) {
 		// to reject the initiative, so its Ja is spelled out.
 		"38953": "Schlussabstimmung: Bundesbeschluss über die Volksinitiative «Ja zum Importverbot für tierquälerisch erzeugte Pelzprodukte (Pelz-Initiative)» (Ja: Adopter le projet (recommandation de rejeter l'initiative))", //nolint:misspell // French, as the service serves it
 		"38954": "Schlussabstimmung: Tierschutzgesetz (TSchG)",
-		// The service gives this one no bill.
-		"38971": "Schlussabstimmung",
+		// The service gives this one no bill. It is the decree's vote,
+		// repeated after Marti's Ordnungsantrag on 00.000, and takes the
+		// decree's bill from it.
+		"38971": "Schlussabstimmung: Bundesbeschluss über die Volksinitiative «Ja zum Importverbot für tierquälerisch erzeugte Pelzprodukte (Pelz-Initiative)» (Wiederholung)",
 		// A single-bill business does not repeat its title as a bill.
 		"38963": "Schlussabstimmung",
 	}
@@ -505,10 +529,11 @@ func TestFetchRecent_AsksForTheJurisdictionsLanguage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The search for a repeated vote reads the German wording on purpose;
-		// see Client.markRepeats.
+		// The search for a repeated vote, and the count of the Ordnungsantrag
+		// it finds, read the German wording on purpose; see
+		// Client.repeatOrders.
 		f := q.Get("$filter")
-		if strings.Contains(f, "substringof('wiederhol'") {
+		if strings.Contains(f, "VoteEnd ge datetime") || strings.Contains(f, "IdVote eq 38738 ") {
 			continue
 		}
 		if f != "" && !strings.Contains(f, "Language eq 'IT'") {

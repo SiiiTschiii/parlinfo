@@ -24,6 +24,15 @@ import (
 // twice with the same meanings, and the vote between was recorded with
 // neither a business nor a subject; nothing in the service says the second
 // replaced the first.
+//
+// An Ordnungsantrag is also filed on the placeholder business 00.000, in
+// French, naming the business in its subject: "Motion d'ordre Marti Samira
+// (répéter le vote sur l'objet 25. 059)" on 02.10.2026. The vote it repeated
+// there, 38971, was recorded with no bill, so it is not alike any vote; it is
+// paired with the earlier vote of the same subject its members voted most
+// like — the Pelz-Initiative's decree, 163 of 200 members the same, against
+// 75 for the counter-proposal's law — and takes that vote's bill. Where no
+// earlier vote stands out that clearly, nothing is paired.
 
 // repeatOrderDTO is a vote on an Ordnungsantrag, as far as markRepeats reads it.
 type repeatOrderDTO struct {
@@ -36,75 +45,239 @@ type repeatOrderDTO struct {
 // in the forms the service holds: "Wiederholen der Gesamtabstimmung",
 // "Wiederholung der Abstimmung", "Abstimmung … wiederholen".
 func isRepeatOrder(subject string) bool {
-	return strings.Contains(strings.ToLower(subject), "wiederhol")
+	s := strings.ToLower(subject)
+	return strings.Contains(s, "wiederhol") || strings.Contains(s, "répét") || strings.Contains(s, "ripet")
+}
+
+// businessOrderNumber is the placeholder business the service files an
+// Ordnungsantrag on when it does not file it on the business it concerns:
+// 00.000, BusinessNumber 1.
+const businessOrderNumber = 1
+
+// namesBusiness reports whether an Ordnungsantrag's subject names the
+// business, as "25.059" or, typed by hand, "25. 059".
+func namesBusiness(subject, number string) bool {
+	return number != "" && strings.Contains(strings.Join(strings.Fields(subject), ""), number)
+}
+
+// Agreement a repetition without a bill must reach with the vote it is paired
+// with, as the share of members who voted the same in both: at least
+// minRepeatAgreement, and minRepeatMargin above any other candidate.
+const (
+	minRepeatAgreement = 0.6
+	minRepeatMargin    = 0.25
+)
+
+// agreement is the share of members of b who voted as they did in a, of those
+// who took part in both by name.
+func agreement(a, b votes.Vote) float64 {
+	choice := make(map[string]string, len(a.MemberVotes))
+	for _, m := range a.MemberVotes {
+		choice[m.Name] = m.Choice
+	}
+	var both, same int
+	for _, m := range b.MemberVotes {
+		if c, ok := choice[m.Name]; ok {
+			both++
+			if c == m.Choice {
+				same++
+			}
+		}
+	}
+	if both == 0 {
+		return 0
+	}
+	return float64(same) / float64(both)
 }
 
 // markRepeats marks, in a group, each vote that a later vote alike replaced
 // after an Ordnungsantrag to repeat it, and the vote that replaced it. Votes
-// are alike when they share subject, bill and both meanings; only consecutive
-// ones pair, so an order between the second and third of three votes alike
-// replaces the second alone.
+// are alike when they share subject, bill number and title, and both
+// meanings; only consecutive ones pair, so an order between the second and
+// third of three votes alike replaces the second alone. A vote without a bill
+// is paired as the comment at the top describes.
 //
-// A group without two votes alike costs no request.
+// A group with neither two votes alike nor a vote without a bill after one
+// with costs no request.
 func (c *Client) markRepeats(group []votes.Vote) error {
-	alike := func(i, j int) bool {
-		a, b := c.labels[group[i].SourceID], c.labels[group[j].SourceID]
-		return a.subject != "" && a.subject == b.subject && a.billNumber == b.billNumber &&
-			a.meaningYes == b.meaningYes && a.meaningNo == b.meaningNo
-	}
 	order := make([]int, len(group))
 	for i := range order {
 		order[i] = i
 	}
 	sort.SliceStable(order, func(a, b int) bool { return group[order[a]].Date.Before(group[order[b]].Date) })
 
-	type pair struct{ first, second int }
-	var pairs []pair
+	pairs, loose := c.alikePairs(group, order), c.unnamedVotes(group, order)
+	if len(pairs) == 0 && len(loose) == 0 {
+		return nil
+	}
+	orders, err := c.repeatOrders(group)
+	if err != nil {
+		return err
+	}
+	r := repeats{c: c, group: group, orders: orders}
+	for _, p := range pairs {
+		ok, err := r.between(p[0], p[1])
+		if err != nil {
+			return err
+		}
+		if ok {
+			r.mark(p[0], p[1])
+		}
+	}
+	for _, j := range loose {
+		if err := r.pairUnnamed(order, j); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// alikePairs are the group's votes, by index, each with the next vote alike
+// after it.
+func (c *Client) alikePairs(group []votes.Vote, order []int) [][2]int {
+	alike := func(i, j int) bool {
+		a, b := c.labels[group[i].SourceID], c.labels[group[j].SourceID]
+		return a.subject != "" && a.subject == b.subject && a.billNumber == b.billNumber && a.bill == b.bill &&
+			a.meaningYes == b.meaningYes && a.meaningNo == b.meaningNo
+	}
+	var pairs [][2]int
 	for a, i := range order {
 		for _, j := range order[a+1:] {
 			if alike(i, j) && group[j].Date.After(group[i].Date) {
-				pairs = append(pairs, pair{i, j})
+				pairs = append(pairs, [2]int{i, j})
 				break
 			}
 		}
 	}
-	if len(pairs) == 0 {
-		return nil
-	}
+	return pairs
+}
 
-	// Asked in German whatever the jurisdiction's language: isRepeatOrder
-	// reads the German wording of the Ordnungsantrag, and a vote's ID is the
-	// same in every language.
-	var orders []repeatOrderDTO
-	day := group[0].Date.Format("2006-01-02")
-	if err := c.get("/Vote", query{
-		"$filter": fmt.Sprintf("Language eq 'DE' and BusinessNumber eq %s and substringof('wiederhol',tolower(Subject)) eq true", group[0].Affair.ID),
-		"$select": "ID,Subject,VoteEnd",
-	}, &orders); err != nil {
-		return fmt.Errorf("parlamentch: business %s: reading its Ordnungsanträge: %w", group[0].Affair.Number, err)
-	}
-	for _, p := range pairs {
-		first, second := group[p.first].Date, group[p.second].Date
-		for _, o := range orders {
-			at := parseODataDate(o.VoteEnd)
-			if !isRepeatOrder(deref(o.Subject)) || at.Format("2006-01-02") != day ||
-				!at.After(first) || !at.Before(second) {
-				continue
-			}
-			adopted, err := c.adopted(o.ID)
-			if err != nil {
-				return fmt.Errorf("parlamentch: business %s: reading Ordnungsantrag %d: %w", group[0].Affair.Number, o.ID, err)
-			}
-			if !adopted {
-				continue
-			}
-			a, b := c.labels[group[p.first].SourceID], c.labels[group[p.second].SourceID]
-			a.repeated, b.repeat = true, true
-			c.labels[group[p.first].SourceID], c.labels[group[p.second].SourceID] = a, b
-			break
+// unnamedVotes are the group's votes recorded with no bill after a vote of
+// their subject that names one: each may repeat any such vote, and which, the
+// members' votes decide (repeats.pairUnnamed).
+func (c *Client) unnamedVotes(group []votes.Vote, order []int) []int {
+	var out []int
+	for _, j := range order {
+		if l := c.labels[group[j].SourceID]; l.subject != "" && l.billNumber <= 0 && len(c.namedBefore(group, order, j)) > 0 {
+			out = append(out, j)
 		}
 	}
+	return out
+}
+
+// namedBefore are the votes of j's subject before it that name a bill and
+// were not replaced themselves.
+func (c *Client) namedBefore(group []votes.Vote, order []int, j int) []int {
+	l := c.labels[group[j].SourceID]
+	var out []int
+	for _, i := range order {
+		k := c.labels[group[i].SourceID]
+		if i != j && k.subject == l.subject && k.billNumber > 0 && !k.repeated && group[i].Date.Before(group[j].Date) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// repeats marks the repetitions in one group against the day's
+// Ordnungsanträge.
+type repeats struct {
+	c      *Client
+	group  []votes.Vote
+	orders []repeatOrderDTO
+}
+
+// between reports whether an adopted Ordnungsantrag to repeat a vote was
+// taken between votes first and second.
+func (r repeats) between(first, second int) (bool, error) {
+	from, to := r.group[first].Date, r.group[second].Date
+	for _, o := range r.orders {
+		if at := parseODataDate(o.VoteEnd); !at.After(from) || !at.Before(to) {
+			continue
+		}
+		adopted, err := r.c.adopted(o.ID)
+		if err != nil {
+			return false, fmt.Errorf("parlamentch: business %s: reading Ordnungsantrag %d: %w", r.group[0].Affair.Number, o.ID, err)
+		}
+		if adopted {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// mark records that second replaced first, giving second first's bill where
+// the service recorded it without one.
+func (r repeats) mark(first, second int) {
+	a, b := r.c.labels[r.group[first].SourceID], r.c.labels[r.group[second].SourceID]
+	a.repeated, b.repeat = true, true
+	if b.billNumber <= 0 {
+		b.billNumber, b.bill = a.billNumber, a.bill
+	}
+	r.c.labels[r.group[first].SourceID], r.c.labels[r.group[second].SourceID] = a, b
+}
+
+// pairUnnamed pairs vote j, recorded without a bill, with the earlier vote of
+// its subject an adopted Ordnungsantrag separates it from and its members
+// voted most like, where that one stands out clearly enough; see
+// minRepeatAgreement.
+func (r repeats) pairUnnamed(order []int, j int) error {
+	best, bestScore, second := -1, 0.0, 0.0
+	for _, i := range r.c.namedBefore(r.group, order, j) {
+		ok, err := r.between(i, j)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		switch score := agreement(r.group[i], r.group[j]); {
+		case score > bestScore:
+			best, bestScore, second = i, score, bestScore
+		case score > second:
+			second = score
+		}
+	}
+	if best >= 0 && bestScore >= minRepeatAgreement && bestScore-second >= minRepeatMargin {
+		r.mark(best, j)
+	}
 	return nil
+}
+
+// repeatOrders are the Ordnungsanträge to repeat a vote of the group's
+// business on its day: those filed on the business, and those filed on 00.000
+// that name it.
+func (c *Client) repeatOrders(group []votes.Vote) ([]repeatOrderDTO, error) {
+	day := group[0].Date.Format("2006-01-02")
+	next := group[0].Date.AddDate(0, 0, 1).Format("2006-01-02")
+	var own, placeholder []repeatOrderDTO
+	// Asked in German whatever the jurisdiction's language: a vote's ID is
+	// the same in every language, and its subject is typed once, in whichever
+	// language the member moved it.
+	if err := c.get("/Vote", query{
+		"$filter": fmt.Sprintf("Language eq 'DE' and BusinessNumber eq %s and VoteEnd ge datetime'%sT00:00:00' and VoteEnd lt datetime'%sT00:00:00'", group[0].Affair.ID, day, next),
+		"$select": "ID,Subject,VoteEnd",
+	}, &own); err != nil {
+		return nil, fmt.Errorf("parlamentch: business %s: reading its Ordnungsanträge: %w", group[0].Affair.Number, err)
+	}
+	if err := c.get("/Vote", query{
+		"$filter": fmt.Sprintf("Language eq 'DE' and BusinessNumber eq %d and VoteEnd ge datetime'%sT00:00:00' and VoteEnd lt datetime'%sT00:00:00'", businessOrderNumber, day, next),
+		"$select": "ID,Subject,VoteEnd",
+	}, &placeholder); err != nil {
+		return nil, fmt.Errorf("parlamentch: business %s: reading the day's Ordnungsanträge: %w", group[0].Affair.Number, err)
+	}
+	var out []repeatOrderDTO
+	for _, o := range own {
+		if isRepeatOrder(deref(o.Subject)) {
+			out = append(out, o)
+		}
+	}
+	for _, o := range placeholder {
+		if isRepeatOrder(deref(o.Subject)) && namesBusiness(deref(o.Subject), group[0].Affair.Number) {
+			out = append(out, o)
+		}
+	}
+	return out, nil
 }
 
 // adopted reports whether a vote had more Ja than Nein, counted from its

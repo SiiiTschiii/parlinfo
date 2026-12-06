@@ -27,7 +27,10 @@ func repeatServer(t *testing.T, at time.Time, ja, nein string) *Client {
 			_, _ = rw.Write([]byte(ja))
 		case r.URL.Path == "/Voting/$count" && strings.Contains(filter, "Decision eq 2"):
 			_, _ = rw.Write([]byte(nein))
-		case r.URL.Path == "/Vote" && strings.Contains(filter, "wiederhol"):
+		case r.URL.Path == "/Vote" && strings.Contains(filter, "BusinessNumber eq 1 "):
+			// Nothing filed on 00.000 that day.
+			_, _ = rw.Write([]byte(`{"d":{"results":[]}}`))
+		case r.URL.Path == "/Vote":
 			_, _ = rw.Write([]byte(orders))
 		default:
 			http.NotFound(rw, r)
@@ -114,5 +117,74 @@ func TestMarkRepeats_NoOrder(t *testing.T) {
 	}
 	if got := standingIDs(c, g); got != "a,b" {
 		t.Errorf("standing = %s, want both", got)
+	}
+}
+
+// A repetition recorded without a bill pairs with the earlier vote its
+// members voted most like, and only where that one stands out: two
+// candidates the members voted alike in leave both as they are.
+func TestMarkRepeats_UnnamedBill(t *testing.T) {
+	members := func(choices string) []votes.MemberVote {
+		var m []votes.MemberVote
+		for i, ch := range choices {
+			choice := "Ja"
+			if ch == 'n' {
+				choice = "Nein"
+			}
+			m = append(m, votes.MemberVote{Name: strconv.Itoa(i), Choice: choice})
+		}
+		return m
+	}
+	group := func(c *Client, first, second, repeat string) []votes.Vote {
+		g := []votes.Vote{
+			{SourceID: "a", Date: swiss(2025, 9, 8, 16, 50), MemberVotes: members(first)},
+			{SourceID: "b", Date: swiss(2025, 9, 8, 16, 52), MemberVotes: members(second)},
+			{SourceID: "c", Date: swiss(2025, 9, 8, 16, 59), MemberVotes: members(repeat)},
+		}
+		for i := range g {
+			g[i].Subtitle, g[i].Affair = "Schlussabstimmung", votes.Affair{ID: "20250060", Number: "25.060"}
+			c.labels[g[i].SourceID] = voteLabel{subject: "Vote final", billNumber: int64(i + 1), bill: "Entwurf " + strconv.Itoa(i+1), meaningYes: "Adopter le projet", meaningNo: "Rejeter le projet"}
+		}
+		l := c.labels["c"]
+		l.billNumber, l.bill = 0, ""
+		c.labels["c"] = l
+		return g
+	}
+
+	// The repeat agrees with a on 9 of 10 members, with b on 1.
+	c := repeatServer(t, swiss(2025, 9, 8, 16, 58), "181", "0")
+	g := group(c, "jjjjjnnnnn", "nnnnnjjjjj", "jjjjjnnnnj")
+	if err := c.markRepeats(g); err != nil {
+		t.Fatal(err)
+	}
+	if got := standingIDs(c, g); got != "b,c" {
+		t.Errorf("standing = %s, want the repeat to replace a", got)
+	}
+	if l := c.labels["c"]; l.billNumber != 1 || l.bill != "Entwurf 1" {
+		t.Errorf("repeat took bill %d %q, want a's", l.billNumber, l.bill)
+	}
+
+	// a and b went alike: the members do not say which was repeated.
+	c = repeatServer(t, swiss(2025, 9, 8, 16, 58), "181", "0")
+	g = group(c, "jjjjjnnnnn", "jjjjjnnnnn", "jjjjjnnnnj")
+	if err := c.markRepeats(g); err != nil {
+		t.Fatal(err)
+	}
+	if got := standingIDs(c, g); got != "a,b,c" {
+		t.Errorf("standing = %s, want all three", got)
+	}
+}
+
+// An Ordnungsantrag on 00.000 names the business it concerns, typed by hand.
+func TestNamesBusiness(t *testing.T) {
+	for subject, want := range map[string]bool{
+		"Motion d'ordre Marti Samira (répéter le vote sur l'objet 25. 059)":        true,
+		"Ordnungsantrag Glättli (Wiederholung der Abstimmung zum Geschäft 25.059)": true,
+		"Motion d'ordre Nause - répétition du vote sur la motion 25.3326":          false,
+		"Ordnungsantrag Glarner (Wiederholen der Abstimmung bei Art. 8f)":          false,
+	} {
+		if got := namesBusiness(subject, "25.059"); got != want {
+			t.Errorf("namesBusiness(%q) = %v, want %v", subject, got, want)
+		}
 	}
 }
