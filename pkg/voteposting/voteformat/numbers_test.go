@@ -105,14 +105,14 @@ func TestFitNumberedSubVoteLabel(t *testing.T) {
 	label := SubVoteLabel(v, 0, 2)
 	full := NumberedSubVoteLabel(v, 0, 2)
 
-	if got := FitNumberedSubVoteLabel(v, 0, 2, measure(full), measure, truncate); got != full {
+	if got := FitNumberedSubVoteLabel(v, 0, 2, "", measure(full), measure, truncate); got != full {
 		t.Errorf("room for all: %q, want %q", got, full)
 	}
-	got := FitNumberedSubVoteLabel(v, 0, 2, measure(label), measure, truncate)
+	got := FitNumberedSubVoteLabel(v, 0, 2, "", measure(label), measure, truncate)
 	if measure(got) > measure(label) || !strings.HasSuffix(got, "… (n° 33424)") {
 		t.Errorf("room for the label alone: %q, want it cut to %d with the number kept", got, measure(label))
 	}
-	if got := FitNumberedSubVoteLabel(v, 0, 2, measure(label)-1, measure, truncate); got != full {
+	if got := FitNumberedSubVoteLabel(v, 0, 2, "", measure(label)-1, measure, truncate); got != full {
 		t.Errorf("label already too long: %q, want it left whole", got)
 	}
 }

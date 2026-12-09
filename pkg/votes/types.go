@@ -144,12 +144,16 @@ type Vote struct {
 	// Empty when the source has no sitting page.
 	SessionURL string
 
-	// BulletinURL links to the sitting's Bulletin, the parliament's own
-	// summary of what it decided that day. It is filled only where a post
-	// needs the reader to look the outcome up themselves, because the source
-	// serves the document but not its text — see IsWahlgeschaeft.
+	// BulletinURL links to the parliament's own record of the debate the vote
+	// was taken in. For Kanton Zürich it is the sitting's Bulletin, filled
+	// only where a post needs the reader to look the outcome up themselves,
+	// because the source serves the document but not its text — see
+	// IsWahlgeschaeft. For the Nationalrat it is the section of the Amtliches
+	// Bulletin holding the vote, filled for every Gesamt- and
+	// Schlussabstimmung once the Bulletin is out: it shows the decree, the
+	// proposals and the result in words.
 	//
-	// Empty for every other vote, which is nearly all of them.
+	// Empty for every other vote.
 	BulletinURL string
 
 	// Totals. Nil means "not reported", which is distinct from zero.
@@ -174,9 +178,11 @@ type Vote struct {
 	Outcome string
 
 	// Question says what a Ja vote supported, as a post prints it below the
-	// title: "Ja: keine Folge geben". Set where the verdict alone would read as
-	// a contradiction, a ✕ above 128 Ja, because Ja was a proposal to reject.
-	// Empty for every other vote.
+	// title, or below the vote's own label in a group: "Ja: keine Folge
+	// geben". Set where the verdict alone would read as a contradiction, a ✕
+	// above 128 Ja, because Ja was a proposal to reject — or where the counts
+	// were turned round to read for the bill, as the Nationalrat adapter does
+	// when Ja rejected it. Empty for every other vote.
 	Question string
 
 	// Attribution is the "Daten: …" line naming the source, closing the link

@@ -166,6 +166,34 @@ func TestFetchRecent_FiltersOnTheServer(t *testing.T) {
 	}
 }
 
+// A vote held for the Bulletin is fetched until its wait is over, however many
+// newer votes there are. The fake serves the same four votes to both queries,
+// so the second must neither duplicate them nor be skipped.
+func TestFetchRecent_KeepsTheWaitingVotesInView(t *testing.T) {
+	c, requests := newTestClient(t)
+	c.now = func() time.Time { return time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC) }
+
+	vs, err := c.FetchRecent(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vs) != 4 {
+		t.Errorf("got %d votes, want the 4 served, each once", len(vs))
+	}
+	if len(*requests) != 2 {
+		t.Fatalf("sent %d requests, want 2", len(*requests))
+	}
+	filter := firstQueryValue(t, (*requests)[1], "$filter")
+	for _, want := range []string{"VoteEnd gt datetime'2026-12-03T21:00:00'", "startswith(tolower(Subject),'vote final') eq true"} {
+		if !strings.Contains(filter, want) {
+			t.Errorf("filter %q lacks %q", filter, want)
+		}
+	}
+	if strings.Contains(filter, "Subject eq null") {
+		t.Errorf("filter %q fetches filed business, which is never held", filter)
+	}
+}
+
 func TestFetchRecent_MapsTheListing(t *testing.T) {
 	c, _ := newTestClient(t)
 

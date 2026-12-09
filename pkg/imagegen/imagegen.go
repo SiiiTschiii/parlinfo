@@ -1321,6 +1321,15 @@ func layoutWahlgeschaeftCard(img *image.RGBA, cur *layoutCursor, inset int, v *v
 	}
 }
 
+// questionHeight is the space a result card's question lines take, the gap
+// above them included, as layoutResultCard advances through them.
+func questionHeight(fonts *fontSet, lines []string) int {
+	if len(lines) == 0 {
+		return 0
+	}
+	return frac(fonts.regular, 0.2) + len(lines)*lineHeight(fonts.regular)
+}
+
 func layoutResultCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.Vote, bg color.RGBA, fonts *fontSet, idx, total int) {
 	// Heading naming this vote within the group. Without it the cards of a
 	// group whose source publishes no per-vote title are indistinguishable.
@@ -1329,11 +1338,19 @@ func layoutResultCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.Vo
 	if sub := voteformat.CardSubVoteLabel(*v, idx-1, total); sub != "" {
 		maxTextWidth := imgWidth - 2*padding
 		subLines := wrapText(fonts.boldHeading, sub, maxTextWidth)
+		// What Ja supported, where the verdict needs it, set small below the
+		// heading as the combined card sets it below its title.
+		var questionLines []string
+		if q := strings.TrimSpace(v.Question); q != "" {
+			questionLines = wrapText(fonts.regular, q, maxTextWidth)
+		}
 		// Same bargain as the combined card's title: the heading gives way to
 		// the results rather than pushing Fraktionen off the bottom. It keeps
 		// its face — these labels are short enough that shrinking would only
 		// make the common card worse — and is cut with an ellipsis instead.
-		available := titleBudget(inset, resultBottomReserve(fonts, len(fraktionCounts)))
+		// The question line is charged first: it is what makes the verdict
+		// readable, where the heading only names the vote.
+		available := titleBudget(inset, resultBottomReserve(fonts, len(fraktionCounts))) - questionHeight(fonts, questionLines)
 		subLines = ellipsizeLines(fonts.boldHeading, subLines, maxTextWidth, available)
 		for _, line := range subLines {
 			if img != nil {
@@ -1341,6 +1358,15 @@ func layoutResultCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.Vo
 			}
 			cur.advance(fonts.boldHeading)
 			cur.gap(fonts.boldHeading, 0.15)
+		}
+		if len(questionLines) > 0 {
+			cur.gap(fonts.regular, 0.2)
+			for _, line := range questionLines {
+				if img != nil {
+					drawCenteredText(img, fonts.regular, fonts.emojiLarge, cur.baseline(fonts.regular), line, bg)
+				}
+				cur.advance(fonts.regular)
+			}
 		}
 		cur.gap(fonts.boldHeading, 0.5)
 	}
