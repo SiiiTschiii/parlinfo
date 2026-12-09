@@ -30,15 +30,6 @@ We built it because a healthy democracy rests on two things that are easy to los
 - **Participation**: following along without sitting in the public gallery or digging through the parliament's website: the decisions come to the people, not the other way round.
 - **Accountability**: what parliament spends its time on: which motions, postulates and petitions get filed and what becomes of them, visible right where people already are. More of them is not the same as better work.
 
-**🇨🇭 Auf Deutsch**
-
-Ein Civic-Tech-Bot, der parlamentarische Entscheide auf Social Media bringt und die beteiligten Politikerinnen und Politiker markiert, anhand einer manuell gepflegten Zuordnung ihrer Accounts. Das Projekt ist auf Wachstum angelegt: mehr Parlamente, mehr Plattformen.
-
-Wir haben das Projekt ins Leben gerufen, weil eine gesunde Demokratie auf zwei Dingen beruht, die leicht aus dem Blick geraten:
-
-- **Partizipation**: mitverfolgen, ohne auf der Zuschauertribüne zu sitzen oder die Parlamentswebsite zu durchsuchen: Die Entscheide kommen zu den Bürgerinnen und Bürgern, nicht umgekehrt.
-- **Rechenschaft**: worauf das Parlament seine Zeit verwendet: welche Motionen, Postulate und Petitionen eingereicht werden und was aus ihnen wird, sichtbar dort, wo die Menschen ohnehin schon sind. Denn mehr Vorstösse heisst noch nicht bessere Arbeit.
-
 ## Covered Bodies
 
 | Body                         | Data source                                                              | Status  |
