@@ -296,7 +296,16 @@ func render(sections []section, mapper *contacts.Mapper, o options) (string, int
 // at all: a LinkedIn mention is picked from a dropdown while typing, and the
 // profile URL is there to check that the person picked is the one who sits in
 // the chamber.
+//
+// A sitting of one vote gets the vote's own post, see loneVoteBlocks, unless
+// that does not fit: its title and co-signers are not cut, so a post too long
+// for LinkedIn falls back to the one-entry digest, whose subject can be.
 func renderSitting(s sitting, mapper *contacts.Mapper, o options, limit int) (string, int) {
+	if loneVote(s) != nil {
+		if post, comment, tags := loneVoteBlocks(s, mapper, o); chars(post) <= limit {
+			return blocks(post, comment, tags), 0
+		}
+	}
 	post, comment, tags, _ := sittingBlocks(s, mapper, o, 0)
 	cut := 0
 	if chars(post) > limit {
@@ -316,9 +325,15 @@ func renderSitting(s sitting, mapper *contacts.Mapper, o options, limit int) (st
 				s.heading(), n, shortestSubject, limit)
 		}
 	}
+	return blocks(post, comment, tags), cut
+}
+
+// blocks joins a post, its first comment and its tagging list under their
+// markers.
+func blocks(post, comment, tags string) string {
 	return "━━━ Post ━━━\n" + post +
 		"\n━━━ First comment ━━━\n" + comment +
-		"\n━━━ Tag by hand ━━━\n" + tags, cut
+		"\n━━━ Tag by hand ━━━\n" + tags
 }
 
 // entry is one numbered item of a post: a whole business, or the one vote of
@@ -612,11 +627,6 @@ func sittingBlocks(s sitting, mapper *contacts.Mapper, o options, maxSubject int
 		}
 	}
 	if o.Site != "" {
-		every := "Jede Abstimmung"
-		if ps[0].heading != "" {
-			every = "Alle " + plural(len(s.Groups), "Geschäft", "Geschäfte")
-		}
-		fmt.Fprintf(&p, "\n%s einzeln, auf dem Social-Media-Kanal nach Wahl: Link im ersten Kommentar.\n", every)
 		fmt.Fprintf(&c, "Alle Abstimmungen einzeln: %s\n", o.Site)
 	}
 	// The credit travels with the links: two sources' terms require it, and
@@ -631,6 +641,61 @@ func sittingBlocks(s sitting, mapper *contacts.Mapper, o options, maxSubject int
 		t.WriteString("Nobody named in these votes has a verified LinkedIn profile on file.\n")
 	}
 	return p.String(), c.String(), t.String(), cut
+}
+
+// loneVote is the group of a sitting that held a single vote, and nil for any
+// other sitting. An election is never one: its roll call is not a vote.
+func loneVote(s sitting) []votes.Vote {
+	if len(s.Groups) != 1 || len(s.Groups[0]) != 1 || votes.IsWahlgeschaeftGroup(s.Groups[0]) {
+		return nil
+	}
+	return s.Groups[0]
+}
+
+// loneVoteBlocks renders a sitting of one vote with the sitting's heading and
+// count, like every digest, so a reader sees the post covers the whole day;
+// below them comes the vote as the other platforms post it: the long-form body
+// the Facebook post and the Instagram caption carry, with its Fraktion
+// breakdown and the business's next step. A numbered list of one entry would
+// say less than the vote's own post.
+//
+// The body's own headline ("Nationalrat | Abstimmung vom …") is left out: the
+// sitting's heading already names the body and the day.
+//
+// The vote's source links go in the first comment, labelled as on Facebook,
+// for the reason renderSitting keeps every link out of the post.
+func loneVoteBlocks(s sitting, mapper *contacts.Mapper, o options) (post, comment, tags string) {
+	g := s.Groups[0]
+	body := voteformat.LongFormBody(g, voteformat.Tags{})
+	body = strings.TrimPrefix(body, "🗳️ "+voteformat.PostHeadline(g)+"\n\n")
+	post = fmt.Sprintf("🗳️ %s\n\n%s\n\n", s.heading(), statsLine(s.Groups)) +
+		strings.TrimRight(body, "\n") + "\n"
+	if next := voteformat.NextStepLine(g); next != "" {
+		post += "\n" + next + "\n"
+	}
+
+	var c strings.Builder
+	links := voteformat.GroupLinks(g)
+	for _, l := range links {
+		c.WriteString(l.Line(len(links) > 1) + "\n")
+	}
+	if o.Site != "" {
+		fmt.Fprintf(&c, "Alle Abstimmungen einzeln: %s\n", o.Site)
+	}
+	if a := g[0].Attribution; a != "" {
+		c.WriteString(a + "\n")
+	}
+
+	var t strings.Builder
+	if mapper != nil {
+		for _, m := range mapper.Mentions(groupSubject(g), "linkedin") {
+			fmt.Fprintf(&t, "%s: %s\n", m.Name, strings.Join(m.URLs, ", "))
+		}
+	}
+	if t.Len() == 0 {
+		t.WriteString("Nobody named in this vote has a verified LinkedIn profile on file.\n")
+	}
+	return post, c.String(), t.String()
 }
 
 // highlightEntry is one highlighted vote: its result, the business, and which
