@@ -39,9 +39,46 @@ contacts:
       - url: https://x.com/AndreaCaroniAR
         verified: true
   - name: Andrea Gmür-Schönenberger
+    searched: "2026-12-01"
+    facebook:
+      - url: https://www.facebook.com/andrea.gmurschonenberger
+        verified: true
+    instagram:
+      - url: https://www.instagram.com/andrea.gmuer/
+        verified: true
+    linkedin:
+      - url: https://www.linkedin.com/in/andrea-gm%C3%BCr-1a4ba6210/
+        verified: true
+    x:
+      - url: https://x.com/AGmur
+        verified: true
   - name: Baptiste Hurni
+    searched: "2026-12-01"
+    bluesky:
+      - url: https://bsky.app/profile/baptistehurni.bsky.social
+        verified: true
+    facebook:
+      - url: https://www.facebook.com/hurnibaptiste/
+        verified: true
+    instagram:
+      - url: https://www.instagram.com/baptiste_hurni/
+        verified: true
   - name: Beat Rieder
+    searched: "2026-12-01"
+    facebook:
+      - url: https://www.facebook.com/beatrieder63/
+        verified: true
+    instagram:
+      - url: https://www.instagram.com/beat_rieder_/
+        verified: true
   - name: Benedikt Würth
+    searched: "2026-12-01"
+    facebook:
+      - url: https://www.facebook.com/p/Beni-W%C3%BCrth-St%C3%A4nderat-100063885333374/
+        verified: true
+    x:
+      - url: https://x.com/beniwuerth
+        verified: true
   - name: Benjamin Mühlemann
     facebook:
       - url: https://www.facebook.com/muehlemann.benjamin
@@ -56,6 +93,10 @@ contacts:
       - url: https://x.com/bmuehlemann
         verified: true
   - name: Brigitte Häberli-Koller
+    searched: "2026-12-01"
+    x:
+      - url: https://x.com/B_Haeberli
+        verified: true
   - name: Carlo Sommaruga
     facebook:
       - url: https://www.facebook.com/carlo.sommaruga

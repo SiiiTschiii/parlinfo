@@ -166,7 +166,18 @@ contacts:
   - name: Beatrice Derrer
     searched: "2026-10-11"
   - name: Benjamin Krähenmann
+    searched: "2026-12-01"
+    bluesky:
+      - url: https://bsky.app/profile/bkraehenmann.bsky.social
+        verified: true
+    linkedin:
+      - url: https://www.linkedin.com/in/benjamin-kr%C3%A4henmann-601032211/
+        verified: true
   - name: Benjamin Walder
+    searched: "2026-12-01"
+    x:
+      - url: https://x.com/WalderBenjamin
+        verified: true
   - name: Benno Scherrer
     facebook:
       - url: https://www.facebook.com/BennoScherrerGLP/
@@ -182,6 +193,7 @@ contacts:
       - url: https://www.linkedin.com/in/bernhard-im-oberdorf-146031214/
         verified: true
   - name: Birgit Tognella-Geertsen
+    searched: "2026-12-01"
   - name: Brigitte Röösli
     facebook:
       - url: https://www.facebook.com/brigitte.roeoesli/
@@ -196,16 +208,7 @@ contacts:
       - url: https://twitter.com/brigitteroosli
         verified: true
   - name: Carmen Marty Fässler
-  - name: Chantal Galladé
-    instagram:
-      - url: https://www.instagram.com/chantalgallade/
-        verified: true
-    linkedin:
-      - url: https://ch.linkedin.com/in/chantal-gallad%C3%A9-0a2271189
-        verified: true
-    x:
-      - url: https://x.com/chantalgallade
-        verified: true
+    searched: "2026-12-01"
   - name: Christa Stünzi
     instagram:
       - url: https://www.instagram.com/cstuenzi/
@@ -244,6 +247,7 @@ contacts:
       - url: https://x.com/christophfischb
         verified: true
   - name: Christoph Marty
+    searched: "2026-12-01"
   - name: Claudia Bodmer-Furrer
   - name: Claudia Frei
   - name: Claudia Hollenstein
@@ -672,6 +676,7 @@ contacts:
       - url: https://www.linkedin.com/in/nicole-wyss-g%C3%B6bel-11623458/
         verified: true
   - name: Nora Ernst
+    searched: "2026-11-01"
     facebook:
       - url: https://www.facebook.com/profile.php?id=100088117307716
         verified: true
@@ -681,7 +686,6 @@ contacts:
     linkedin:
       - url: https://www.linkedin.com/in/nora-ernst-aa348b9a
         verified: true
-    searched: "2026-11-01"
   - name: Patricia Bernet
     facebook:
       - url: https://www.facebook.com/patricia.bernet.56
