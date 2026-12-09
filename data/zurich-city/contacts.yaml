@@ -926,12 +926,7 @@ contacts:
     searched: "2026-12-01"
     linkedin:
       - url: https://www.linkedin.com/in/sandro-g%C3%A4hler-432695150/
-        verified: false
-        confidence: medium
-    x:
-      - url: https://x.com/SandroGaehler
-        verified: false
-        confidence: medium
+        verified: true
   - name: Sarah Dähler
     instagram:
       - url: https://www.instagram.com/sarah__daehler/

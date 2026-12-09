@@ -42,54 +42,43 @@ contacts:
     searched: "2026-12-01"
     facebook:
       - url: https://www.facebook.com/andrea.gmurschonenberger
-        verified: false
-        confidence: medium
+        verified: true
     instagram:
       - url: https://www.instagram.com/andrea.gmuer/
-        verified: false
-        confidence: high
+        verified: true
     linkedin:
       - url: https://www.linkedin.com/in/andrea-gm%C3%BCr-1a4ba6210/
-        verified: false
-        confidence: high
+        verified: true
     x:
       - url: https://x.com/AGmur
-        verified: false
-        confidence: high
+        verified: true
   - name: Baptiste Hurni
     searched: "2026-12-01"
     bluesky:
       - url: https://bsky.app/profile/baptistehurni.bsky.social
-        verified: false
-        confidence: high
+        verified: true
     facebook:
       - url: https://www.facebook.com/hurnibaptiste/
-        verified: false
-        confidence: medium
+        verified: true
     instagram:
       - url: https://www.instagram.com/baptiste_hurni/
-        verified: false
-        confidence: high
+        verified: true
   - name: Beat Rieder
     searched: "2026-12-01"
     facebook:
       - url: https://www.facebook.com/beatrieder63/
-        verified: false
-        confidence: high
+        verified: true
     instagram:
       - url: https://www.instagram.com/beat_rieder_/
-        verified: false
-        confidence: high
+        verified: true
   - name: Benedikt Würth
     searched: "2026-12-01"
     facebook:
       - url: https://www.facebook.com/p/Beni-W%C3%BCrth-St%C3%A4nderat-100063885333374/
-        verified: false
-        confidence: high
+        verified: true
     x:
       - url: https://x.com/beniwuerth
-        verified: false
-        confidence: high
+        verified: true
   - name: Benjamin Mühlemann
     facebook:
       - url: https://www.facebook.com/muehlemann.benjamin
@@ -107,8 +96,7 @@ contacts:
     searched: "2026-12-01"
     x:
       - url: https://x.com/B_Haeberli
-        verified: false
-        confidence: high
+        verified: true
   - name: Carlo Sommaruga
     facebook:
       - url: https://www.facebook.com/carlo.sommaruga

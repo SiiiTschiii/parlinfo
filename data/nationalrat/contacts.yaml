@@ -62,8 +62,7 @@ contacts:
     searched: "2026-12-01"
     linkedin:
       - url: https://www.linkedin.com/in/andreas-michael-meier-993111231/
-        verified: false
-        confidence: medium
+        verified: true
   - name: Andri Silberschmidt
     facebook:
       - url: https://www.facebook.com/andrisilberschmidt
@@ -136,8 +135,7 @@ contacts:
     searched: "2026-12-01"
     linkedin:
       - url: https://www.linkedin.com/in/beat-walti-zh/
-        verified: false
-        confidence: high
+        verified: true
   - name: Benjamin Fischer
     facebook:
       - url: https://www.facebook.com/benjamin.fischer.svp
@@ -189,46 +187,37 @@ contacts:
     searched: "2026-12-01"
     bluesky:
       - url: https://bsky.app/profile/brenda-tuosto.bsky.social
-        verified: false
-        confidence: medium
+        verified: true
     instagram:
       - url: https://www.instagram.com/brenda_tuosto/
-        verified: false
-        confidence: high
+        verified: true
     linkedin:
       - url: https://www.linkedin.com/in/brenda-tuosto-419643109/
-        verified: false
-        confidence: high
+        verified: true
   - name: Brigitte Crottaz
     searched: "2026-12-01"
     x:
       - url: https://x.com/B_Crottaz
-        verified: false
-        confidence: high
+        verified: true
   - name: Bruno Storni
     searched: "2026-12-01"
     bluesky:
       - url: https://bsky.app/profile/brunostorni.bsky.social
-        verified: false
-        confidence: high
+        verified: true
     facebook:
       - url: https://www.facebook.com/brunopaolostorni/
-        verified: false
-        confidence: high
+        verified: true
     x:
       - url: https://x.com/Storni
-        verified: false
-        confidence: high
+        verified: true
   - name: Bruno Walliser
     searched: "2026-12-01"
     facebook:
       - url: https://www.facebook.com/nationalratbrunowalliser/
-        verified: false
-        confidence: high
+        verified: true
     linkedin:
       - url: https://www.linkedin.com/in/bruno-walliser-342b69116/
-        verified: false
-        confidence: high
+        verified: true
   - name: Christian Dandrès
     facebook:
       - url: https://www.facebook.com/dandres.christian
@@ -254,18 +243,15 @@ contacts:
     searched: "2026-12-01"
     linkedin:
       - url: https://www.linkedin.com/in/christian-lohr-03b4542a0/
-        verified: false
-        confidence: high
+        verified: true
     x:
       - url: https://x.com/Ch_Lohr
-        verified: false
-        confidence: high
+        verified: true
   - name: Christian Rathgeb
     searched: "2026-12-01"
     linkedin:
       - url: https://www.linkedin.com/in/christian-rathgeb-cavigelli-a1882722a/
-        verified: false
-        confidence: high
+        verified: true
   - name: Christian Wasserfallen
     facebook:
       - url: https://www.facebook.com/wasserfallen.news

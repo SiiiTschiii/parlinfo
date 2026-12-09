@@ -169,18 +169,15 @@ contacts:
     searched: "2026-12-01"
     bluesky:
       - url: https://bsky.app/profile/bkraehenmann.bsky.social
-        verified: false
-        confidence: high
+        verified: true
     linkedin:
       - url: https://www.linkedin.com/in/benjamin-kr%C3%A4henmann-601032211/
-        verified: false
-        confidence: medium
+        verified: true
   - name: Benjamin Walder
     searched: "2026-12-01"
     x:
       - url: https://x.com/WalderBenjamin
-        verified: false
-        confidence: high
+        verified: true
   - name: Benno Scherrer
     facebook:
       - url: https://www.facebook.com/BennoScherrerGLP/
@@ -197,18 +194,6 @@ contacts:
         verified: true
   - name: Birgit Tognella-Geertsen
     searched: "2026-12-01"
-    facebook:
-      - url: https://www.facebook.com/bitozueri/
-        verified: false
-        confidence: high
-    linkedin:
-      - url: https://www.linkedin.com/in/birgit-tognella-b51bb1346/
-        verified: false
-        confidence: medium
-    x:
-      - url: https://x.com/bitozueri
-        verified: false
-        confidence: medium
   - name: Brigitte Röösli
     facebook:
       - url: https://www.facebook.com/brigitte.roeoesli/
