@@ -1,9 +1,11 @@
 package parlamentch
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -74,6 +76,72 @@ func TestAuthorsOf_AskedOncePerBusiness(t *testing.T) {
 	c.authorsOf(20170523)
 	if len(*requests) != n {
 		t.Errorf("second lookup sent %d more requests, want 0", len(*requests)-n)
+	}
+}
+
+// 25.4910 has a filer and about a hundred co-signers. Asked for in one
+// MemberCouncil filter, the URL grew past what the service accepts and it
+// answered 404 with an HTML page; the members are asked for in batches
+// instead. The stand-in refuses a filter naming more than tooMany members.
+func TestAuthorsOf_ManySignatoriesAreAskedForInBatches(t *testing.T) {
+	const signatories, tooMany = 101, 40
+	idClause := regexp.MustCompile(`ID eq (\d+)`)
+	var memberQueries []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var rows []string
+		switch r.URL.Path {
+		case "/BusinessRole":
+			for id := 1000; id < 1000+signatories; id++ {
+				role := roleCoSigned
+				if id == 1000 {
+					role = roleAuthor
+				}
+				rows = append(rows, fmt.Sprintf(`{"Role":%d,"MemberCouncilNumber":%d}`, role, id))
+			}
+		case "/MemberCouncil":
+			f := r.URL.Query().Get("$filter")
+			memberQueries = append(memberQueries, f)
+			if len(idClause.FindAllString(f, -1)) > tooMany {
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte("<html><body>Not Found</body></html>"))
+				return
+			}
+			for _, m := range idClause.FindAllStringSubmatch(f, -1) {
+				rows = append(rows, fmt.Sprintf(`{"ID":%s,"FirstName":"M","LastName":"N%s","PartyAbbreviation":"SVP"}`, m[1], m[1]))
+			}
+		default:
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"d":{"results":[` + strings.Join(rows, ",") + `]}}`))
+	}))
+	t.Cleanup(srv.Close)
+	c := New(testJurisdiction)
+	c.SetBaseURL(srv.URL)
+	c.retryDelay = 0
+
+	got := c.authorsOf(20254910)
+	if len(got) != signatories {
+		t.Fatalf("%d authors, want %d", len(got), signatories)
+	}
+	if got[0].Name != "M N1000" || got[0].Role != votes.RoleSigned {
+		t.Errorf("first author = %+v, want the filer M N1000", got[0])
+	}
+	seen := map[string]bool{}
+	for _, a := range got {
+		seen[a.Name] = true
+	}
+	if len(seen) != signatories {
+		t.Errorf("%d distinct authors, want %d", len(seen), signatories)
+	}
+	if len(memberQueries) < 2 {
+		t.Errorf("%d MemberCouncil request, want several", len(memberQueries))
+	}
+
+	n := len(memberQueries)
+	c.authorsOf(20254910)
+	if len(memberQueries) != n {
+		t.Errorf("second lookup sent %d more MemberCouncil requests, want 0", len(memberQueries)-n)
 	}
 }
 
