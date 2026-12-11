@@ -78,6 +78,16 @@ func ResultCardIndex(group []votes.Vote, i int) int {
 	return n
 }
 
+// SummaryCardIndex is the carousel index of the card saying what the business
+// asks for or changes: always the second. -1 when the group has none
+// (HasSummaryCard).
+func SummaryCardIndex(group []votes.Vote) int {
+	if !HasSummaryCard(group) {
+		return -1
+	}
+	return 1
+}
+
 // StatusCardIndex is the carousel index of the group's status card: after
 // the first card and the summary card where there is one. -1 when the group
 // has no status card (HasStatusCard).

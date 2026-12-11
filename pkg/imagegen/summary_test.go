@@ -18,7 +18,7 @@ func withSummary(group []votes.Vote, s votes.Summary) []votes.Vote {
 	return out
 }
 
-// The summary card comes second, straight after the result, and pushes the
+// The summary card comes second, straight after the title card, and pushes the
 // status card and the result cards one further down.
 func TestCarouselCards_SummarySecond(t *testing.T) {
 	fonts, err := loadFontSet()
@@ -29,8 +29,11 @@ func TestCarouselCards_SummarySecond(t *testing.T) {
 
 	lone := withSummary(testfixtures.SingleVoteAngenommen(), motion)
 	cards := carouselCards(lone, SelectColor(lone[0].Jurisdiction, lone[0].Affair.Number), fonts)
-	if len(cards) < 2 || cards[1].name != "summary card" {
-		t.Fatalf("lone vote: second card is not the summary: %v", cardNames(cards))
+	if i := SummaryCardIndex(lone); i < 0 || i >= len(cards) || cards[i].name != "summary card" {
+		t.Fatalf("lone vote: SummaryCardIndex = %d, cards %v", i, cardNames(cards))
+	}
+	if got := SummaryCardIndex(testfixtures.SingleVoteAngenommen()); got != -1 {
+		t.Errorf("no summary: SummaryCardIndex = %d, want -1", got)
 	}
 
 	multi := withSummary(testfixtures.MultiVoteGroup(), motion)
