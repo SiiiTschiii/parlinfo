@@ -51,7 +51,7 @@ func FormatVoteThreadWithCards(group []votes.Vote, contactMapper *contacts.Mappe
 	// the text belongs to the member being replaced, not to anyone elected.
 	if votes.IsWahlgeschaeftGroup(group) {
 		posts := buildWahlgeschaeftPosts(group)
-		return posts, platforms.ThreadCards(len(posts), nil, nil, false)
+		return posts, platforms.ThreadCards(len(posts), nil, nil, platforms.NoCard)
 	}
 
 	firstVote := group[0]
@@ -85,7 +85,7 @@ func FormatVoteThreadWithCards(group []votes.Vote, contactMapper *contacts.Mappe
 		}
 	}
 
-	return thread, platforms.ThreadCards(len(thread), voteStarts, imagegen.ResultCardIndices(group), imagegen.HasStatusCard(group))
+	return thread, platforms.ThreadCards(len(thread), voteStarts, imagegen.ResultCardIndices(group), imagegen.StatusCardIndex(group))
 }
 
 // replyEntry is one block of reply text: a link block (link) or a block of

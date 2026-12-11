@@ -63,6 +63,9 @@ func billStatusVote(v votes.Vote, title string) votes.Vote {
 // of its own; its combined card is index 0.
 func ResultCardIndex(group []votes.Vote, i int) int {
 	n := 1
+	if HasSummaryCard(group) {
+		n++
+	}
 	if HasStatusCard(group) {
 		n++
 	}
@@ -73,6 +76,19 @@ func ResultCardIndex(group []votes.Vote, i int) int {
 		}
 	}
 	return n
+}
+
+// StatusCardIndex is the carousel index of the group's status card: after
+// the first card and the summary card where there is one. -1 when the group
+// has no status card (HasStatusCard).
+func StatusCardIndex(group []votes.Vote) int {
+	if !HasStatusCard(group) {
+		return -1
+	}
+	if HasSummaryCard(group) {
+		return 2
+	}
+	return 1
 }
 
 // ResultCardIndices is ResultCardIndex for every vote of a multi-vote group,
@@ -323,7 +339,8 @@ func statusHeading(v votes.Vote, p *votes.Process) string {
 	if kind == "" && p != nil {
 		kind = strings.TrimSpace(p.Kind)
 	}
-	h := strings.TrimSpace(kind + " " + strings.TrimSpace(v.Affair.Number))
+	// The business number is in the corner above, as on every card.
+	h := kind
 	if p != nil && strings.TrimSpace(p.Bill) != "" && h != "" {
 		h += " · " + strings.TrimSpace(p.Bill)
 	}

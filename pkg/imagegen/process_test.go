@@ -186,7 +186,7 @@ func TestProcessCards_PerBill(t *testing.T) {
 	// title, and none of the business's own numbering of its bills.
 	for _, i := range []int{0, 2} {
 		status := cards[ResultCardIndex(group, i)+1]
-		if want := formatProgressBadge(i+1, len(group)); status.corner.badge != want {
+		if want := formatProgressBadge(group[i].Language, i+1, len(group)); status.corner.badge != want {
 			t.Errorf("%s: badge %q, want %q", status.name, status.corner.badge, want)
 		}
 		if label := voteformat.CardSubVoteLabel(group[i], i, len(group)); label == "" || !strings.Contains(status.alt, label) {

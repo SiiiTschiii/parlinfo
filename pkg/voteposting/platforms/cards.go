@@ -14,14 +14,15 @@ const NoCard = -1
 // A lone vote passes no resultCards: its one result card is on the root
 // already.
 //
-// statusCard says the carousel has a status card for the whole group (see
-// imagegen.HasStatusCard), at index 1. It goes on the first reply, which
+// statusCard is the carousel index of the status card for the whole group
+// (imagegen.StatusCardIndex), or NoCard where it has none: 1, or 2 behind the
+// card saying what the business asks for. It goes on the first reply, which
 // opens with the links and the next-step line the card illustrates, provided
 // that reply carries no vote's card already — it never does while the group
 // has links, which every source supplies. Where it would, the status card is
 // left out of the thread rather than displacing a result. A status card for
 // one vote's bill has no post of its own to go on and stays in the carousel.
-func ThreadCards(posts int, voteStarts, resultCards []int, statusCard bool) []int {
+func ThreadCards(posts int, voteStarts, resultCards []int, statusCard int) []int {
 	out := make([]int, posts)
 	for i := range out {
 		out[i] = NoCard
@@ -35,8 +36,8 @@ func ThreadCards(posts int, voteStarts, resultCards []int, statusCard bool) []in
 			out[post] = resultCards[v]
 		}
 	}
-	if statusCard && posts > 1 && out[1] == NoCard {
-		out[1] = 1
+	if statusCard != NoCard && posts > 1 && out[1] == NoCard {
+		out[1] = statusCard
 	}
 	return out
 }

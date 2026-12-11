@@ -57,6 +57,18 @@ type Words struct {
 	StepDone       string // alt text: a step taken before this vote
 	StepThisVote   string // alt text: the step this vote took
 	StepOpen       string // alt text: the step still to come
+
+	// The summary card: what a business asks for or changes (votes.Summary).
+	AsksMotion     string // heading, a motion
+	AsksPostulate  string // heading, a postulate
+	AsksInitiative string // heading, a parliamentary initiative
+	AsksCanton     string // heading, a Standesinitiative
+	Changes        string // heading, a bill or a drafted initiative
+	AskedLabel     string // section label: what a drafted initiative asked for
+	DraftLabel     string // section label: how the draft carries it out
+	SubmittedText  string // source line: the text a business was filed with, as parlament.ch names it
+	FullText       string // footer: where the whole text is
+	VoteOfTotal    string // fmt verbs: a result card's place among the group's votes
 }
 
 // german is the reference: it is what every post said before there were other
@@ -115,6 +127,16 @@ var (
 		StepDone:       "Erledigt",
 		StepThisVote:   "Diese Abstimmung",
 		StepOpen:       "Noch offen",
+		AsksMotion:     "Was verlangt die Motion?",
+		AsksPostulate:  "Was verlangt das Postulat?",
+		AsksInitiative: "Was verlangt die Initiative?",
+		AsksCanton:     "Was verlangt der Kanton?",
+		Changes:        "Was ändert die Vorlage?",
+		AskedLabel:     "Die Initiative verlangte",
+		DraftLabel:     "So wird sie umgesetzt",
+		SubmittedText:  "Eingereichter Text",
+		FullText:       "Ganzer Text auf parlament.ch",
+		VoteOfTotal:    "Abstimmung %d von %d",
 	}
 	french = Words{
 		Accepted:       "Accepté",
@@ -164,6 +186,16 @@ var (
 		StepDone:       "Fait",
 		StepThisVote:   "Ce vote",
 		StepOpen:       "À venir",
+		AsksMotion:     "Que demande la motion ?",
+		AsksPostulate:  "Que demande le postulat ?",
+		AsksInitiative: "Que demande l’initiative ?",
+		AsksCanton:     "Que demande le canton ?",
+		Changes:        "Que change le projet ?",
+		AskedLabel:     "L’initiative demandait",
+		DraftLabel:     "Sa mise en œuvre",
+		SubmittedText:  "Texte déposé",
+		FullText:       "Texte intégral sur parlament.ch",
+		VoteOfTotal:    "Vote %d sur %d",
 	}
 	italian = Words{
 		Accepted:       "Accettato",
@@ -213,6 +245,16 @@ var (
 		StepDone:       "Svolto",
 		StepThisVote:   "Questa votazione",
 		StepOpen:       "Da svolgere",
+		AsksMotion:     "Cosa chiede la mozione?",
+		AsksPostulate:  "Cosa chiede il postulato?",
+		AsksInitiative: "Cosa chiede l’iniziativa?",
+		AsksCanton:     "Cosa chiede il Cantone?",
+		Changes:        "Cosa cambia il progetto?",
+		AskedLabel:     "L’iniziativa chiedeva",
+		DraftLabel:     "Come viene attuata",
+		SubmittedText:  "Testo depositato",
+		FullText:       "Testo integrale su parlament.ch",
+		VoteOfTotal:    "Votazione %d di %d",
 	}
 )
 

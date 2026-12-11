@@ -265,7 +265,8 @@ func TestFitOverview_WrapsLongSubtitleWhenThereIsRoom(t *testing.T) {
 	group := testfixtures.MultiVoteGroup()
 	group[0].Subtitle = strings.Repeat("Bundesbeschluss über die Volksinitiative ", 4)
 
-	_, titleLines, ol, err := fitOverview(group, bandInset(group[0]), imgWidth-2*padding, fonts)
+	tb, ol, err := fitOverview(group, bandInset(group[0]), imgWidth-2*padding, fonts)
+	titleLines := tb.text()
 	if err != nil {
 		t.Fatalf("fitOverview failed: %v", err)
 	}
@@ -293,7 +294,8 @@ func TestFitOverview_CutsSubtitlesBeforeTheTitle(t *testing.T) {
 		group[i].Subtitle = strings.Repeat("Bundesbeschluss über die Volksinitiative ", 25)
 	}
 	group[0].Title = strings.Repeat("Geschäft des Bundesrates zur Pelzinitiative ", 14)
-	_, titleLines, ol, err := fitOverview(group, bandInset(group[0]), imgWidth-2*padding, fonts)
+	tb, ol, err := fitOverview(group, bandInset(group[0]), imgWidth-2*padding, fonts)
+	titleLines := tb.text()
 	if err != nil {
 		t.Fatalf("fitOverview failed: %v", err)
 	}
@@ -313,7 +315,7 @@ func TestCardTitleFully_ReportsDroppedNamesAsNotWhole(t *testing.T) {
 	subject := voteformat.CleanVoteTitle(group[0].Title)
 	width := imgWidth - 2*padding
 
-	_, _, whole, err := cardTitleFully(group, subject, width, 900)
+	_, whole, err := cardTitleFully(group, subject, "", width, 900)
 	if err != nil {
 		t.Fatalf("cardTitleFully failed: %v", err)
 	}
@@ -323,7 +325,8 @@ func TestCardTitleFully_ReportsDroppedNamesAsNotWhole(t *testing.T) {
 
 	// The squeeze TestCardTitleShedsNamesBeforeTheSubject uses: names go, the
 	// subject survives, and that still is not whole.
-	_, lines, whole, err := cardTitleFully(group, subject, width, 100)
+	tb, whole, err := cardTitleFully(group, subject, "", width, 140)
+	lines := tb.text()
 	if err != nil {
 		t.Fatalf("cardTitleFully failed: %v", err)
 	}
@@ -346,7 +349,8 @@ func TestLayoutCombinedCard_AbstimmungsgegenstandPrefix(t *testing.T) {
 	withPrefix := base
 	withPrefix.Subtitle = "Dringlicherklärung"
 	prefixCur := newCursor(0, imgHeight)
-	_, prefixLines, err := layoutCombinedCard(nil, prefixCur, 0, &withPrefix, bg, fonts)
+	tbprefixCur, err := layoutCombinedCard(nil, prefixCur, 0, &withPrefix, bg, fonts)
+	prefixLines := tbprefixCur.text()
 	if err != nil {
 		t.Fatalf("layoutCombinedCard failed: %v", err)
 	}
@@ -360,7 +364,8 @@ func TestLayoutCombinedCard_AbstimmungsgegenstandPrefix(t *testing.T) {
 	withType := withPrefix
 	withType.Type = "Ausgabenbremse"
 	typeCur := newCursor(0, imgHeight)
-	_, typeLines, err := layoutCombinedCard(nil, typeCur, 0, &withType, bg, fonts)
+	tbtypeCur, err := layoutCombinedCard(nil, typeCur, 0, &withType, bg, fonts)
+	typeLines := tbtypeCur.text()
 	if err != nil {
 		t.Fatalf("layoutCombinedCard failed: %v", err)
 	}
@@ -376,7 +381,8 @@ func TestLayoutCombinedCard_AbstimmungsgegenstandPrefix(t *testing.T) {
 	schluss := base
 	schluss.Subtitle = "Schlussabstimmung"
 	schlussCur := newCursor(0, imgHeight)
-	_, schlussLines, err := layoutCombinedCard(nil, schlussCur, 0, &schluss, bg, fonts)
+	tbschlussCur, err := layoutCombinedCard(nil, schlussCur, 0, &schluss, bg, fonts)
+	schlussLines := tbschlussCur.text()
 	if err != nil {
 		t.Fatalf("layoutCombinedCard failed: %v", err)
 	}
@@ -388,7 +394,8 @@ func TestLayoutCombinedCard_AbstimmungsgegenstandPrefix(t *testing.T) {
 	none := base
 	none.Subtitle = ""
 	noneCur := newCursor(0, imgHeight)
-	_, noneLines, err := layoutCombinedCard(nil, noneCur, 0, &none, bg, fonts)
+	tbnoneCur, err := layoutCombinedCard(nil, noneCur, 0, &none, bg, fonts)
+	noneLines := tbnoneCur.text()
 	if err != nil {
 		t.Fatalf("layoutCombinedCard failed: %v", err)
 	}
@@ -457,13 +464,16 @@ func TestFormatSummaryLine_AuswahlVote(t *testing.T) {
 }
 
 func TestFormatProgressBadge(t *testing.T) {
-	if got := formatProgressBadge(2, 3); got != "2/3" {
-		t.Fatalf("expected 2/3, got %q", got)
+	if got := formatProgressBadge(votes.German, 2, 3); got != "Abstimmung 2 von 3" {
+		t.Fatalf("expected Abstimmung 2 von 3, got %q", got)
 	}
-	if got := formatProgressBadge(0, 3); got != "" {
+	if got := formatProgressBadge(votes.French, 2, 3); got != "Vote 2 sur 3" {
+		t.Fatalf("expected Vote 2 sur 3, got %q", got)
+	}
+	if got := formatProgressBadge(votes.German, 0, 3); got != "" {
 		t.Fatalf("expected empty badge for invalid index, got %q", got)
 	}
-	if got := formatProgressBadge(1, 1); got != "" {
+	if got := formatProgressBadge(votes.German, 1, 1); got != "" {
 		t.Fatalf("expected empty badge for single vote, got %q", got)
 	}
 }
@@ -866,8 +876,8 @@ func TestAppendEllipsis_TrimsPunctuation(t *testing.T) {
 func TestCardTitleNamesEveryoneItCanFit(t *testing.T) {
 	group := testfixtures.KantonsratCoSignedBusiness()
 
-	_, lines, err := cardTitle(group, voteformat.CleanVoteTitle(group[0].Title),
-		imgWidth-2*padding, 900)
+	tb, err := cardTitle(group, voteformat.CleanVoteTitle(group[0].Title), "", imgWidth-2*padding, 900)
+	lines := tb.text()
 	if err != nil {
 		t.Fatalf("cardTitle: %v", err)
 	}
@@ -893,9 +903,12 @@ func TestCardTitleShedsNamesBeforeTheSubject(t *testing.T) {
 	subject := voteformat.CleanVoteTitle(group[0].Title)
 
 	// A budget below what the font ladder can absorb. The card holds all five
-	// names down to about 120px, so this is a deliberately extreme squeeze —
+	// names down to about 160px, so this is a deliberately extreme squeeze —
 	// which is the point: shedding is the last resort, not the usual path.
-	_, lines, err := cardTitle(group, subject, imgWidth-2*padding, 100)
+	// The names sit in the kicker, which does not shrink, so below about 130px
+	// even one name leaves the subject too little room.
+	tb, err := cardTitle(group, subject, "", imgWidth-2*padding, 140)
+	lines := tb.text()
 	if err != nil {
 		t.Fatalf("cardTitle: %v", err)
 	}
@@ -931,7 +944,8 @@ func TestCardTitleWithoutAuthors(t *testing.T) {
 	group := testfixtures.KantonsratVote()
 	subject := voteformat.CleanVoteTitle(group[0].Title)
 
-	_, lines, err := cardTitle(group, subject, imgWidth-2*padding, 900)
+	tb, err := cardTitle(group, subject, "", imgWidth-2*padding, 900)
+	lines := tb.text()
 	if err != nil {
 		t.Fatalf("cardTitle: %v", err)
 	}
