@@ -78,12 +78,44 @@ func PrepareVoteGroups(
 
 // PrepareGroups readies grouped votes for rendering, in place, the way every
 // post is readied: a member list that does not account for the totals is
-// dropped, and each group gets its process where the source has one. A tool
+// dropped, and each group gets its process and its summary where the source
+// has them. A tool
 // that renders the cards of votes it grouped itself, such as the LinkedIn
 // digest, calls it so its cards match the ones that were posted.
 func PrepareGroups(src votes.Source, groups [][]votes.Vote) {
 	applyCompletenessGate(groups)
 	attachProcesses(src, groups)
+	attachSummaries(src, groups)
+}
+
+// attachSummaries sets each group's summary where the source can say one: what
+// its business asks for or changes, for the card that says so.
+//
+// Like a process, a summary can never hold a post back. A source without the
+// capability, a business it has no text for and a source it cannot reach all
+// leave the group without the card; the last is logged.
+func attachSummaries(src votes.Source, groups [][]votes.Vote) {
+	ss, ok := src.(votes.SummarySource)
+	if !ok {
+		return
+	}
+	for _, group := range groups {
+		if len(group) == 0 || votes.IsWahlgeschaeftGroup(group) {
+			continue
+		}
+		s, err := ss.Summary(group)
+		if err != nil {
+			log.Printf("⚠️  no summary for %s %s (%s): %v",
+				group[0].Jurisdiction, group[0].Affair.Number, group[0].DateString(), err)
+			continue
+		}
+		if s == nil {
+			continue
+		}
+		for i := range group {
+			group[i].Affair.Summary = s
+		}
+	}
 }
 
 // attachProcesses sets each group's process where the source can say one.

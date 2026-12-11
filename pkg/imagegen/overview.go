@@ -295,7 +295,7 @@ func overviewHeadHeight(fonts *fontSet) int {
 // subject reads upside down. So at every step the title has to come out whole,
 // visibly larger than the rows and at least at the largest row size; only a
 // title too long for that even above a single row settles for less.
-func fitOverview(group []votes.Vote, inset, maxWidth int, fonts *fontSet) (font.Face, []string, overviewLayout, error) {
+func fitOverview(group []votes.Vote, inset, maxWidth int, fonts *fontSet) (titleBlock, overviewLayout, error) {
 	title := voteformat.CleanVoteTitle(group[0].Title)
 
 	rows, titleMax := fonts.overviewRows, titleFontMax
@@ -305,12 +305,12 @@ func fitOverview(group []votes.Vote, inset, maxWidth int, fonts *fontSet) (font.
 	for _, maxRunes := range []int{0, summarySubtitleMaxRunes} {
 		for _, faces := range rows {
 			ol := buildOverview(group, faces, maxRunes)
-			face, lines, whole, err := fitOverviewTitleFrom(group, title, ol, inset, maxWidth, fonts, titleMax)
+			t, whole, err := fitOverviewTitleFrom(group, title, ol, inset, maxWidth, fonts, titleMax)
 			if err != nil {
-				return nil, nil, overviewLayout{}, err
+				return titleBlock{}, overviewLayout{}, err
 			}
-			if whole && titleOutranksRows(face, ol, fonts) {
-				return face, lines, ol, nil
+			if whole && titleOutranksRows(t.face, ol, fonts) {
+				return t, ol, nil
 			}
 		}
 	}
@@ -318,15 +318,15 @@ func fitOverview(group []votes.Vote, inset, maxWidth int, fonts *fontSet) (font.
 }
 
 // fitOverviewTitle fits the title to the space ol leaves it.
-func fitOverviewTitle(group []votes.Vote, title string, ol overviewLayout, inset, maxWidth int, fonts *fontSet) (font.Face, []string, bool, error) {
+func fitOverviewTitle(group []votes.Vote, title string, ol overviewLayout, inset, maxWidth int, fonts *fontSet) (titleBlock, bool, error) {
 	return fitOverviewTitleFrom(group, title, ol, inset, maxWidth, fonts, titleFontMax)
 }
 
 // fitOverviewTitleFrom is fitOverviewTitle with the title's font ladder
 // starting at maxSize.
-func fitOverviewTitleFrom(group []votes.Vote, title string, ol overviewLayout, inset, maxWidth int, fonts *fontSet, maxSize float64) (font.Face, []string, bool, error) {
+func fitOverviewTitleFrom(group []votes.Vote, title string, ol overviewLayout, inset, maxWidth int, fonts *fontSet, maxSize float64) (titleBlock, bool, error) {
 	reserve := titleTrailingGap() + overviewHeadHeight(fonts) + ol.height() + padding
-	return cardTitleFullyFrom(group, title, maxWidth, titleBudget(inset, reserve), maxSize)
+	return cardTitleFullyFrom(group, title, "", maxWidth, titleBudget(inset, reserve), maxSize)
 }
 
 // overviewTitleFloor is the smallest size the overview sets the business title
@@ -350,9 +350,9 @@ const overviewLabelFloor = 36
 // overviewFits reports whether a title and rows fit between the card's inset
 // and its bottom margin. Ellipsising the title cannot make room the rows
 // themselves take, so a layout that overruns has to lose rows instead.
-func overviewFits(face font.Face, lines []string, ol overviewLayout, inset int, fonts *fontSet) bool {
-	h := titleBlockHeight(face, len(lines)) + titleTrailingGap() + overviewHeadHeight(fonts) + ol.height()
-	return len(lines) > 0 && h <= imgHeight-inset-2*padding
+func overviewFits(t titleBlock, ol overviewLayout, inset int, fonts *fontSet) bool {
+	h := t.height() + titleTrailingGap() + overviewHeadHeight(fonts) + ol.height()
+	return len(t.lines) > 0 && h <= imgHeight-inset-2*padding
 }
 
 // squeezeOverview is the last resort for a group whose rows leave the title too
@@ -364,12 +364,11 @@ func overviewFits(face font.Face, lines []string, ol overviewLayout, inset int, 
 //
 // A title too long for that even above one row keeps the most rows that leave
 // it whole at all, and failing that the most rows that fit with it cut.
-func squeezeOverview(group []votes.Vote, title string, inset, maxWidth int, fonts *fontSet) (font.Face, []string, overviewLayout, error) {
+func squeezeOverview(group []votes.Vote, title string, inset, maxWidth int, fonts *fontSet) (titleBlock, overviewLayout, error) {
 	full := buildOverview(group, fonts.overviewRows[len(fonts.overviewRows)-1], overviewLabelFloor)
 	type attempt struct {
-		face  font.Face
-		lines []string
-		ol    overviewLayout
+		t  titleBlock
+		ol overviewLayout
 	}
 	var whole, fits *attempt
 	for keep := len(group); keep >= 1; keep-- {
@@ -381,46 +380,39 @@ func squeezeOverview(group []votes.Vote, title string, inset, maxWidth int, font
 				lines: []string{fmt.Sprintf(voteformat.W(group[0].Language).OverviewMore, dropped)},
 			})
 		}
-		face, lines, isWhole, err := fitOverviewTitle(group, title, ol, inset, maxWidth, fonts)
+		t, isWhole, err := fitOverviewTitle(group, title, ol, inset, maxWidth, fonts)
 		if err != nil {
-			return nil, nil, overviewLayout{}, err
+			return titleBlock{}, overviewLayout{}, err
 		}
-		if isWhole && titleOutranksRows(face, ol, fonts) {
-			return face, lines, ol, nil
+		if isWhole && titleOutranksRows(t.face, ol, fonts) {
+			return t, ol, nil
 		}
-		a := &attempt{face, lines, ol}
+		a := &attempt{t, ol}
 		if isWhole && whole == nil {
 			whole = a
 		}
-		if fits == nil && overviewFits(face, lines, ol, inset, fonts) {
+		if fits == nil && overviewFits(t, ol, inset, fonts) {
 			fits = a
 		}
 	}
 	switch {
 	case whole != nil:
-		return whole.face, whole.lines, whole.ol, nil
+		return whole.t, whole.ol, nil
 	case fits != nil:
-		return fits.face, fits.lines, fits.ol, nil
+		return fits.t, fits.ol, nil
 	}
 	ol := full
 	ol.rows = full.rows[:1]
-	face, lines, _, err := fitOverviewTitle(group, title, ol, inset, maxWidth, fonts)
-	return face, lines, ol, err
+	t, _, err := fitOverviewTitle(group, title, ol, inset, maxWidth, fonts)
+	return t, ol, err
 }
 
 func layoutTitleCard(img *image.RGBA, cur *layoutCursor, inset int, group []votes.Vote, bg color.RGBA, fonts *fontSet) {
-	titleFace, titleLines, ol, err := fitOverview(group, inset, imgWidth-2*padding, fonts)
+	t, ol, err := fitOverview(group, inset, imgWidth-2*padding, fonts)
 	if err != nil {
 		return
 	}
-
-	for _, line := range titleLines {
-		if img != nil {
-			drawCenteredText(img, titleFace, nil, cur.baseline(titleFace), line, bg)
-		}
-		cur.advance(titleFace)
-		cur.gap(titleFace, titleLineGapFactor)
-	}
+	t.draw(img, cur, bg)
 
 	// The gap titleTrailingGap reserves.
 	cur.gap(fonts.regular, 0.75)

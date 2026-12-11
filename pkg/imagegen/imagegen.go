@@ -358,48 +358,52 @@ func fitTitleFullyFrom(title string, maxWidth, available int, maxSize float64) (
 // what a reader cannot do without is the subject of the vote, so it is the last
 // thing to give way. A card with room names everyone, exactly like the caption
 // beside it.
-func cardTitle(group []votes.Vote, subject string, maxWidth, available int) (font.Face, []string, error) {
-	face, lines, _, err := cardTitleFully(group, subject, maxWidth, available)
-	return face, lines, err
+func cardTitle(group []votes.Vote, subject, question string, maxWidth, available int) (titleBlock, error) {
+	t, _, err := cardTitleFully(group, subject, question, maxWidth, available)
+	return t, err
 }
 
 // cardTitleFully is cardTitle, and also reports whether the title got in whole:
 // every signatory named and no line cut. A title that fits only once names have
 // been dropped is not whole, so a caller with something else to give up can
 // still win those names back.
-func cardTitleFully(group []votes.Vote, subject string, maxWidth, available int) (font.Face, []string, bool, error) {
-	return cardTitleFullyFrom(group, subject, maxWidth, available, titleFontMax)
+func cardTitleFully(group []votes.Vote, subject, question string, maxWidth, available int) (titleBlock, bool, error) {
+	return cardTitleFullyFrom(group, subject, question, maxWidth, available, titleFontMax)
 }
 
 // cardTitleFullyFrom is cardTitleFully with the font ladder starting at
 // maxSize rather than titleFontMax.
-func cardTitleFullyFrom(group []votes.Vote, subject string, maxWidth, available int, maxSize float64) (font.Face, []string, bool, error) {
+//
+// The type and the names make the kicker above the subject (see title.go).
+// The Gemeinderat names the filers in the title itself, before "betreffend",
+// and those join the kicker too, after the question the vote was on.
+func cardTitleFullyFrom(group []votes.Vote, subject, question string, maxWidth, available int, maxSize float64) (titleBlock, bool, error) {
 	// Fullest first, then one name shorter each time, down to a lone name.
 	caps := []int{0}
 	for n := voteformat.CountAuthors(group) - 1; n >= 1; n-- {
 		caps = append(caps, n)
 	}
 
-	var face font.Face
-	var lines []string
+	var t titleBlock
 	for _, max := range caps {
-		title := subject
-		if prefix := voteformat.GroupPrefixLineCapped(group, max); prefix != "" {
-			title = prefix + ": " + subject
+		kicker := voteformat.GroupPrefixLineCapped(group, max)
+		own, subj := splitOwnTitle(subject)
+		if own != "" {
+			kicker = strings.TrimSpace(strings.TrimSuffix(kicker+": "+own, ": "))
+			kicker = strings.TrimPrefix(kicker, ": ")
 		}
-
-		f, ls, whole, err := fitTitleFullyFrom(title, maxWidth, available, maxSize)
+		block, whole, err := fitSplitTitle(kicker, subj, question, maxWidth, available, maxSize)
 		if err != nil {
-			return nil, nil, false, err
+			return titleBlock{}, false, err
 		}
-		face, lines = f, ls
+		t = block
 		if whole {
-			return face, lines, max == 0, nil
+			return t, max == 0, nil
 		}
 	}
 	// Even one name does not fit: keep the shortest and let the cut fall where
 	// it must.
-	return face, lines, false, nil
+	return t, false, nil
 }
 
 // ellipsizeLines drops the title lines that do not fit and marks the cut.
@@ -496,7 +500,9 @@ func GenerateCards(group []votes.Vote) ([]Card, error) {
 	}
 
 	var cards []Card
-	for _, c := range carouselCards(group, bgColor, fonts) {
+	all := carouselCards(group, bgColor, fonts)
+	for i, c := range all {
+		c.page, c.pages = i+1, len(all)
 		img, err := renderCard(c, bgColor, fonts)
 		if err != nil {
 			return nil, fmt.Errorf("rendering %s: %w", c.name, err)
@@ -536,6 +542,9 @@ type card struct {
 	// footer is the next-step line along the bottom edge, on the cards that
 	// carry one; see process.go.
 	footer cardFooter
+	// page and pages are the card's place in the carousel, printed in the
+	// bottom-right corner; see drawPageNumber. Zero pages prints nothing.
+	page, pages int
 }
 
 // inset is the space the card's frame takes from its content: the band and the
@@ -560,10 +569,15 @@ func (c card) inset(fonts *fontSet) int {
 // A single vote combines title and results on one card. A multi-vote group
 // gets an overview card, then one result card per vote.
 //
+// A group whose business has a summary (votes.GroupSummary) gets the card that
+// says what it asks for or changes second, straight after the result: what
+// happened, then what it was about.
+//
 // A group that reports where its business stands (votes.GroupProcess) gets the
-// next step as a footer on its first card, and a status card right after it:
-// second, so Instagram's ten-card cap never cuts it, and on X and Bluesky on the
-// first reply, which carries the same line as text (platforms.ThreadCards).
+// next step as a footer on its first card, and a status card after the
+// summary card, or second where there is none: early, so Instagram's ten-card
+// cap never cuts it, and on X and Bluesky on the first reply, which carries the
+// same line as text (platforms.ThreadCards).
 // A multi-vote group whose votes' bills stand apart gets a status card after
 // each vote's result card instead, for that vote's bill (HasVoteStatusCard).
 func carouselCards(group []votes.Vote, bg color.RGBA, fonts *fontSet) []card {
@@ -572,41 +586,46 @@ func carouselCards(group []votes.Vote, bg color.RGBA, fonts *fontSet) []card {
 		return []card{{"Wahlgeschäft card", v, dateCorner(v), func(img *image.RGBA, cur *layoutCursor, inset int) error {
 			layoutWahlgeschaeftCard(img, cur, inset, &v, bg, fonts)
 			return nil
-		}, wahlgeschaeftAlt(group), cardFooter{}}}
+		}, wahlgeschaeftAlt(group), cardFooter{}, 0, 0}}
 	}
 
 	footer := nextStepFooter(group)
 	var status []card
+	if HasSummaryCard(group) {
+		status = append(status, card{name: "summary card", vote: group[0], corner: dateCorner(group[0]), layout: func(img *image.RGBA, cur *layoutCursor, inset int) error {
+			return layoutSummaryCard(img, cur, inset, group, bg, fonts)
+		}, alt: summaryAlt(group)})
+	}
 	if HasStatusCard(group) {
-		status = []card{{"status card", group[0], dateCorner(group[0]), func(img *image.RGBA, cur *layoutCursor, inset int) error {
+		status = append(status, card{name: "status card", vote: group[0], corner: dateCorner(group[0]), layout: func(img *image.RGBA, cur *layoutCursor, inset int) error {
 			return layoutStatusCard(img, cur, inset, group, bg, fonts)
-		}, statusAlt(group), footer}}
+		}, alt: statusAlt(group), footer: footer})
 	}
 
 	if len(group) == 1 {
 		v := group[0]
 		return append([]card{{"combined card", v, voteCorner(v, ""), func(img *image.RGBA, cur *layoutCursor, inset int) error {
-			_, _, err := layoutCombinedCard(img, cur, inset, &v, bg, fonts)
+			_, err := layoutCombinedCard(img, cur, inset, &v, bg, fonts)
 			return err
-		}, combinedAlt(group), footer}}, status...)
+		}, combinedAlt(group), footer, 0, 0}}, status...)
 	}
 
 	cards := []card{{"title card", group[0], dateCorner(group[0]), func(img *image.RGBA, cur *layoutCursor, inset int) error {
 		layoutTitleCard(img, cur, inset, group, bg, fonts)
 		return nil
-	}, titleAlt(group), footer}}
+	}, titleAlt(group), footer, 0, 0}}
 	cards = append(cards, status...)
 	for i := range group {
 		v := group[i]
-		cards = append(cards, card{fmt.Sprintf("result card %d", i+1), v, voteCorner(v, formatProgressBadge(i+1, len(group))), func(img *image.RGBA, cur *layoutCursor, inset int) error {
+		cards = append(cards, card{fmt.Sprintf("result card %d", i+1), v, voteCorner(v, formatProgressBadge(v.Language, i+1, len(group))), func(img *image.RGBA, cur *layoutCursor, inset int) error {
 			layoutResultCard(img, cur, inset, &v, bg, fonts, i+1, len(group))
 			return nil
-		}, resultAlt(group, i), cardFooter{}})
+		}, resultAlt(group, i), cardFooter{}, 0, 0})
 		if HasVoteStatusCard(group, i) {
 			own := []votes.Vote{billStatusVote(v, voteformat.CardSubVoteLabel(v, i, len(group)))}
-			cards = append(cards, card{fmt.Sprintf("status card %d", i+1), v, voteCorner(v, formatProgressBadge(i+1, len(group))), func(img *image.RGBA, cur *layoutCursor, inset int) error {
+			cards = append(cards, card{fmt.Sprintf("status card %d", i+1), v, voteCorner(v, formatProgressBadge(v.Language, i+1, len(group))), func(img *image.RGBA, cur *layoutCursor, inset int) error {
 				return layoutStatusCard(img, cur, inset, own, bg, fonts)
-			}, statusAlt(own), nextStepFooter(own)})
+			}, statusAlt(own), nextStepFooter(own), 0, 0})
 		}
 	}
 	return cards
@@ -636,6 +655,7 @@ func renderCard(c card, bg color.RGBA, fonts *fontSet) ([]byte, error) {
 	c.corner.draw(img, fonts, c.vote, bg)
 	c.footer.draw(img, fonts, bg)
 	drawSiteMark(img, fonts.siteMark, bg)
+	drawPageNumber(img, fonts.siteMark, c.page, c.pages, bg)
 
 	cur := newCursor(startY, imgHeight-foot)
 	if err := c.layout(img, cur, inset); err != nil {
@@ -828,26 +848,25 @@ func loadFontSet() (*fontSet, error) {
 	return &fs, nil
 }
 
-// layoutCombinedCard lays out a single vote with visual hierarchy: large
-// verdict, bold title, dashboard stats, and grouped party breakdown.
-func layoutCombinedCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.Vote, bg color.RGBA, fonts *fontSet) (font.Face, []string, error) {
+// layoutCombinedCard lays out a single vote as a story: the title (who brought
+// what), the counts, the result they add up to, and the Fraktion breakdown.
+func layoutCombinedCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.Vote, bg color.RGBA, fonts *fontSet) (titleBlock, error) {
 	maxTextWidth := imgWidth - 2*padding
 
 	// Build counts
 	counts := voteformat.CountsOf(*v)
 	isAuswahl := voteformat.IsAuswahlVote(counts)
 
-	// Title first: bold, wrapped, centered, with what Ja supported as its own
-	// paragraph below it, where the verdict needs it.
+	// Title first, with what Ja supported as its own quiet line below it,
+	// where the verdict needs it.
 	title := voteformat.CleanVoteTitle(v.Title)
-	if q := voteformat.QuestionLine([]votes.Vote{*v}); q != "" {
-		title += "\n" + q
-	}
+	question := voteformat.QuestionLine([]votes.Vote{*v})
 
 	// When the vote was taken goes in the corner, as on every other card. The
 	// line above the counts is left to say what kind of ballot it was, and is
 	// dropped for an ordinary one.
 	countsLabel := voteformat.TypeLabel(v.Type)
+	result := conclusionOf(*v)
 
 	// Everything below the title has to fit, all of it: the reserve below
 	// mirrors the layout that follows line for line, and the title gets what is
@@ -859,39 +878,16 @@ func layoutCombinedCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.
 	// itself against each run's own cur.y would come out at two different
 	// sizes, leaving the measured height wrong for the card actually drawn.
 	fraktionCounts := voteformat.AggregateFraktionCounts(*v)
-	bottomReserved := combinedBottomReserve(fonts, len(fraktionCounts), countsLabel != "")
+	bottomReserved := combinedBottomReserve(fonts, len(fraktionCounts), countsLabel != "", result.height(fonts))
 	availableForTitle := titleBudget(inset, bottomReserved)
 
-	titleFace, titleLines, err := cardTitle([]votes.Vote{*v}, title, maxTextWidth, availableForTitle)
+	t, err := cardTitle([]votes.Vote{*v}, title, question, maxTextWidth, availableForTitle)
 	if err != nil {
-		return nil, nil, err
+		return titleBlock{}, err
 	}
+	t.draw(img, cur, bg)
 
-	// Verdict first: large centered emoji above the title
-	var verdictText string
-	switch {
-	case isAuswahl:
-		verdictText = strings.ToUpper(v.Decision)
-	case voteformat.HasVerdict(*v):
-		verdictText = voteformat.GetVoteResultEmoji(voteformat.Verdict(*v))
-	}
-	if img != nil {
-		drawCenteredText(img, fonts.verdict, fonts.emojiVerdict, cur.baseline(fonts.verdict), verdictText, bg)
-	}
-	cur.advance(fonts.verdict)
-
-	cur.gap(fonts.verdict, 0.75)
-
-	// Title: bold, wrapped, centered
-	for _, line := range titleLines {
-		if img != nil {
-			drawCenteredText(img, titleFace, nil, cur.baseline(titleFace), line, bg)
-		}
-		cur.advance(titleFace)
-		cur.gap(titleFace, titleLineGapFactor)
-	}
-
-	cur.gap(titleFace, 0.75)
+	cur.gap(fonts.regular, 0.75)
 
 	// Horizontal separator
 	if img != nil {
@@ -916,6 +912,7 @@ func layoutCombinedCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.
 	default:
 		drawStandardStatsDashboard(img, cur, counts, bg, fonts.statNum, fonts.statLabel)
 	}
+	result.draw(img, cur, bg, fonts)
 
 	cur.gap(fonts.statNum, 0.75)
 
@@ -928,7 +925,7 @@ func layoutCombinedCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.
 	// Party breakdown table
 	drawFraktionTable(img, cur, fraktionCounts, v.Language, bg, fonts.partyBold, fonts.partyNum)
 
-	return titleFace, titleLines, nil
+	return t, nil
 }
 
 // frac returns a fraction of a face's line height, matching layoutCursor.gap.
@@ -985,9 +982,8 @@ func titleBudget(inset, reserve int) int {
 // It mirrors the advances and gaps of the layout, which is the point: a reserve
 // that came up short would hand the title room the Fraktion table then has to
 // give up, and the table gives it up by dropping rows.
-func combinedBottomReserve(fonts *fontSet, numParties int, hasCountsLabel bool) int {
-	// The verdict sits above the title, but its space is just as unavailable.
-	reserve := lineHeight(fonts.verdict) + frac(fonts.verdict, 0.75)
+func combinedBottomReserve(fonts *fontSet, numParties int, hasCountsLabel bool, conclusionHeight int) int {
+	reserve := conclusionHeight
 	reserve += titleTrailingGap()
 	if hasCountsLabel {
 		reserve += lineHeight(fonts.statLabel) + frac(fonts.statLabel, 0.3)
@@ -999,9 +995,9 @@ func combinedBottomReserve(fonts *fontSet, numParties int, hasCountsLabel bool) 
 
 // resultBottomReserve returns the space layoutResultCard needs below its
 // sub-vote heading, mirroring the advances and gaps of the layout that follows.
-func resultBottomReserve(fonts *fontSet, numParties int) int {
+func resultBottomReserve(fonts *fontSet, numParties int, conclusionHeight int) int {
 	reserve := frac(fonts.boldHeading, 0.5)
-	reserve += lineHeight(fonts.verdictSm) + frac(fonts.verdictSm, 0.75)
+	reserve += conclusionHeight
 	reserve += statsBlockHeight(fonts)
 	reserve += fraktionTableHeight(fonts, numParties)
 	return reserve + padding
@@ -1333,7 +1329,7 @@ func layoutResultCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.Vo
 		// the results rather than pushing Fraktionen off the bottom. It keeps
 		// its face — these labels are short enough that shrinking would only
 		// make the common card worse — and is cut with an ellipsis instead.
-		available := titleBudget(inset, resultBottomReserve(fonts, len(fraktionCounts)))
+		available := titleBudget(inset, resultBottomReserve(fonts, len(fraktionCounts), conclusionOf(*v).height(fonts)))
 		subLines = ellipsizeLines(fonts.boldHeading, subLines, maxTextWidth, available)
 		for _, line := range subLines {
 			if img != nil {
@@ -1345,23 +1341,8 @@ func layoutResultCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.Vo
 		cur.gap(fonts.boldHeading, 0.5)
 	}
 
-	// Vote counts
 	counts := voteformat.CountsOf(*v)
-
-	// Verdict: large centered
 	isAuswahl := voteformat.IsAuswahlVote(counts)
-	var verdictText string
-	switch {
-	case isAuswahl:
-		verdictText = strings.ToUpper(v.Decision)
-	case voteformat.HasVerdict(*v):
-		verdictText = voteformat.GetVoteResultEmoji(voteformat.Verdict(*v))
-	}
-	if img != nil {
-		drawCenteredText(img, fonts.verdictSm, fonts.emojiVerdict, cur.baseline(fonts.verdictSm), verdictText, bg)
-	}
-	cur.advance(fonts.verdictSm)
-	cur.gap(fonts.verdictSm, 0.75)
 
 	// Horizontal separator
 	if img != nil {
@@ -1378,6 +1359,7 @@ func layoutResultCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.Vo
 	default:
 		drawStandardStatsDashboard(img, cur, counts, bg, fonts.statNum, fonts.statLabel)
 	}
+	conclusionOf(*v).draw(img, cur, bg, fonts)
 
 	cur.gap(fonts.statNum, 0.75)
 
@@ -1502,11 +1484,15 @@ func (c cardCorner) draw(img *image.RGBA, fonts *fontSet, v votes.Vote, bg color
 	}
 }
 
-func formatProgressBadge(index, total int) string {
+// formatProgressBadge names a result card's vote among the group's, in
+// words: "Abstimmung 2 von 3". The bottom corner numbers the carousel's cards
+// as "4/7", and two fractions on one card read as one count disagreeing with
+// itself.
+func formatProgressBadge(l votes.Language, index, total int) string {
 	if total <= 1 || index <= 0 || index > total {
 		return ""
 	}
-	return fmt.Sprintf("%d/%d", index, total)
+	return fmt.Sprintf(voteformat.W(l).VoteOfTotal, index, total)
 }
 
 func truncateWithEllipsis(text string, maxRunes int) string {
