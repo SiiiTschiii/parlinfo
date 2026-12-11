@@ -168,6 +168,20 @@ func TestCutToLines_EndsOnASentenceNearby(t *testing.T) {
 	}
 }
 
+// A URL wider than the column wraps into more lines than the text has words;
+// cutting it must neither overrun the word list nor index an empty prefix.
+func TestCutToLines_OverlongWord(t *testing.T) {
+	face := mustFace(t, summaryBodyMin)
+	url := "https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=" + strings.Repeat("20254040", 12)
+	for _, text := range []string{url, url + " und weiter", "Siehe " + url + " und weiter im Text."} {
+		for n := 1; n <= 3; n++ {
+			if lines := cutToLines(face, text, 400, n); len(lines) == 0 || len(lines) > n {
+				t.Errorf("cutToLines(%q…, %d) = %d lines", text[:12], n, len(lines))
+			}
+		}
+	}
+}
+
 // Each section's text and source survive into the alt text, however long the
 // first one is.
 func TestSummaryAlt_KeepsEverySource(t *testing.T) {

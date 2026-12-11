@@ -186,9 +186,16 @@ func cutToLines(face font.Face, text string, width, n int) []string {
 	// Start from the words of the first n lines: the cut is at or just
 	// before them, and counting down from the whole text would rewrap a
 	// long press release once per word.
-	keep := len(strings.Fields(strings.Join(all[:n], " ")))
+	// A word too wide for the column is split into several lines, so the
+	// count can exceed the text's own words.
+	keep := min(len(strings.Fields(strings.Join(all[:n], " "))), len(words))
 	for keep > 0 && len(wrapText(face, strings.Join(words[:keep], " ")+summaryCut, width)) > n {
 		keep--
+	}
+	if keep == 0 {
+		// Not even the first word fits in n lines with the cut mark: it is
+		// one over-long word, so show what of it fits.
+		return all[:n]
 	}
 	kept := words[:keep]
 	lastLine := wrapText(face, strings.Join(kept, " "), width)
