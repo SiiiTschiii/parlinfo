@@ -1,6 +1,7 @@
 package parlamentch
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -527,7 +528,8 @@ func TestStaenderat_ProtocolLatencyLines(t *testing.T) {
 
 // Observe keeps the statuses and resolutions from since on, and dates a
 // resolution, which the service records as a day, by that day in Zürich.
-func TestObserve(t *testing.T) {
+func newObserveClient(t *testing.T) *Client {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/BusinessStatus":
@@ -539,7 +541,7 @@ func TestObserve(t *testing.T) {
 		case "/Resolution":
 			_, _ = w.Write([]byte(`{"d":[` +
 				`{"ResolutionId":20,"ResolutionText":"Annahme","ResolutionDate":"/Date(1770000000000)/"},` +
-				`{"ResolutionId":62,"ResolutionText":"Beschluss gemäss Entwurf","ResolutionDate":"/Date(1796860800000)/"}]}`))
+				`{"ResolutionId":62,"ResolutionText":"Beschluss gemäss Entwurf","CouncilName":"Ständerat","ResolutionDate":"/Date(1796860800000)/"}]}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -548,7 +550,11 @@ func TestObserve(t *testing.T) {
 	c := New(votes.Jurisdiction{Key: "staenderat"})
 	c.SetBaseURL(srv.URL)
 	c.retryDelay = 0
+	return c
+}
 
+func TestObserve(t *testing.T) {
+	c := newObserveClient(t)
 	since := time.Date(2026, 12, 9, 12, 0, 0, 0, zurich)
 	obs, err := c.Observe(20260059, since)
 	if err != nil {
@@ -556,10 +562,47 @@ func TestObserve(t *testing.T) {
 	}
 	var got []string
 	for _, o := range obs {
-		got = append(got, o.Kind+" "+o.Name+" "+o.At.In(zurich).Format("02.01.2006 15:04"))
+		got = append(got, strings.TrimSpace(fmt.Sprintf("%s %s %s %s %d", o.Kind, o.Name, o.At.In(zurich).Format("02.01.2006 15:04"), o.Council, o.Bill)))
 	}
-	want := "status In Kommission des Nationalrats 10.12.2026 09:48 | resolution Beschluss gemäss Entwurf 10.12.2026 00:00"
+	want := "status In Kommission des Nationalrats 10.12.2026 09:48  0 | resolution Beschluss gemäss Entwurf 10.12.2026 00:00 Ständerat 1"
 	if strings.Join(got, " | ") != want {
 		t.Errorf("observed %q, want %q", strings.Join(got, " | "), want)
+	}
+}
+
+type stubSource struct{ vs []votes.Vote }
+
+func (s stubSource) FetchRecent(int) ([]votes.Vote, error)              { return s.vs, nil }
+func (s stubSource) GroupByAffair([]votes.Vote) ([][]votes.Vote, error) { return nil, nil }
+func (s stubSource) Jurisdiction() votes.Jurisdiction                   { return votes.Jurisdiction{Key: "staenderat"} }
+
+// The window is counted in days: the Bulletin dates a Ständerat vote at its
+// sitting's midnight, so a vote at 10:10 three days ago is kept although its
+// midnight is outside a window that starts at 20:00. A vote a day older is
+// not. Lines carry the vote's day, and a resolution's chamber and bill.
+func TestLogRecentBusiness(t *testing.T) {
+	var out strings.Builder
+	latency.Out = &out
+	latency.Now = func() time.Time { return time.Date(2026, 12, 12, 20, 0, 0, 0, zurich) }
+	t.Cleanup(func() { latency.Out, latency.Now = os.Stdout, time.Now })
+
+	src := stubSource{[]votes.Vote{
+		{SourceID: "sr-52-8761", Date: time.Date(2026, 12, 9, 0, 0, 0, 0, zurich), Affair: votes.Affair{ID: "20260059", Number: "26.059"}},
+		{SourceID: "sr-52-8700", Date: time.Date(2026, 12, 8, 0, 0, 0, 0, zurich), Affair: votes.Affair{ID: "20250058", Number: "25.058"}},
+	}}
+	if err := LogRecentBusiness(src, newObserveClient(t), 50, 72*time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	if strings.Contains(got, "25.058") {
+		t.Errorf("a vote before the window was logged:\n%s", got)
+	}
+	for _, want := range []string{
+		"latency event=business body=staenderat business=26.059 last_vote=sr-52-8761 vote_day=2026-12-09 kind=status code=208",
+		"kind=resolution code=62 name=\"Beschluss gemäss Entwurf\" at=2026-12-09T23:00:00Z council=Ständerat bill=1 seen=",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in\n%s", want, got)
+		}
 	}
 }

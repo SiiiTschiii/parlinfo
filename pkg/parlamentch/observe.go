@@ -11,11 +11,17 @@ import (
 
 // Observed is one entry the service holds for a business: a status or a
 // chamber's resolution on one of its bills, with the time the service gives it.
+//
+// A resolution's code and text are a decision, not a row: on one day both
+// chambers can record "Beschluss gemäss Antrag der Einigungskonferenz" on the
+// same bill. Council and Bill tell the two apart.
 type Observed struct {
-	Kind string // "status" or "resolution"
-	Code int    // BusinessStatusId or ResolutionId
-	Name string // BusinessStatusName or ResolutionText
-	At   time.Time
+	Kind    string // "status" or "resolution"
+	Code    int    // BusinessStatusId or ResolutionId
+	Name    string // BusinessStatusName or ResolutionText
+	At      time.Time
+	Council string // a resolution's chamber, as the service names it
+	Bill    int64  // a resolution's bill number; 0 for the business's only bill
 }
 
 // Observe is what the service holds for business id since since: its
@@ -33,7 +39,7 @@ func (c *Client) Observe(id int64, since time.Time) ([]Observed, error) {
 	}
 	for _, s := range ss {
 		if t := odataInstant(s.BusinessStatusDate); !t.Before(since) {
-			out = append(out, Observed{"status", s.BusinessStatusID, s.BusinessStatusName, t})
+			out = append(out, Observed{Kind: "status", Code: s.BusinessStatusID, Name: s.BusinessStatusName, At: t})
 		}
 	}
 	var bills []billDTO
@@ -56,7 +62,7 @@ func (c *Client) Observe(id int64, since time.Time) ([]Observed, error) {
 				continue
 			}
 			t, _ := time.ParseInLocation("2006-01-02", day, zurich)
-			out = append(out, Observed{"resolution", r.ResolutionID, r.ResolutionText, t})
+			out = append(out, Observed{Kind: "resolution", Code: r.ResolutionID, Name: r.ResolutionText, At: t, Council: r.CouncilName, Bill: b.BillNumber})
 		}
 	}
 	return out, nil
@@ -67,17 +73,23 @@ func (c *Client) Observe(id int64, since time.Time) ([]Observed, error) {
 // one line saying none is recorded for a business with none, so that the
 // first run that sees its next step stands out. client reads the businesses
 // in the source's language.
+//
+// Votes are kept and written by their day, not their time: the Ständerat's
+// Bulletin gives only the sitting's day, and its exact time is in the
+// protocol, which this read-only probe does not download. The posted and
+// protocol lines carry the exact time.
 func LogRecentBusiness(src votes.Source, client *Client, limit int, window time.Duration) error {
 	vs, err := src.FetchRecent(limit)
 	if err != nil {
 		return err
 	}
 	since := latency.Now().Add(-window)
+	sinceDay := since.In(zurich).Format("2006-01-02")
 	body := src.Jurisdiction().Key
 	lastVote := map[int64]votes.Vote{}
 	for _, v := range vs {
 		id, err := strconv.ParseInt(v.Affair.ID, 10, 64)
-		if err != nil || v.Date.Before(since) {
+		if err != nil || v.Date.In(zurich).Format("2006-01-02") < sinceDay {
 			continue
 		}
 		if w, ok := lastVote[id]; !ok || v.Date.After(w.Date) {
@@ -89,12 +101,17 @@ func LogRecentBusiness(src votes.Source, client *Client, limit int, window time.
 		if err != nil {
 			return fmt.Errorf("business %d: %w", id, err)
 		}
+		day := v.Date.In(zurich).Format("2006-01-02")
 		if len(obs) == 0 {
-			latency.Log("business", "body", body, "business", v.Affair.Number, "last_vote", v.SourceID, "voted", v.Date, "kind", "none")
+			latency.Log("business", "body", body, "business", v.Affair.Number, "last_vote", v.SourceID, "vote_day", day, "kind", "none")
 		}
 		for _, o := range obs {
-			latency.Log("business", "body", body, "business", v.Affair.Number, "last_vote", v.SourceID, "voted", v.Date,
-				"kind", o.Kind, "code", o.Code, "name", o.Name, "at", o.At)
+			kv := []any{"body", body, "business", v.Affair.Number, "last_vote", v.SourceID, "vote_day", day,
+				"kind", o.Kind, "code", o.Code, "name", o.Name, "at", o.At}
+			if o.Kind == "resolution" {
+				kv = append(kv, "council", o.Council, "bill", o.Bill)
+			}
+			latency.Log("business", kv...)
 		}
 	}
 	return nil
