@@ -350,13 +350,12 @@ func TestStaenderat_GroupByAffair(t *testing.T) {
 	}
 }
 
-// The Ständerat's status card is not built yet, so the source must not offer
-// the Nationalrat's process rules: a ProcessSource would put a card on its
-// posts that reads the business from the wrong chamber.
-func TestStaenderat_HasNoProcess(t *testing.T) {
+// The Ständerat's posts carry the bill's status card and the business's
+// summary, as the Nationalrat's do.
+func TestStaenderat_ProcessAndSummary(t *testing.T) {
 	var src votes.Source = NewStaenderat(votes.Jurisdiction{Key: "staenderat"})
-	if _, ok := src.(votes.ProcessSource); ok {
-		t.Error("Staenderat is a ProcessSource")
+	if _, ok := src.(votes.ProcessSource); !ok {
+		t.Error("Staenderat is no ProcessSource")
 	}
 	if _, ok := src.(votes.SummarySource); !ok {
 		t.Error("Staenderat is no SummarySource")

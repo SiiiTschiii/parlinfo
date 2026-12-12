@@ -1,6 +1,7 @@
 package parlamentch
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"strconv"
@@ -21,11 +22,12 @@ import (
 // each vote by its VoteId, which is the protocol's file name, so the Bulletin
 // is how votes are found and the protocol is what is posted.
 //
-// It implements votes.Source and votes.SummarySource, and deliberately not
-// votes.ProcessSource: the Nationalrat's process rules read a business from
-// that chamber's side, and the status card for both chambers is its own piece
-// of work. It holds a Client rather than embedding one so that no Nationalrat
-// method is promoted onto it by accident.
+// It implements votes.Source, votes.SummarySource and votes.ProcessSource.
+// The status card is the bill's path through both chambers (see billPath),
+// drawn from the Ständerat's side; the Nationalrat's rules for motions and
+// postulates are not offered, since they read a business from that chamber's.
+// It holds a Client rather than embedding one so that no Nationalrat method
+// is promoted onto it by accident.
 type Staenderat struct {
 	c *Client
 	// protocolBase is where the protocols are served; see SRProtocolURL.
@@ -34,9 +36,6 @@ type Staenderat struct {
 	// candidates holds what the Bulletin said about each vote FetchRecent
 	// returned, by SourceID, for GroupByAffair.
 	candidates map[string]srCandidate
-	// legislatures caches each session's legislative period, which the
-	// protocol's path and the vote's SourceID are numbered by.
-	legislatures map[int64]int64
 	// roster is everyone who sat in the Ständerat over the window fetched,
 	// read once per run. See rosterAt.
 	roster []srSeat
@@ -51,6 +50,7 @@ type Staenderat struct {
 var (
 	_ votes.Source        = (*Staenderat)(nil)
 	_ votes.SummarySource = (*Staenderat)(nil)
+	_ votes.ProcessSource = (*Staenderat)(nil)
 )
 
 // DefaultSRProtocolBase is the path the Ständerat's protocols are served
@@ -66,7 +66,6 @@ func NewStaenderat(jurisdiction votes.Jurisdiction) *Staenderat {
 		c:            c,
 		protocolBase: DefaultSRProtocolBase,
 		candidates:   map[string]srCandidate{},
-		legislatures: map[int64]int64{},
 		titles:       map[int64]string{},
 		several:      map[int64]bool{},
 		counts:       map[int64]int{},
@@ -77,7 +76,10 @@ func NewStaenderat(jurisdiction votes.Jurisdiction) *Staenderat {
 func (s *Staenderat) SetBaseURL(u string) { s.c.SetBaseURL(u) }
 
 // SetProtocolBase points the protocol downloads at another host, for tests.
-func (s *Staenderat) SetProtocolBase(u string) { s.protocolBase = strings.TrimSuffix(u, "/") }
+func (s *Staenderat) SetProtocolBase(u string) {
+	s.protocolBase = strings.TrimSuffix(u, "/")
+	s.c.SetSRProtocolBase(u)
+}
 
 // Jurisdiction returns the body this source serves.
 func (s *Staenderat) Jurisdiction() votes.Jurisdiction { return s.c.Jurisdiction() }
@@ -234,21 +236,7 @@ type sessionDTO struct {
 
 // legislature is a session's legislative period.
 func (s *Staenderat) legislature(session int64) (int64, error) {
-	if lp, ok := s.legislatures[session]; ok {
-		return lp, nil
-	}
-	var rows []sessionDTO
-	if err := s.c.get("/Session", query{
-		"$filter": fmt.Sprintf("Language eq 'DE' and ID eq %d", session),
-		"$select": "LegislativePeriodNumber",
-	}, &rows); err != nil {
-		return 0, err
-	}
-	if len(rows) == 0 || rows[0].LegislativePeriodNumber <= 0 {
-		return 0, fmt.Errorf("parlamentch: session %d has no legislative period", session)
-	}
-	s.legislatures[session] = rows[0].LegislativePeriodNumber
-	return rows[0].LegislativePeriodNumber, nil
+	return s.c.legislatureOf(session)
 }
 
 // GroupByAffair reads each vote's protocol, keeps the overall and final
@@ -397,7 +385,67 @@ func (s *Staenderat) apply(v *votes.Vote, p *srProtocol, kind string) error {
 	}
 	v.Subtitle = sub
 	v.Outcome = billOutcome(p.MeaningYes, p.MeaningNo, v.Decision)
+	// What the status card reads off the protocol (see Process).
+	c.labels[v.SourceID] = voteLabel{subject: kind, billNumber: p.Bill, meaningYes: p.MeaningYes, meaningNo: p.MeaningNo}
 	return nil
+}
+
+// Process implements votes.ProcessSource: the path of the bill a Gesamt- or
+// Schlussabstimmung was on, as billPath draws it for either chamber. It
+// covers a Bundesrat's bill at either vote and an initiative's at its
+// Schlussabstimmung, as for the Nationalrat; a vote whose Ja did not adopt the
+// bill, a tie, and every other vote get none.
+func (s *Staenderat) Process(group []votes.Vote) (*votes.Process, error) {
+	c := s.c
+	if len(group) != 1 {
+		return nil, none(fmt.Sprintf("%d Abstimmungen am selben Tag: nur eine Schluss- oder Gesamtabstimmung allein hat eine Regel", len(group)))
+	}
+	v := group[0]
+	l := c.labels[v.SourceID]
+	final := l.subject == "Schlussabstimmung"
+	if !final && l.subject != "Gesamtabstimmung" {
+		return nil, none("weder Schluss- noch Gesamtabstimmung")
+	}
+	id, err := strconv.ParseInt(v.Affair.ID, 10, 64)
+	if err != nil {
+		return nil, none("Geschäftsnummer nicht lesbar")
+	}
+	kind := c.businessKind(v)
+	switch {
+	case kind == typeFederalCouncil:
+	case final && (kind == typeParlIv || kind == typeStandesIv):
+	default:
+		return nil, none("Geschäftsart " + kind + ": keine Regel für den Ständerat")
+	}
+	if !srPlainMeaning(l.meaningYes, l.meaningNo) {
+		return nil, none("Ja bedeutet nicht die Annahme des Entwurfs (" + l.meaningYes + ")")
+	}
+	if v.Decision != outcomeAdopted && v.Decision != outcomeFailed {
+		return nil, none("kein Ausgang (Stimmengleichheit)")
+	}
+	bill := l.billNumber
+	if bill == 0 {
+		if bill, err = c.soleNumberedBill(id); err != nil {
+			return nil, err
+		}
+		if bill == 0 {
+			return nil, none("mehrere Entwürfe, und das Protokoll nennt keinen")
+		}
+	}
+	p, err := c.billPath(id, pathVote{
+		council: councilStates, final: final, adopted: v.Decision == outcomeAdopted, at: v.Date,
+		yes: deint(v.Yes), no: deint(v.No), billNumber: bill, fromFederalCouncil: kind == typeFederalCouncil,
+	})
+	if errors.Is(err, errSeveralBills) {
+		return nil, none("mehrere Entwürfe, und das Protokoll nennt keinen")
+	}
+	if p != nil {
+		p.About = typeAbout[c.language()][kind]
+		if n := c.billCounts[id]; n > 1 {
+			p.Bill = fmt.Sprintf(c.processWords().bill, bill, n)
+		}
+	}
+	return p, err
 }
 
 // applyTally sets what every posted protocol says the same way: the time, the

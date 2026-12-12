@@ -1,0 +1,402 @@
+package parlamentch
+
+import (
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/siiitschiii/parlinfo/pkg/voteposting/testfixtures"
+	"github.com/siiitschiii/parlinfo/pkg/votes"
+)
+
+// The path fixtures are the service's answers to every query a card asks, by
+// path and filter, recorded from ws.parlament.ch on the day named in each
+// test. They hold the business's whole history, including what came after
+// the vote each test posts, which the card has to leave out.
+//
+// PARLINFO_RECORD=1 go test -run TestBillPath ./pkg/parlamentch records them
+// afresh.
+func newPathClient(t *testing.T, name string) *Client {
+	t.Helper()
+	file := filepath.Join("testdata", "path", name+".json")
+	record := os.Getenv("PARLINFO_RECORD") != ""
+	answers := map[string]string{}
+	// A recording adds to what earlier tests on the file recorded.
+	if data, err := os.ReadFile(file); err == nil {
+		if err := json.Unmarshal(data, &answers); err != nil {
+			t.Fatal(err)
+		}
+	} else if !record {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if m := srProtocolPath.FindStringSubmatch(r.URL.Path); m != nil {
+			data, err := os.ReadFile(filepath.Join("testdata", "staenderat", m[1]+".pdf"))
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = w.Write(data)
+			return
+		}
+		key := r.URL.Path + " " + r.URL.Query().Get("$filter")
+		if record {
+			resp, err := http.Get(DefaultBaseURL + r.URL.RequestURI())
+			if err != nil {
+				t.Errorf("recording %s: %v", key, err)
+				http.Error(w, err.Error(), http.StatusBadGateway)
+				return
+			}
+			body, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Errorf("recording %s: %s", key, resp.Status)
+			}
+			answers[key] = string(body)
+		}
+		body, ok := answers[key]
+		if !ok {
+			t.Errorf("no recorded answer for %s", key)
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(func() {
+		srv.Close()
+		if record {
+			// Another client of the same test may have written the file
+			// since this one read it.
+			if data, err := os.ReadFile(file); err == nil {
+				written := map[string]string{}
+				if json.Unmarshal(data, &written) == nil {
+					for k, v := range written {
+						if _, ok := answers[k]; !ok {
+							answers[k] = v
+						}
+					}
+				}
+			}
+			data, _ := json.MarshalIndent(answers, "", " ")
+			if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+				t.Error(err)
+			}
+			if err := os.WriteFile(file, append(data, '\n'), 0o644); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	c := New(testJurisdiction)
+	c.SetBaseURL(srv.URL)
+	c.SetSRProtocolBase(srv.URL + "/poly/AbstimmungSR")
+	c.retryDelay = 0
+	return c
+}
+
+var srProtocolPath = regexp.MustCompile(`/poly/AbstimmungSR/\d+/out/Abstimmung_\d+_(\d+)\.pdf$`)
+
+// TestBillPath_LSVA draws 25.058's four cards from the service's data, as
+// recorded on 12.12.2026, and expects the benchmark's (#202): the
+// Nationalrat's Gesamtabstimmung as Erstrat, the Ständerat's as Zweitrat, and
+// the two Schlussabstimmungen of 02.10.2026, the Ständerat's first.
+func TestBillPath_LSVA(t *testing.T) {
+	tests := []struct {
+		name  string
+		group []votes.Vote
+	}{
+		{"Nationalrat Gesamtabstimmung", testfixtures.LSVANationalratGesamt()},
+		{"Ständerat Gesamtabstimmung", testfixtures.LSVAStaenderatGesamt()},
+		{"Ständerat Schlussabstimmung", testfixtures.LSVAStaenderatSchluss()},
+		{"Nationalrat Schlussabstimmung", testfixtures.LSVANationalratSchluss()},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := newPathClient(t, "25058")
+			want := tt.group[0].Affair.Process
+			v := tt.group[0]
+			v.Affair.Process = nil
+			v.Affair.ID = "20250058"
+			v.Affair.Type = typeFederalCouncil
+			final := v.Subtitle == "Schlussabstimmung"
+
+			var p *votes.Process
+			var err error
+			if strings.HasPrefix(v.Jurisdiction, "staenderat") {
+				s := &Staenderat{c: c}
+				kind := "Gesamtabstimmung"
+				if final {
+					kind = "Schlussabstimmung"
+				}
+				c.labels[v.SourceID] = voteLabel{subject: kind, meaningYes: "Annahme des Entwurfs", meaningNo: "Ablehnung des Entwurfs"}
+				p, err = s.Process([]votes.Vote{v})
+			} else {
+				c.labels[v.SourceID] = voteLabel{billNumber: 1, meaningYes: "Adopter le projet", meaningNo: "Rejeter le projet"}
+				p, err = c.Process([]votes.Vote{v})
+			}
+			if err != nil || p == nil {
+				t.Fatalf("Process = %+v, %v", p, err)
+			}
+			if err := p.Validate(); err != nil {
+				t.Errorf("invalid process: %v", err)
+			}
+			if got, want := stepLines(p.Steps), stepLines(want.Steps); got != want {
+				t.Errorf("steps =\n%s\nwant\n%s", got, want)
+			}
+			if p.Next != want.Next || p.StatusLabel != want.StatusLabel || p.VoteAbout != want.VoteAbout {
+				t.Errorf("status %q next %q about %q\nwant %q %q %q", p.StatusLabel, p.Next, p.VoteAbout, want.StatusLabel, want.Next, want.VoteAbout)
+			}
+		})
+	}
+}
+
+// The same four cards in French and Italian: every word is the post's
+// language, and the cards tell the same path.
+func TestBillPath_LSVAFrenchItalian(t *testing.T) {
+	groups := [][]votes.Vote{
+		testfixtures.LSVANationalratGesamt(), testfixtures.LSVAStaenderatGesamt(),
+		testfixtures.LSVAStaenderatSchluss(), testfixtures.LSVANationalratSchluss(),
+	}
+	for _, lang := range []votes.Language{votes.French, votes.Italian} {
+		for i, g := range groups {
+			c := newPathClient(t, "25058")
+			c.jurisdiction.Language = lang
+			v := g[0]
+			want := v.Affair.Process
+			v.Affair.Process, v.Affair.ID, v.Affair.Type = nil, "20250058", typeFederalCouncil
+			var p *votes.Process
+			var err error
+			if strings.HasPrefix(v.Jurisdiction, "staenderat") {
+				kind := map[bool]string{true: "Schlussabstimmung", false: "Gesamtabstimmung"}[v.Subtitle == "Schlussabstimmung"]
+				c.labels[v.SourceID] = voteLabel{subject: kind, meaningYes: "Annahme des Entwurfs", meaningNo: "Ablehnung des Entwurfs"}
+				p, err = (&Staenderat{c: c}).Process([]votes.Vote{v})
+			} else {
+				c.labels[v.SourceID] = voteLabel{billNumber: 1, meaningYes: "Adopter le projet", meaningNo: "Rejeter le projet"}
+				p, err = c.Process([]votes.Vote{v})
+			}
+			if err != nil || p == nil || p.Validate() != nil {
+				t.Fatalf("%s card %d: Process = %+v, %v", lang, i+1, p, err)
+			}
+			if len(p.Steps) != len(want.Steps) {
+				t.Errorf("%s card %d: %d steps, want %d", lang, i+1, len(p.Steps), len(want.Steps))
+			}
+			for j, st := range p.Steps {
+				if germanWords.MatchString(st.Label + " " + st.Detail) {
+					t.Errorf("%s card %d: German in step %d %+v", lang, i+1, j+1, st)
+				}
+				if j < len(want.Steps) && (st.State != want.Steps[j].State || st.Verdict != want.Steps[j].Verdict) {
+					t.Errorf("%s card %d: step %d %+v, want the state of %+v", lang, i+1, j+1, st, want.Steps[j])
+				}
+			}
+			if germanWords.MatchString(p.Next + " " + p.StatusLabel) {
+				t.Errorf("%s card %d: German in %q %q", lang, i+1, p.StatusLabel, p.Next)
+			}
+		}
+	}
+}
+
+func stepLines(steps []votes.ProcessStep) string {
+	var b strings.Builder
+	for _, s := range steps {
+		b.WriteString(s.Label + " | " + s.Detail + " | " + string(rune('0'+int(s.State))) + string(rune('0'+int(s.Verdict))) + "\n")
+	}
+	return b.String()
+}
+
+// The same cards drawn before the service had recorded what followed each
+// vote: the Ständerat's "Abweichung", its committee's close and the other
+// chamber's Schlussabstimmung. A card says only what is certain then.
+func TestBuildPath_BeforeTheServiceRecords(t *testing.T) {
+	w, pw := pathWordsByLanguage[votes.German], processWordsByLanguage[votes.German]
+	law := billDTO{BillNumber: 1, BillType: billTypeLaw}
+	nr52 := &reading{council: councilNational, day: "2026-03-09", code: resolutionChangedDraft}
+
+	t.Run("Zweitrat without its decision recorded", func(t *testing.T) {
+		d := pathData{bill: law, stages: billStages{first: nr52}, abbr: [3]string{"", "KVF-N", "KVF-S"}}
+		p, err := buildPath(w, pw, d, pathVote{council: councilStates, adopted: true, at: swiss(2026, 6, 3, 10, 0), fromFederalCouncil: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := stepLines(p.Steps)
+		want := "Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 00\n" +
+			"Kommission des Ständerats | KVF-S · Vorberatung | 00\n" +
+			"Ständerat | Zweitrat · 03.06.2026 · Gesamtabstimmung: angenommen | 11\n" +
+			"Schlussabstimmungen beider Räte |  | 30\n"
+		if got != want {
+			t.Errorf("steps =\n%s\nwant\n%s", got, want)
+		}
+		if p.StatusLabel != pw.pendingHeading || p.Next != pw.pendingFinal {
+			t.Errorf("line = %q %q, want the Schlussabstimmung pending", p.StatusLabel, p.Next)
+		}
+	})
+
+	t.Run("Zweitrat agreeing", func(t *testing.T) {
+		d := pathData{bill: law, stages: billStages{first: nr52}, today: &reading{council: councilStates, day: "2026-06-03", code: resolutionAgreed}}
+		p, err := buildPath(w, pw, d, pathVote{council: councilStates, adopted: true, at: swiss(2026, 6, 3, 10, 0)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cur := p.Steps[len(p.Steps)-2]; cur.Detail != "Zweitrat · 03.06.2026 · Gesamtabstimmung: angenommen, ohne Abweichungen" {
+			t.Errorf("this vote's step = %+v", cur)
+		}
+		if last := p.Steps[len(p.Steps)-1]; last.Label != w.finalsBoth {
+			t.Errorf("next = %+v, want the Schlussabstimmungen only", last)
+		}
+	})
+
+	t.Run("first Schlussabstimmung, the other not held", func(t *testing.T) {
+		d := pathData{bill: law, stages: billStages{first: nr52, second: &reading{council: councilStates, day: "2026-06-03", code: resolutionAgreed}}}
+		p, err := buildPath(w, pw, d, pathVote{council: councilNational, final: true, adopted: true, at: swiss(2026, 6, 19, 9, 0), yes: 120, no: 70})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := stepLines(p.Steps)
+		want := "Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 00\n" +
+			"Ständerat | Zweitrat · 03.06.2026 · angenommen, ohne Abweichungen | 00\n" +
+			"Schlussabstimmung Nationalrat | 19.06.2026 · angenommen, 120:70 | 11\n" +
+			"Schlussabstimmung Ständerat | 19.06.2026 | 30\n"
+		if got != want {
+			t.Errorf("steps =\n%s\nwant\n%s", got, want)
+		}
+		if p.Next != "Schlussabstimmung im Ständerat" {
+			t.Errorf("Next = %q", p.Next)
+		}
+	})
+
+	t.Run("a Rückweisung an den Bundesrat on the way", func(t *testing.T) {
+		// The Ständerat sent the bill back before its first reading; the
+		// Bundesrat returned it, and the Ständerat decided it as Zweitrat.
+		d := pathData{bill: law, submitted: "2025-05-28", stages: billStages{
+			first:  nr52,
+			second: &reading{council: councilStates, day: "2026-09-15", code: resolutionAgreed},
+			others: []reading{{council: councilStates, day: "2026-06-03", code: 34, text: "Rückweisung an den Bundesrat"}},
+		}}
+		p, err := buildPath(w, pw, d, pathVote{council: councilNational, final: true, adopted: true, at: swiss(2026, 12, 18, 9, 0), yes: 120, no: 70, fromFederalCouncil: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		got := stepLines(p.Steps)
+		want := "Bundesrat | 28.05.2025 · Botschaft | 00\n" +
+			"Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 00\n" +
+			"Ständerat | 03.06.2026 · Rückweisung an den Bundesrat | 00\n" +
+			"Ständerat | Zweitrat · 15.09.2026 · angenommen, ohne Abweichungen | 00\n" +
+			"Schlussabstimmung Nationalrat | 18.12.2026 · angenommen, 120:70 | 11\n" +
+			"Schlussabstimmung Ständerat | 18.12.2026 | 30\n"
+		if got != want {
+			t.Errorf("steps =\n%s\nwant\n%s", got, want)
+		}
+	})
+
+	t.Run("a Sistierung between the differences and the conference", func(t *testing.T) {
+		// Too long for the card: the Bundesrat goes, then the differences
+		// and the conference merge, and the Sistierung between them stays.
+		d := pathData{bill: law, submitted: "2025-05-28", stages: billStages{
+			first:      nr52,
+			second:     &reading{council: councilStates, day: "2026-06-03", code: resolutionDeviation},
+			diffs:      []reading{{council: councilNational, day: "2026-09-16", code: resolutionDeviation}},
+			conference: []reading{{council: councilNational, day: "2026-12-14", code: resolutionConference}, {council: councilStates, day: "2026-12-15", code: resolutionConference}},
+			others:     []reading{{council: councilStates, day: "2026-09-21", code: 65, text: "Sistierung"}},
+		}}
+		p, err := buildPath(w, pw, d, pathVote{council: councilStates, final: true, adopted: true, at: swiss(2026, 12, 18, 8, 30), yes: 40, no: 3, fromFederalCouncil: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := stepLines(p.Steps)
+		want := "Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 00\n" +
+			"Ständerat | Zweitrat · 03.06.2026 · angenommen, mit Abweichungen | 00\n" +
+			"Differenzen und Einigungskonferenz | 16.09.–15.12.2026 · bereinigt | 00\n" +
+			"Ständerat | 21.09.2026 · Sistierung | 00\n" +
+			"Schlussabstimmung Ständerat | 18.12.2026 · angenommen, 40:3 | 11\n" +
+			"Schlussabstimmung Nationalrat | 18.12.2026 | 30\n"
+		if got != want {
+			t.Errorf("steps =\n%s\nwant\n%s", got, want)
+		}
+	})
+
+	t.Run("Schlussabstimmung rejected", func(t *testing.T) {
+		d := pathData{bill: law, stages: billStages{first: nr52, second: &reading{council: councilStates, day: "2026-06-03", code: resolutionAgreed}}}
+		p, err := buildPath(w, pw, d, pathVote{council: councilNational, final: true, at: swiss(2026, 6, 19, 9, 0), yes: 70, no: 120})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		if cur := p.Steps[len(p.Steps)-1]; cur.State != votes.StepEnded || cur.Detail != "19.06.2026 · abgelehnt, 70:120" || p.Next != pw.done {
+			t.Errorf("last step %+v, next %q; want the business ended", cur, p.Next)
+		}
+	})
+}
+
+func TestStagesOf(t *testing.T) {
+	r := func(day string, council, code int) resolutionDTO {
+		ts, _ := time.Parse("2006-01-02", day)
+		return resolutionDTO{ResolutionDate: "/Date(" + strconv.FormatInt(ts.UnixMilli(), 10) + ")/", Council: council, ResolutionID: code}
+	}
+	at := swiss(2026, 12, 18, 9, 0)
+	back := r("2026-06-01", 2, 34)
+	back.ResolutionText = "Rückweisung an den Bundesrat"
+	st, _, err := stagesOf([]resolutionDTO{r("2026-03-01", 1, 62), back}, pathVote{council: councilNational, final: true, at: at})
+	if err != nil || st.second != nil || len(st.others) != 1 || st.others[0].text != "Rückweisung an den Bundesrat" {
+		t.Errorf("stages = %+v, %v; want the Rückweisung as a decision of its own", st, err)
+	}
+	if _, _, err := stagesOf([]resolutionDTO{r("2026-03-01", 1, 62), r("2026-04-01", 1, 52)}, pathVote{council: councilNational, final: true, at: at}); err == nil {
+		t.Error("a second reading of the Erstrat before the Zweitrat's read as a path")
+	}
+	st, _, err = stagesOf(
+		[]resolutionDTO{
+			r("2026-03-01", 1, 66), r("2026-03-02", 1, 62), r("2026-06-01", 2, 37), r("2026-09-01", 1, 3),
+			r("2026-12-18", 2, 36), r("2026-12-18", 1, 36),
+		}, pathVote{council: councilNational, final: true, at: at})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.first == nil || st.first.code != 62 || st.second == nil || st.second.code != 37 || len(st.diffs) != 1 || len(st.conference) != 0 {
+		t.Errorf("stages = %+v", st)
+	}
+}
+
+func TestDayRange(t *testing.T) {
+	for _, tt := range []struct{ from, to, want string }{
+		{"2026-09-16", "2026-09-28", "16.–28.09.2026"},
+		{"2025-07-01", "2025-10-06", "01.07.–06.10.2025"},
+		{"2025-12-12", "2026-03-03", "12.12.2025–03.03.2026"},
+		{"2026-11-30", "2026-11-30", "30.11.2026"},
+	} {
+		if got := dayRange(tt.from, tt.to); got != tt.want {
+			t.Errorf("dayRange(%s, %s) = %q, want %q", tt.from, tt.to, got, tt.want)
+		}
+	}
+}
+
+// A repeated Schlussabstimmung of the other chamber, or one that names no
+// bill on a business of several, leaves it unclear whether that chamber has
+// voted on this bill: the card is not drawn rather than guess (25.059, where
+// 38971 named no bill and replaced 38953).
+func TestNationalratFinal_Unclear(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"d":[` +
+			`{"ID":38953,"BillNumber":1,"Subject":"Vote final","MeaningYes":"Adopter le projet","VoteEnd":"/Date(1790930000000)/"},` +
+			`{"ID":38954,"BillNumber":2,"Subject":"Vote final","MeaningYes":"Adopter le projet","VoteEnd":"/Date(1790930100000)/"},` +
+			`{"ID":38971,"BillNumber":0,"Subject":"Vote final","MeaningYes":"Adopter le projet","VoteEnd":"/Date(1790930900000)/"}]}`))
+	}))
+	defer srv.Close()
+	c := New(testJurisdiction)
+	c.SetBaseURL(srv.URL)
+	c.billCounts = map[int64]int{20250059: 2}
+	_, _, err := c.nationalratFinal(20250059, billDTO{BillNumber: 1}, "2026-10-02")
+	if !errors.Is(err, errUnclearFinal) {
+		t.Errorf("err = %v, want the vote unclear", err)
+	}
+}

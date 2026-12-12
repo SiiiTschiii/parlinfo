@@ -63,6 +63,12 @@ func newProcessClient(t *testing.T) *Client {
 			name = filepath.Join(dir, m[1]+"_"+entity+".json")
 		}
 		data, err := os.ReadFile(name)
+		if err != nil && (entity == "Vote" || entity == "Transcript") {
+			// The other chamber's Schlussabstimmung, where a test records
+			// none: the service's decision stands in for it.
+			_, _ = w.Write([]byte(`{"d":[]}`))
+			return
+		}
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -131,22 +137,25 @@ func TestProcess_RealBusinesses(t *testing.T) {
 			next: "Erledigt",
 		},
 		{
-			// 24.065 has two bills; the vote names its own, and the history
-			// is that bill's chronology, as the business page lists it under
-			// Entwurf 1, after the business's filing: the Ständerat's
-			// Schlussabstimmung of the same day included.
+			// 24.065 has two bills; the vote names its own, and the path is
+			// that bill's, read off its decisions: the Nationalrat's
+			// "Zustimmung" of 11.06.2026 settled the differences, and the
+			// Ständerat's Schlussabstimmung of the same day, which no Vote
+			// records here, is the service's decision on it. A federal law
+			// adopted in both goes to the Referendumsfrist; the Bundesrat's
+			// message makes room for it.
 			name: "Schlussabstimmung adopted",
 			vote: onBill(c, processVote(c, "36539", "20240065", typeFederalCouncil, "Vote final", "angenommen", "",
 				"Adopter le projet", "Rejeter le projet", swiss(2026, 6, 19, 10, 8)), 1),
 			steps: []votes.ProcessStep{
-				{Label: "Eingereicht", Detail: "14.08.2024", State: votes.StepDone},
-				{Label: "Nationalrat", Detail: "16.09.2025 · Beschluss abweichend vom Entwurf", State: votes.StepDone},
-				{Label: "Ständerat", Detail: "08.06.2026 · Abweichung", State: votes.StepDone},
-				{Label: "Nationalrat", Detail: "11.06.2026 · Zustimmung", State: votes.StepDone},
-				{Label: "Ständerat", Detail: "19.06.2026 · Annahme in der Schlussabstimmung", State: votes.StepDone},
-				{Label: "Nationalrat", Detail: "19.06.2026 · Annahme in der Schlussabstimmung", State: votes.StepCompleted},
+				{Label: "Nationalrat", Detail: "Erstrat · 16.09.2025 · angenommen, mit Änderungen am Entwurf", State: votes.StepDone},
+				{Label: "Ständerat", Detail: "Zweitrat · 08.06.2026 · angenommen, mit Abweichungen", State: votes.StepDone},
+				{Label: "Differenzbereinigung", Detail: "11.06.2026 · bereinigt", State: votes.StepDone},
+				{Label: "Schlussabstimmung Ständerat", Detail: "19.06.2026 · angenommen", State: votes.StepDone},
+				{Label: "Schlussabstimmung Nationalrat", Detail: "19.06.2026 · angenommen", State: votes.StepCompleted},
+				{Label: "Referendumsfrist", Detail: "100 Tage", State: votes.StepNext},
 			},
-			next: "Erledigt",
+			next: "Vom Parlament angenommen. Nächster Schritt: Referendumsfrist, 100 Tage ab Veröffentlichung im Bundesblatt",
 		},
 	}
 	for _, tt := range tests {
@@ -309,8 +318,30 @@ func TestProcess_FrenchAndItalian(t *testing.T) {
 			next: "Liquidato", status: "Stato delle deliberazioni:",
 			about: "Ogni Cantone può proporre mediante un’iniziativa che una commissione elabori un progetto di atto legislativo dell'Assemblea federale.", //nolint:misspell // Italian, as parlament.ch words it
 		}},
-		{votes.French, "20240065", "Vote final", want{next: "Liquidé", status: "Etat des délibérations:"}},
-		{votes.Italian, "20240065", "Votazione finale", want{next: "Liquidato", status: "Stato delle deliberazioni:"}},
+		{votes.French, "20240065", "Vote final", want{
+			steps: []string{
+				"0 Conseil national | Premier conseil · 16.09.2025 · adopté, avec modifications du projet",
+				"0 Conseil des Etats | Second conseil · 08.06.2026 · adopté, avec divergences",
+				"0 Elimination des divergences | 11.06.2026 · éliminées",
+				"0 Vote final au Conseil des Etats | 19.06.2026 · adopté",
+				"4 Vote final au Conseil national | 19.06.2026 · adopté",
+				"3 Délai référendaire | 100 jours",
+			},
+			next:   "Adopté par le Parlement. Prochaine étape: délai référendaire de 100 jours dès la publication dans la Feuille fédérale",
+			status: "Etat des délibérations:",
+		}},
+		{votes.Italian, "20240065", "Votazione finale", want{
+			steps: []string{
+				"0 Consiglio nazionale | Camera prioritaria · 16.09.2025 · approvato, con modifiche al disegno",
+				"0 Consiglio degli Stati | Seconda Camera · 08.06.2026 · approvato, con divergenze",
+				"0 Appianamento delle divergenze | 11.06.2026 · appianate",
+				"0 Votazione finale Consiglio degli Stati | 19.06.2026 · approvato",
+				"4 Votazione finale Consiglio nazionale | 19.06.2026 · approvato",
+				"3 Termine di referendum | 100 giorni",
+			},
+			next:   "Approvato dal Parlamento. Prossima tappa: termine di referendum di 100 giorni dalla pubblicazione nel Foglio federale",
+			status: "Stato delle deliberazioni:",
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.lang)+" "+tt.business, func(t *testing.T) {
@@ -467,7 +498,7 @@ func TestProcess_OpenEnded(t *testing.T) {
 			name: "law rejected in the Gesamtabstimmung",
 			vote: bill(processVote(c, "31954", "20230049", typeFederalCouncil, "Gesamtabstimmung", "abgelehnt", "",
 				"Annahme der Vorlage", "Ablehnung der Vorlage", at(1709202687375)), 1),
-			step:      "29.02.2024 · Ablehnung in der Gesamtabstimmung",
+			step:      "Zweitrat · 29.02.2024 · Gesamtabstimmung: abgelehnt",
 			voteAbout: "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
 			verdict:   votes.VerdictRejected,
 		},
@@ -641,10 +672,11 @@ func TestBillProcesses_Voranschlag(t *testing.T) {
 		if !strings.HasPrefix(p.Bill, want) {
 			t.Errorf("vote %d: Bill = %q, want %q…", i+1, p.Bill, want)
 		}
-		// Bills 4 and 5 go to the Ständerat. Bill 2 is the one with the
-		// decision the others lack, the Ständerat's: the Nationalrat decided
-		// it second, and what follows is not certain.
-		if want := map[int]string{1: "", 2: "Ständerat", 3: "Ständerat"}[i]; p.Next != want {
+		// Bills 4 and 5 go to the Ständerat's committee. Bill 2 is the one
+		// with the decision the others lack, the Ständerat's: the Nationalrat
+		// decided it second, and what follows is not certain.
+		const toStates = "Vorberatung in der Kommission des Ständerats (FK-S)"
+		if want := map[int]string{1: "", 2: toStates, 3: toStates}[i]; p.Next != want {
 			t.Errorf("vote %d: Next = %q, want %q", i+1, p.Next, want)
 		}
 	}

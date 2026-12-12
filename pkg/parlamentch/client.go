@@ -87,6 +87,14 @@ type Client struct {
 
 	// council is the chamber whose roster FetchMembers reads. See WithCouncil.
 	council int
+
+	// srBase is where the Ständerat's protocols are read from, for a status
+	// card that needs the other chamber's vote; "" is the default. See
+	// SetSRProtocolBase.
+	srBase string
+	// legislatures caches each session's legislative period. See
+	// legislatureOf.
+	legislatures map[int64]int64
 }
 
 // New builds a client for the Nationalrat. It asks the service for the
