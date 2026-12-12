@@ -85,11 +85,11 @@ func TestFitSummary_ShortTextWholeAndLarge(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := "Der Bundesrat wird beauftragt, die gesetzlichen Grundlagen so anzupassen, dass X möglich wird."
-	sl, err := fitSummary("Was verlangt die Motion?", []summarySection{{text: text, source: "Eingereichter Text"}}, "Ganzer Text auf parlament.ch", 900, fonts)
+	sl, err := fitSummary("Was verlangt die Motion?", text, "Eingereichter Text", "Ganzer Text auf parlament.ch", 900, fonts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(sl.texts[0], " "); got != text {
+	if got := strings.Join(sl.text, " "); got != text {
 		t.Errorf("text not whole: %q", got)
 	}
 	if size := sl.body.Metrics().Height.Ceil(); size < lineHeight(mustFace(t, summaryBodyMax)) {
@@ -106,14 +106,14 @@ func TestFitSummary_LongTextFillsTheCard(t *testing.T) {
 	}
 	text := strings.Repeat("Der Bundesrat hat die Botschaft zur Änderung des Gesetzes verabschiedet und schlägt weitere Massnahmen vor. ", 40)
 	room := 900
-	sl, err := fitSummary("Was ändert die Vorlage?", []summarySection{{text: text, source: "Medienmitteilung des Bundesrates vom 05.06.2026"}}, "Ganzer Text auf parlament.ch", room, fonts)
+	sl, err := fitSummary("Worum geht es?", text, "Medienmitteilung des Bundesrates vom 05.06.2026", "Ganzer Text auf parlament.ch", room, fonts)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if sl.body.Metrics().Height.Ceil() != lineHeight(mustFace(t, summaryBodyMin)) {
 		t.Errorf("a long text was cut before the smallest size")
 	}
-	got := strings.Join(sl.texts[0], " ")
+	got := strings.Join(sl.text, " ")
 	if !strings.HasSuffix(got, strings.TrimSpace(summaryCut)) {
 		t.Errorf("a cut text is not marked: %q", got[len(got)-40:])
 	}
@@ -121,29 +121,6 @@ func TestFitSummary_LongTextFillsTheCard(t *testing.T) {
 		t.Errorf("the card overruns its room: %d > %d", h, room)
 	} else if h+sl.textHeight(1) <= room-sl.textHeight(1) {
 		t.Errorf("the cut left two or more lines empty: %d of %d", h, room)
-	}
-}
-
-// A drafted initiative's demand gives way first: the draft keeps the room.
-func TestFitSummary_TwoSectionsKeepTheDraft(t *testing.T) {
-	fonts, err := loadFontSet()
-	if err != nil {
-		t.Fatal(err)
-	}
-	long := strings.Repeat("Ein langer Satz über das, was die Initiative ursprünglich verlangt hat. ", 30)
-	draft := "Die Kommission hat den Entwurf gutgeheissen. Der Bundesrat muss neu begründen, warum Notrecht zulässig ist."
-	sl, err := fitSummary("Was ändert die Vorlage?", []summarySection{
-		{label: "Die Initiative verlangte", text: long, source: "Eingereichter Text"},
-		{label: "So wird sie umgesetzt", text: draft, source: "Medienmitteilung der Kommission vom 16.01.2026"},
-	}, "Ganzer Text auf parlament.ch", 900, fonts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Join(sl.texts[1], " "); got != draft {
-		t.Errorf("the draft was cut: %q", got)
-	}
-	if len(sl.sources[0]) == 0 || len(sl.sources[1]) == 0 {
-		t.Errorf("each text needs its own source line")
 	}
 }
 
@@ -171,6 +148,21 @@ func TestCutToLines_EndsOnASentenceNearby(t *testing.T) {
 	}
 }
 
+// A quote that marks its own omissions gets no second mark where the card
+// cuts it just after one.
+func TestCutToLines_NoDoubleOmission(t *testing.T) {
+	face := mustFace(t, summaryBodyMin)
+	text := "[…] Personen mit Schutzstatus S sollen leichteren Zugang zum Arbeitsmarkt erhalten. […] Die Bewilligungspflicht entfällt für alle Betriebe in der ganzen Schweiz. […]"
+	for width := 300; width <= 900; width += 20 {
+		for n := 1; n <= 4; n++ {
+			got := strings.Join(cutToLines(face, text, width, n), " ")
+			if strings.Contains(got, votes.Omission+" "+votes.Omission) || strings.Contains(got, votes.Omission+votes.Omission) {
+				t.Fatalf("width %d, %d lines: %q", width, n, got)
+			}
+		}
+	}
+}
+
 // A URL wider than the column wraps into more lines than the text has words;
 // cutting it must neither overrun the word list nor index an empty prefix.
 func TestCutToLines_OverlongWord(t *testing.T) {
@@ -185,20 +177,18 @@ func TestCutToLines_OverlongWord(t *testing.T) {
 	}
 }
 
-// Each section's text and source survive into the alt text, however long the
-// first one is.
-func TestSummaryAlt_KeepsEverySource(t *testing.T) {
+// The source survives into the alt text, however long the text is.
+func TestSummaryAlt_KeepsTheSource(t *testing.T) {
 	group := withSummary(testfixtures.SingleVoteAngenommen(), votes.Summary{
-		Kind:   votes.SummaryImplemented,
-		Asked:  strings.Repeat("Sehr lange Forderung. ", 100),
-		Change: "Die Kommission hat den Entwurf gutgeheissen.",
-		Source: "Medienmitteilung der Kommission vom 16.01.2026",
+		Kind:   votes.SummaryBill,
+		Change: strings.Repeat("Sehr langer Lead. ", 100),
+		Source: "Medienmitteilung des Bundesrates vom 05.06.2026",
 	})
 	alt := summaryAlt(group)
 	if n := len([]rune(alt)); n > maxAltRunes {
 		t.Errorf("alt text is %d runes", n)
 	}
-	for _, want := range []string{"Eingereichter Text", "Die Kommission hat den Entwurf gutgeheissen.", "Medienmitteilung der Kommission vom 16.01.2026"} {
+	for _, want := range []string{"Worum geht es?", "Sehr langer Lead.", "(Medienmitteilung des Bundesrates vom 05.06.2026)"} {
 		if !strings.Contains(alt, want) {
 			t.Errorf("alt text lacks %q:\n%s", want, alt)
 		}

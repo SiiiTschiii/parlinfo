@@ -63,9 +63,7 @@ type Words struct {
 	AsksPostulate  string // heading, a postulate
 	AsksInitiative string // heading, a parliamentary initiative
 	AsksCanton     string // heading, a Standesinitiative
-	Changes        string // heading, a bill or a drafted initiative
-	AskedLabel     string // section label: what a drafted initiative asked for
-	DraftLabel     string // section label: how the draft carries it out
+	About          string // heading, a bill: what it is about
 	SubmittedText  string // source line: the text a business was filed with, as parlament.ch names it
 	FullText       string // footer: where the whole text is
 	VoteOfTotal    string // fmt verbs: a result card's place among the group's votes
@@ -131,9 +129,7 @@ var (
 		AsksPostulate:  "Was verlangt das Postulat?",
 		AsksInitiative: "Was verlangt die Initiative?",
 		AsksCanton:     "Was verlangt der Kanton?",
-		Changes:        "Was ändert die Vorlage?",
-		AskedLabel:     "Die Initiative verlangte",
-		DraftLabel:     "So wird sie umgesetzt",
+		About:          "Worum geht es?",
 		SubmittedText:  "Eingereichter Text",
 		FullText:       "Ganzer Text auf parlament.ch",
 		VoteOfTotal:    "Abstimmung %d von %d",
@@ -190,9 +186,7 @@ var (
 		AsksPostulate:  "Que demande le postulat ?",
 		AsksInitiative: "Que demande l’initiative ?",
 		AsksCanton:     "Que demande le canton ?",
-		Changes:        "Que change le projet ?",
-		AskedLabel:     "L’initiative demandait",
-		DraftLabel:     "Sa mise en œuvre",
+		About:          "De quoi s’agit-il ?",
 		SubmittedText:  "Texte déposé",
 		FullText:       "Texte intégral sur parlament.ch",
 		VoteOfTotal:    "Vote %d sur %d",
@@ -249,9 +243,7 @@ var (
 		AsksPostulate:  "Cosa chiede il postulato?",
 		AsksInitiative: "Cosa chiede l’iniziativa?",
 		AsksCanton:     "Cosa chiede il Cantone?",
-		Changes:        "Cosa cambia il progetto?",
-		AskedLabel:     "L’iniziativa chiedeva",
-		DraftLabel:     "Come viene attuata",
+		About:          "Di cosa si tratta?",
 		SubmittedText:  "Testo depositato",
 		FullText:       "Testo integrale su parlament.ch",
 		VoteOfTotal:    "Votazione %d di %d",
