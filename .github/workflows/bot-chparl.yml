@@ -176,6 +176,15 @@ jobs:
 
           git worktree remove --force "$worktree"
 
+      # Reads only: what parlament.ch holds for every business either chamber
+      # voted on in the last three days, as latency lines in this log, so the
+      # first run that sees a business's next step dates its publication
+      # (#201; see pkg/latency). It never fails the run.
+      - name: Log publication latency
+        if: always()
+        continue-on-error: true
+        run: go run ./cmd/latency_probe
+
   # A language job runs only once one of its jurisdictions is switched on, so
   # it can ship before the state branch it restores from exists.
   fr:

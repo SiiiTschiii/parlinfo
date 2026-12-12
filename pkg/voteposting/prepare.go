@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/siiitschiii/parlinfo/pkg/latency"
 	"github.com/siiitschiii/parlinfo/pkg/votelog"
 	"github.com/siiitschiii/parlinfo/pkg/voteposting/platforms"
 	"github.com/siiitschiii/parlinfo/pkg/voteposting/voteformat"
@@ -442,6 +443,10 @@ func PostToPlatform(
 			// absent from this slice, so it is retried rather than buried.
 			for _, v := range group {
 				voteLog.MarkAsPosted(v.SourceID, post)
+				// How long after the vote its post went out (#201).
+				latency.Log("posted", "body", v.Jurisdiction, "platform", string(voteLog.Platform),
+					"vote", v.SourceID, "business", v.Affair.Number,
+					"voted", v.Date, "lag", latency.Now().Sub(v.Date))
 			}
 
 			// Save vote log after each successful post

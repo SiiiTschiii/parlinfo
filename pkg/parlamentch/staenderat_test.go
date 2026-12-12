@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/siiitschiii/parlinfo/pkg/latency"
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
 
@@ -496,5 +497,69 @@ func TestSRMeaningSide(t *testing.T) {
 		if got := srMeaningSide(c.meaning, c.kind); got != c.want {
 			t.Errorf("srMeaningSide(%q, %s) = %v, want %v", c.meaning, c.kind, got, c.want)
 		}
+	}
+}
+
+// Each protocol asked for writes a latency line (#201): pending while it is
+// not online, online with the vote's time once it is read.
+func TestStaenderat_ProtocolLatencyLines(t *testing.T) {
+	var out strings.Builder
+	latency.Out = &out
+	t.Cleanup(func() { latency.Out = os.Stdout })
+
+	s, _ := newTestStaenderat(t)
+	vs, err := s.FetchRecent(50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.GroupByAffair(vs); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"latency event=protocol body=staenderat vote=sr-52-9999 state=pending seen=",
+		"latency event=protocol body=staenderat vote=sr-52-8761 state=online voted=2026-12-10T09:10:25Z seen=",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no line %q in\n%s", want, out.String())
+		}
+	}
+}
+
+// Observe keeps the statuses and resolutions from since on, and dates a
+// resolution, which the service records as a day, by that day in Zürich.
+func TestObserve(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/BusinessStatus":
+			_, _ = w.Write([]byte(`{"d":[` +
+				`{"BusinessStatusId":202,"BusinessStatusName":"Eingereicht","BusinessStatusDate":"/Date(1770000000000)/"},` +
+				`{"BusinessStatusId":208,"BusinessStatusName":"In Kommission des Nationalrats","BusinessStatusDate":"/Date(1796892524000)/"}]}`))
+		case "/Bill":
+			_, _ = w.Write([]byte(`{"d":[{"ID":"b1","BillNumber":1,"BillType":1}]}`))
+		case "/Resolution":
+			_, _ = w.Write([]byte(`{"d":[` +
+				`{"ResolutionId":20,"ResolutionText":"Annahme","ResolutionDate":"/Date(1770000000000)/"},` +
+				`{"ResolutionId":62,"ResolutionText":"Beschluss gemäss Entwurf","ResolutionDate":"/Date(1796860800000)/"}]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	c := New(votes.Jurisdiction{Key: "staenderat"})
+	c.SetBaseURL(srv.URL)
+	c.retryDelay = 0
+
+	since := time.Date(2026, 12, 9, 12, 0, 0, 0, zurich)
+	obs, err := c.Observe(20260059, since)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, o := range obs {
+		got = append(got, o.Kind+" "+o.Name+" "+o.At.In(zurich).Format("02.01.2006 15:04"))
+	}
+	want := "status In Kommission des Nationalrats 10.12.2026 09:48 | resolution Beschluss gemäss Entwurf 10.12.2026 00:00"
+	if strings.Join(got, " | ") != want {
+		t.Errorf("observed %q, want %q", strings.Join(got, " | "), want)
 	}
 }
