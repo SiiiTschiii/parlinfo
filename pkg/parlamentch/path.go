@@ -26,9 +26,14 @@ import (
 //   - the Schlussabstimmungen, read off the votes themselves, since the
 //     service records the decision (36, 56) hours after the vote.
 //
-// A decision of any other kind that changes the path — a Rückweisung an den
-// Bundesrat, a Sistierung, a rejected conference proposal — gets no card:
-// the stages above would tell the bill's story wrong.
+// A decision of any other kind — a Rückweisung an den Bundesrat, a
+// Sistierung, a rejected conference proposal — is a step of its own, in the
+// service's words, where it fell: it is past at the vote, since a bill takes
+// its Gesamt- or Schlussabstimmung only once it is back on the stages above.
+// The steps to come do not change for it: they follow from the vote and the
+// law. Only a path whose stages cannot be told apart gets no card: a second
+// reading of the Erstrat before the Zweitrat's, a decision after the
+// Einigungskonferenz.
 //
 // A step to come is shown only where it is certain. Some are by law: after a
 // Gesamtabstimmung as Erstrat the other chamber's committee and the other
@@ -93,6 +98,7 @@ type reading struct {
 	council int
 	day     string
 	code    int
+	text    string // the service's ResolutionText, for a decision outside the stages
 }
 
 // billStages are the stages of a bill's path before a vote.
@@ -100,6 +106,9 @@ type billStages struct {
 	first, second *reading
 	diffs         []reading
 	conference    []reading
+	// others are the council decisions outside the stages, each with the
+	// service's text, as their own steps (see billPath).
+	others []reading
 }
 
 // stagesOf reads a bill's decisions into its stages. Only the decisions the
@@ -150,7 +159,9 @@ func stagesOf(rs []resolutionDTO, v pathVote) (st billStages, today *reading, er
 		case resolutionConference:
 			st.conference = append(st.conference, rd)
 		default:
-			return st, nil, fmt.Errorf("decision %d (%s)", code, strings.TrimSpace(r.ResolutionText))
+			if rd.text = strings.TrimSpace(r.ResolutionText); rd.text != "" {
+				st.others = append(st.others, rd)
+			}
 		}
 	}
 	return st, today, nil
@@ -293,7 +304,7 @@ func buildPath(w pathWords, pw processWords, d pathData, v pathVote) (*votes.Pro
 	pb := &pathBuilder{w: w, pw: pw, d: d, v: v, p: &votes.Process{}, bundesrat: -1, committeeDone: -1, diffs: -1, conf: -1}
 	if v.fromFederalCouncil && d.submitted != "" && d.submitted < v.day() {
 		pb.bundesrat = len(pb.hist)
-		pb.hist = append(pb.hist, votes.ProcessStep{Label: w.federalCouncil, Detail: dated(d.submitted, w.message), State: votes.StepDone})
+		pb.add(d.submitted, votes.ProcessStep{Label: w.federalCouncil, Detail: dated(d.submitted, w.message), State: votes.StepDone})
 	}
 	var err error
 	if v.final {
@@ -304,6 +315,7 @@ func buildPath(w pathWords, pw processWords, d pathData, v pathVote) (*votes.Pro
 	if err != nil {
 		return nil, err
 	}
+	pb.insertOthers()
 	pb.fit()
 	pb.p.Steps = append(append(pb.hist, pb.cur), pb.next...)
 	return pb.p, nil
@@ -321,10 +333,41 @@ type pathBuilder struct {
 	v    pathVote
 	p    *votes.Process
 	hist []votes.ProcessStep
+	days []string // the day each step of hist is placed by, for insertOthers
 	cur  votes.ProcessStep
 	next []votes.ProcessStep
 
 	bundesrat, committeeDone, diffs, conf int
+}
+
+// add appends a step to the history, placed at day.
+func (pb *pathBuilder) add(day string, s votes.ProcessStep) {
+	pb.hist = append(pb.hist, s)
+	pb.days = append(pb.days, day)
+}
+
+// insertOthers places each decision outside the stages in the history by its
+// day: after the steps of its day and before the first of a later one. The
+// committee before the vote is placed on the vote's day, so a decision comes
+// before it. A step's index that fit uses moves with it.
+func (pb *pathBuilder) insertOthers() {
+	for _, r := range pb.d.stages.others {
+		i := len(pb.hist)
+		for j, d := range pb.days {
+			if d > r.day {
+				i = j
+				break
+			}
+		}
+		s := votes.ProcessStep{Label: pb.w.councils[r.council], Detail: dated(r.day, r.text), State: votes.StepDone}
+		pb.hist = append(pb.hist[:i], append([]votes.ProcessStep{s}, pb.hist[i:]...)...)
+		pb.days = append(pb.days[:i], append([]string{r.day}, pb.days[i:]...)...)
+		for _, j := range []*int{&pb.bundesrat, &pb.committeeDone, &pb.diffs, &pb.conf} {
+			if *j >= i {
+				*j++
+			}
+		}
+	}
 }
 
 // finals reports whether the bill is certain to see a Schlussabstimmung once
@@ -355,12 +398,12 @@ func (pb *pathBuilder) overallVote() error {
 		role = w.first
 	case st.first.council != c && st.second == nil:
 		role = w.second
-		pb.hist = append(pb.hist, readingStep(w, w.first, *st.first, w.firstWord(st.first.code)))
+		pb.add(st.first.day, readingStep(w, w.first, *st.first, w.firstWord(st.first.code)))
 	default:
 		return none("Gesamtabstimmung nach den ersten Lesungen beider Räte: keine Regel")
 	}
 	pb.committeeDone = len(pb.hist)
-	pb.hist = append(pb.hist, pb.committee(c))
+	pb.add(v.day(), pb.committee(c))
 
 	word, verdict := w.rejected, votes.VerdictRejected
 	if v.adopted {
@@ -407,12 +450,11 @@ func (pb *pathBuilder) finalVote() error {
 	if st.first == nil || st.second == nil {
 		return none("Schlussabstimmung ohne die Lesungen beider Räte")
 	}
-	pb.hist = append(pb.hist,
-		readingStep(w, w.first, *st.first, w.firstWord(st.first.code)),
-		readingStep(w, w.second, *st.second, w.secondWord(st.second.code)))
+	pb.add(st.first.day, readingStep(w, w.first, *st.first, w.firstWord(st.first.code)))
+	pb.add(st.second.day, readingStep(w, w.second, *st.second, w.secondWord(st.second.code)))
 	if len(st.diffs) > 0 {
 		pb.diffs = len(pb.hist)
-		pb.hist = append(pb.hist, votes.ProcessStep{Label: w.diffs, Detail: d.diffsDetail(w), State: votes.StepDone})
+		pb.add(st.diffs[0].day, votes.ProcessStep{Label: w.diffs, Detail: d.diffsDetail(w), State: votes.StepDone})
 	}
 	if len(st.conference) > 0 {
 		pb.conf = len(pb.hist)
@@ -420,11 +462,11 @@ func (pb *pathBuilder) finalVote() error {
 		if conferenceBoth(st.conference) {
 			detail += " · " + w.conferenceBoth
 		}
-		pb.hist = append(pb.hist, votes.ProcessStep{Label: w.conference, Detail: detail, State: votes.StepDone})
+		pb.add(st.conference[0].day, votes.ProcessStep{Label: w.conference, Detail: detail, State: votes.StepDone})
 	}
 	before := d.other != nil && (d.other.at.IsZero() || d.other.at.Before(v.at))
 	if before {
-		pb.hist = append(pb.hist, votes.ProcessStep{Label: w.finals[o], Detail: d.other.detail(w, v.day()), State: votes.StepDone})
+		pb.add(v.day(), votes.ProcessStep{Label: w.finals[o], Detail: d.other.detail(w, v.day()), State: votes.StepDone})
 	}
 	pb.cur = votes.ProcessStep{Label: w.finals[c], Detail: finalVote{adopted: v.adopted, yes: v.yes, no: v.no, tally: v.yes+v.no > 0}.detail(w, v.day())}
 	pb.p.VoteAbout = pw.finalAbout

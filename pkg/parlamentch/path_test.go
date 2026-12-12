@@ -270,6 +270,33 @@ func TestBuildPath_BeforeTheServiceRecords(t *testing.T) {
 		}
 	})
 
+	t.Run("a Rückweisung an den Bundesrat on the way", func(t *testing.T) {
+		// The Ständerat sent the bill back before its first reading; the
+		// Bundesrat returned it, and the Ständerat decided it as Zweitrat.
+		d := pathData{bill: law, submitted: "2025-05-28", stages: billStages{
+			first:  nr52,
+			second: &reading{council: councilStates, day: "2026-09-15", code: resolutionAgreed},
+			others: []reading{{council: councilStates, day: "2026-06-03", code: 34, text: "Rückweisung an den Bundesrat"}},
+		}}
+		p, err := buildPath(w, pw, d, pathVote{council: councilNational, final: true, adopted: true, at: swiss(2026, 12, 18, 9, 0), yes: 120, no: 70, fromFederalCouncil: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		got := stepLines(p.Steps)
+		want := "Bundesrat | 28.05.2025 · Botschaft | 00\n" +
+			"Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 00\n" +
+			"Ständerat | 03.06.2026 · Rückweisung an den Bundesrat | 00\n" +
+			"Ständerat | Zweitrat · 15.09.2026 · angenommen, ohne Abweichungen | 00\n" +
+			"Schlussabstimmung Nationalrat | 18.12.2026 · angenommen, 120:70 | 11\n" +
+			"Schlussabstimmung Ständerat | 18.12.2026 | 30\n"
+		if got != want {
+			t.Errorf("steps =\n%s\nwant\n%s", got, want)
+		}
+	})
+
 	t.Run("Schlussabstimmung rejected", func(t *testing.T) {
 		d := pathData{bill: law, stages: billStages{first: nr52, second: &reading{council: councilStates, day: "2026-06-03", code: resolutionAgreed}}}
 		p, err := buildPath(w, pw, d, pathVote{council: councilNational, final: true, at: swiss(2026, 6, 19, 9, 0), yes: 70, no: 120})
@@ -291,14 +318,20 @@ func TestStagesOf(t *testing.T) {
 		return resolutionDTO{ResolutionDate: "/Date(" + strconv.FormatInt(ts.UnixMilli(), 10) + ")/", Council: council, ResolutionID: code}
 	}
 	at := swiss(2026, 12, 18, 9, 0)
-	_, _, err := stagesOf([]resolutionDTO{r("2026-03-01", 1, 62), r("2026-06-01", 2, 34)}, pathVote{council: councilNational, final: true, at: at})
-	if err == nil {
-		t.Error("a Rückweisung an den Bundesrat read as a stage")
+	back := r("2026-06-01", 2, 34)
+	back.ResolutionText = "Rückweisung an den Bundesrat"
+	st, _, err := stagesOf([]resolutionDTO{r("2026-03-01", 1, 62), back}, pathVote{council: councilNational, final: true, at: at})
+	if err != nil || st.second != nil || len(st.others) != 1 || st.others[0].text != "Rückweisung an den Bundesrat" {
+		t.Errorf("stages = %+v, %v; want the Rückweisung as a decision of its own", st, err)
 	}
-	st, _, err := stagesOf([]resolutionDTO{
-		r("2026-03-01", 1, 66), r("2026-03-02", 1, 62), r("2026-06-01", 2, 37), r("2026-09-01", 1, 3),
-		r("2026-12-18", 2, 36), r("2026-12-18", 1, 36),
-	}, pathVote{council: councilNational, final: true, at: at})
+	if _, _, err := stagesOf([]resolutionDTO{r("2026-03-01", 1, 62), r("2026-04-01", 1, 52)}, pathVote{council: councilNational, final: true, at: at}); err == nil {
+		t.Error("a second reading of the Erstrat before the Zweitrat's read as a path")
+	}
+	st, _, err = stagesOf(
+		[]resolutionDTO{
+			r("2026-03-01", 1, 66), r("2026-03-02", 1, 62), r("2026-06-01", 2, 37), r("2026-09-01", 1, 3),
+			r("2026-12-18", 2, 36), r("2026-12-18", 1, 36),
+		}, pathVote{council: councilNational, final: true, at: at})
 	if err != nil {
 		t.Fatal(err)
 	}
