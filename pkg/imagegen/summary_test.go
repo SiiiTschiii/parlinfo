@@ -148,6 +148,21 @@ func TestCutToLines_EndsOnASentenceNearby(t *testing.T) {
 	}
 }
 
+// A quote that marks its own omissions gets no second mark where the card
+// cuts it just after one.
+func TestCutToLines_NoDoubleOmission(t *testing.T) {
+	face := mustFace(t, summaryBodyMin)
+	text := "[…] Personen mit Schutzstatus S sollen leichteren Zugang zum Arbeitsmarkt erhalten. […] Die Bewilligungspflicht entfällt für alle Betriebe in der ganzen Schweiz. […]"
+	for width := 300; width <= 900; width += 20 {
+		for n := 1; n <= 4; n++ {
+			got := strings.Join(cutToLines(face, text, width, n), " ")
+			if strings.Contains(got, votes.Omission+" "+votes.Omission) || strings.Contains(got, votes.Omission+votes.Omission) {
+				t.Fatalf("width %d, %d lines: %q", width, n, got)
+			}
+		}
+	}
+}
+
 // A URL wider than the column wraps into more lines than the text has words;
 // cutting it must neither overrun the word list nor index an empty prefix.
 func TestCutToLines_OverlongWord(t *testing.T) {

@@ -47,7 +47,7 @@ func TestSummaryOf(t *testing.T) {
 			name:   "bill: the lead of the Federal Council's release, without the procedure",
 			b:      summaryBusinessDTO{BusinessType: 1, InitialSituation: billSituation},
 			kind:   votes.SummaryBill,
-			change: "Künftig sollen in Notsituationen auch nicht zugelassene Impfstoffe eingesetzt werden dürfen, wenn keine zugelassenen vorhanden sind.",
+			change: "[…] Künftig sollen in Notsituationen auch nicht zugelassene Impfstoffe eingesetzt werden dürfen, wenn keine zugelassenen vorhanden sind. […]",
 			source: "Medienmitteilung des Bundesrates vom 05.06.2026",
 		},
 		{
@@ -108,26 +108,26 @@ func TestLead(t *testing.T) {
 		{
 			name:    "the title is skipped, a bold lead is not, and its procedure goes",
 			section: `<p><strong>Bundesrat will X</strong></p><p><strong>Der Bundesrat hat an seiner Sitzung vom 8. Oktober 2025 die Botschaft verabschiedet. Personen mit Schutzstatus S sollen leichteren Zugang zum Arbeitsmarkt erhalten, wenn sie eine Stelle finden.</strong></p>`,
-			want:    "Personen mit Schutzstatus S sollen leichteren Zugang zum Arbeitsmarkt erhalten, wenn sie eine Stelle finden.",
+			want:    "[…] Personen mit Schutzstatus S sollen leichteren Zugang zum Arbeitsmarkt erhalten, wenn sie eine Stelle finden.",
 		},
 		{
 			// "am 25. Februar" is no sentence end: split there, the date's
 			// first half would survive the filter on its own.
 			name:    "a date stays inside its sentence",
 			section: `<p><strong>T</strong></p><p>Der Bundesrat hat am 25. Februar 2026 die Botschaft zum Raumfahrtgesetz verabschiedet. Das Gesetz regelt erstmals die Anforderungen für den Betrieb von Schweizer Satelliten im Weltraum und ihre Aufsicht.</p>`,
-			want:    "Das Gesetz regelt erstmals die Anforderungen für den Betrieb von Schweizer Satelliten im Weltraum und ihre Aufsicht.",
+			want:    "[…] Das Gesetz regelt erstmals die Anforderungen für den Betrieb von Schweizer Satelliten im Weltraum und ihre Aufsicht.",
 		},
 		{
 			name: "a lead of procedure and opinion gives way to the next paragraph",
 			section: `<p><strong>T</strong></p><p>Der Bundesrat hat die Botschaft zur Volksinitiative verabschiedet. Er beantragt, die Initiative abzulehnen. Sie geht aus Sicht des Bundesrates zu weit.</p>` +
 				`<p>Am 11. November 2024 wurde die Initiative eingereicht. Diese fordert ein umfassendes Verbot von Tierversuchen in der Schweiz sowie von Zucht, Haltung und Handel zu diesem Zweck.</p>`,
-			want: "Diese fordert ein umfassendes Verbot von Tierversuchen in der Schweiz sowie von Zucht, Haltung und Handel zu diesem Zweck.",
+			want: "[…] Diese fordert ein umfassendes Verbot von Tierversuchen in der Schweiz sowie von Zucht, Haltung und Handel zu diesem Zweck.",
 		},
 		{
 			// RE2's \b would find no word boundary after "adopté".
 			name:    "French: the adopted message goes, accents and all",
 			section: `<p><strong>T</strong></p><p>Le Conseil fédéral a adopté le message relatif à la loi sur la protection des animaux. Les animaux de rente devront disposer de plus d'espace et d'un accès régulier à l'extérieur toute l'année.</p>`,
-			want:    "Les animaux de rente devront disposer de plus d'espace et d'un accès régulier à l'extérieur toute l'année.",
+			want:    "[…] Les animaux de rente devront disposer de plus d'espace et d'un accès régulier à l'extérieur toute l'année.",
 		},
 		{
 			name:    "Italian: a word containing «sito» is no web address",
@@ -137,12 +137,22 @@ func TestLead(t *testing.T) {
 		{
 			name:    "French: approval, opinion and publication dropped",
 			section: `<p><strong>T</strong></p><p>Le 5 juin 2026, le Conseil fédéral a approuvé le message. Le Conseil fédéral estime que la mesure est nécessaire. Le texte paraîtra sur papier en septembre. Les animaux malades pourront être soignés plus rapidement et partout en Suisse en cas d'épizootie grave.</p>`,
-			want:    "Les animaux malades pourront être soignés plus rapidement et partout en Suisse en cas d'épizootie grave.",
+			want:    "[…] Les animaux malades pourront être soignés plus rapidement et partout en Suisse en cas d'épizootie grave.",
 		},
 		{
 			name:    "Italian: approval and announcement dropped",
 			section: `<p><strong>T</strong></p><p>Il Consiglio federale ha approvato il messaggio. Dopo aver reso noto i valori di riferimento, presenta il disegno. In futuro le imprese svizzere potranno assumere più facilmente persone con statuto di protezione S.</p>`,
-			want:    "In futuro le imprese svizzere potranno assumere più facilmente persone con statuto di protezione S.",
+			want:    "[…] In futuro le imprese svizzere potranno assumere più facilmente persone con statuto di protezione S.",
+		},
+		{
+			name:    "a sentence dropped between two is marked where it was",
+			section: `<p><strong>T</strong></p><p>Personen mit Schutzstatus S sollen leichteren Zugang zum Arbeitsmarkt erhalten. Der Bundesrat hat dazu die Botschaft verabschiedet. Die Bewilligungspflicht entfällt.</p>`,
+			want:    "Personen mit Schutzstatus S sollen leichteren Zugang zum Arbeitsmarkt erhalten. […] Die Bewilligungspflicht entfällt.",
+		},
+		{
+			name:    "the release going on is marked at the end",
+			section: `<p><strong>T</strong></p><p>Personen mit Schutzstatus S sollen leichteren Zugang zum Arbeitsmarkt erhalten, wenn sie eine Stelle in der Schweiz finden.</p><p>Weiteres.</p>`,
+			want:    "Personen mit Schutzstatus S sollen leichteren Zugang zum Arbeitsmarkt erhalten, wenn sie eine Stelle in der Schweiz finden. […]",
 		},
 		{
 			name:    "too little left: none",

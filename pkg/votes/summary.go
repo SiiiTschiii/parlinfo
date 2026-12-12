@@ -5,6 +5,11 @@ import (
 	"strings"
 )
 
+// Omission marks text left out of a quote, as a newspaper marks it: where a
+// sentence was dropped, and before or after a passage taken from a longer
+// text.
+const Omission = "[…]"
+
 // Summary is what the business a vote was on asks for or changes, in the
 // parliament's own words, for the carousel card that says so.
 //
@@ -30,7 +35,8 @@ type Summary struct {
 	Asked string
 
 	// Change is what a bill is about, quoted from the press release published
-	// with it. Empty for a business that only asks.
+	// with it, every omission marked with Omission. Empty for a business that
+	// only asks.
 	Change string
 
 	// Source names the press release Change is quoted from, as the card's

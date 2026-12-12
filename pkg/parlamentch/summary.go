@@ -220,29 +220,48 @@ func wholeWord(alts string) string { return startsWord(alts) + `(?:[^\p{L}\p{N}]
 // or opinion (reProcedure). A lead that is nothing but those gives way to the
 // next paragraph, up to leadParagraphs. Empty when none has leadMin left: the
 // card is better left out than filled with procedure.
+//
+// The lead is a quote, so every omission is marked with votes.Omission, as in a
+// newspaper: before it when the release says something first (beyond the
+// title), between sentences where one was dropped, and after it when the
+// release goes on.
 func lead(section string) string {
-	paragraphs := 0
-	for _, m := range reParagraph.FindAllStringSubmatch(section, -1) {
-		text := plainText(m[1])
+	paragraphs, skipped := 0, false
+	for _, m := range reParagraph.FindAllStringSubmatchIndex(section, -1) {
+		inner := section[m[2]:m[3]]
+		text := plainText(inner)
 		if text == "" || text == "." {
 			continue
 		}
 		paragraphs++
-		if paragraphs == 1 && reBoldOnly.MatchString(m[1]) {
+		if paragraphs == 1 && reBoldOnly.MatchString(inner) {
 			continue // the release's own title
 		}
 		if paragraphs > leadParagraphs+1 {
 			return ""
 		}
-		var kept []string
+		var parts, kept []string
+		gap := skipped
 		for _, sentence := range sentences(text) {
-			if !reProcedure.MatchString(sentence) {
-				kept = append(kept, sentence)
+			if reProcedure.MatchString(sentence) {
+				gap = true
+				continue
 			}
+			if gap {
+				parts = append(parts, votes.Omission)
+				gap = false
+			}
+			parts = append(parts, sentence)
+			kept = append(kept, sentence)
 		}
-		if out := strings.Join(kept, " "); len(out) >= leadMin {
-			return out
+		if len(strings.Join(kept, " ")) < leadMin {
+			skipped = true
+			continue
 		}
+		if gap || plainText(section[m[1]:]) != "" {
+			parts = append(parts, votes.Omission)
+		}
+		return strings.Join(parts, " ")
 	}
 	return ""
 }

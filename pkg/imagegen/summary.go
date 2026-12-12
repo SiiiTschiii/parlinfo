@@ -37,7 +37,7 @@ const (
 	summaryBarWidth = 8
 	summaryIndent   = 34
 	// summaryCut marks a quote cut short, as parlament.ch's own excerpts do.
-	summaryCut = " […]"
+	summaryCut = " " + votes.Omission
 )
 
 // HasSummaryCard reports whether GenerateCards draws a summary card for the
@@ -151,6 +151,11 @@ func cutToLines(face font.Face, text string, width, n int) []string {
 			kept = kept[:j+1]
 			break
 		}
+	}
+	// A cut just after an omission the quote marks itself needs no second
+	// mark.
+	for len(kept) > 1 && kept[len(kept)-1] == votes.Omission {
+		kept = kept[:len(kept)-1]
 	}
 	return wrapText(face, strings.Join(kept, " ")+summaryCut, width)
 }
