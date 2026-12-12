@@ -39,19 +39,21 @@ var channels = []Channel{
 		Key: "chparl",
 		// Bundesbern on an account named for Zürich would misstate whose
 		// votes these are, so the Nationalrat has accounts of its own
-		// (@chparlinfo) and its own workflow, bot-chparl.yml.
-		Jurisdictions: []string{NationalratKey},
+		// (@chparlinfo) and its own workflow, bot-chparl.yml. The Ständerat
+		// posts to the same accounts: a reader follows the Bundesversammlung,
+		// and the band says which chamber voted.
+		Jurisdictions: []string{NationalratKey, StaenderatKey},
 	},
 	{
 		// The same votes in French and in Italian, each to accounts of its
 		// own: a reader who wants one language should not have to scroll past
 		// the other two.
 		Key:           "chparl-fr",
-		Jurisdictions: []string{NationalratFrenchKey},
+		Jurisdictions: []string{NationalratFrenchKey, StaenderatFrenchKey},
 	},
 	{
 		Key:           "chparl-it",
-		Jurisdictions: []string{NationalratItalianKey},
+		Jurisdictions: []string{NationalratItalianKey, StaenderatItalianKey},
 	},
 }
 

@@ -5,6 +5,7 @@ import (
 	"log"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/siiitschiii/parlinfo/pkg/votes"
@@ -260,17 +261,17 @@ func (s *Staenderat) GroupByAffair(vs []votes.Vote) ([][]votes.Vote, error) {
 		if !ok {
 			return nil, fmt.Errorf("parlamentch: vote %s was not fetched by this source", v.SourceID)
 		}
-		data, status, err := s.c.download(v.ArchiveURL)
-		if status == 404 {
-			log.Printf("ℹ️  parlamentch: the protocol of Ständerat vote %s is not online yet: %s", v.SourceID, v.ArchiveURL)
-			continue
-		}
+		res, online, err := s.protocol(v.ArchiveURL)
 		if err != nil {
 			return nil, err
 		}
-		p, err := parseSRProtocol(data)
-		if err != nil {
-			log.Printf("⚠️  parlamentch: Ständerat vote %s: %v (%s)", v.SourceID, err, v.ArchiveURL)
+		if !online {
+			log.Printf("ℹ️  parlamentch: the protocol of Ständerat vote %s is not online yet: %s", v.SourceID, v.ArchiveURL)
+			continue
+		}
+		p := res.p
+		if res.err != nil {
+			log.Printf("⚠️  parlamentch: Ständerat vote %s: %v (%s)", v.SourceID, res.err, v.ArchiveURL)
 			v.Type = ""
 			kept = append(kept, v)
 			continue
@@ -294,6 +295,38 @@ func (s *Staenderat) GroupByAffair(vs []votes.Vote) ([][]votes.Vote, error) {
 		return nil, nil
 	}
 	return votes.GroupByAffairAndDate(kept), nil
+}
+
+// protocols holds every protocol read in this process, by URL, parsed or
+// refused. A run builds a source per platform, and without it would download
+// each protocol, some 600 kB, once for each; a protocol does not change once
+// online. A protocol not yet online is not held, so the next platform asks
+// again.
+var protocols sync.Map // URL → protocolResult
+
+type protocolResult struct {
+	p   *srProtocol
+	err error
+}
+
+// protocol reads the protocol at u. online is false while it is not
+// published; err is a download failure, which fails the run. Otherwise the
+// result holds the protocol, or why it was refused.
+func (s *Staenderat) protocol(u string) (res protocolResult, online bool, err error) {
+	if r, ok := protocols.Load(u); ok {
+		return r.(protocolResult), true, nil
+	}
+	data, status, err := s.c.download(u)
+	if status == 404 {
+		return protocolResult{}, false, nil
+	}
+	if err != nil {
+		return protocolResult{}, true, err
+	}
+	p, perr := parseSRProtocol(data)
+	res = protocolResult{p: p, err: perr}
+	protocols.Store(u, res)
+	return res, true, nil
 }
 
 // srVoteKind is "Gesamtabstimmung" or "Schlussabstimmung" for a protocol of

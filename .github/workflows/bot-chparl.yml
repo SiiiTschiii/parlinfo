@@ -1,7 +1,8 @@
 name: CH Parl Info Bot
 
-# The Nationalrat's votes, once per language: German (chparl), French
-# (chparl-fr) and Italian (chparl-it). Each job is a bot of its own, with its
+# The Nationalrat's and the Ständerat's votes, once per language: German
+# (chparl), French (chparl-fr) and Italian (chparl-it). Both chambers post to
+# each language's accounts. Each job is a bot of its own, with its
 # own accounts, vote log and state branch, so the three run side by side. They
 # run the same steps, written out once under the de job and reused by the
 # others, with what differs between them in each job's env. See SETUP.md.
@@ -46,8 +47,11 @@ jobs:
       # Its own branch, so no two bots ever push to the same ref. It must
       # exist before the first run; see SETUP.md.
       STATE_BRANCH: state-log-chparl
-      # Vote logs live at data/<jurisdiction>/posted_votes_<platform>.json.
-      STATE_FILES: "data/nationalrat/posted_votes_*.json"
+      # Vote logs live at data/<jurisdiction>/posted_votes_<platform>.json,
+      # one directory per chamber. The pattern takes every log the branch
+      # holds: a chamber whose logs are not there yet starts from an empty log,
+      # bounded by its JURISDICTION_<KEY>_POST_FROM.
+      STATE_FILES: "data/*/posted_votes_*.json"
       # Only this job's channel. main.go walks every channel when this is unset.
       CHANNEL: chparl
       # Each platform skips itself while its credentials are unset, so a
@@ -91,6 +95,11 @@ jobs:
       # The first sitting date posted, on every platform (YYYY-MM-DD). The
       # vote logs start empty on it, so nothing earlier is ever posted.
       JURISDICTION_NATIONALRAT_POST_FROM: ${{ vars.JURISDICTION_NATIONALRAT_POST_FROM }}
+      # The Ständerat, on the same accounts, switched on and bounded the same
+      # way, independently of the Nationalrat.
+      MAX_VOTE_AGE_DAYS_STAENDERAT: ${{ vars.MAX_VOTE_AGE_DAYS_STAENDERAT }}
+      JURISDICTION_STAENDERAT_ENABLED: ${{ vars.JURISDICTION_STAENDERAT_ENABLED }}
+      JURISDICTION_STAENDERAT_POST_FROM: ${{ vars.JURISDICTION_STAENDERAT_POST_FROM }}
     steps: &steps
       - name: Checkout code
         uses: actions/checkout@v5
@@ -167,10 +176,10 @@ jobs:
 
           git worktree remove --force "$worktree"
 
-  # A language job runs only once its jurisdiction is switched on, so it can
-  # ship before the state branch it restores from exists.
+  # A language job runs only once one of its jurisdictions is switched on, so
+  # it can ship before the state branch it restores from exists.
   fr:
-    if: vars.JURISDICTION_NATIONALRAT_FR_ENABLED == 'true'
+    if: vars.JURISDICTION_NATIONALRAT_FR_ENABLED == 'true' || vars.JURISDICTION_STAENDERAT_FR_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -180,7 +189,7 @@ jobs:
     env:
       CHANNEL: chparl-fr
       STATE_BRANCH: state-log-chparl-fr
-      STATE_FILES: "data/nationalrat-fr/posted_votes_*.json"
+      STATE_FILES: "data/*/posted_votes_*.json"
       CHPARL_FR_X_API_KEY: ${{ secrets.CHPARL_FR_X_API_KEY }}
       CHPARL_FR_X_API_SECRET: ${{ secrets.CHPARL_FR_X_API_SECRET }}
       CHPARL_FR_X_ACCESS_TOKEN: ${{ secrets.CHPARL_FR_X_ACCESS_TOKEN }}
@@ -206,10 +215,13 @@ jobs:
       MAX_VOTE_AGE_DAYS_NATIONALRAT_FR: ${{ vars.MAX_VOTE_AGE_DAYS_NATIONALRAT_FR }}
       JURISDICTION_NATIONALRAT_FR_POST_FROM: ${{ vars.JURISDICTION_NATIONALRAT_FR_POST_FROM }}
       JURISDICTION_NATIONALRAT_FR_ENABLED: ${{ vars.JURISDICTION_NATIONALRAT_FR_ENABLED }}
+      MAX_VOTE_AGE_DAYS_STAENDERAT_FR: ${{ vars.MAX_VOTE_AGE_DAYS_STAENDERAT_FR }}
+      JURISDICTION_STAENDERAT_FR_POST_FROM: ${{ vars.JURISDICTION_STAENDERAT_FR_POST_FROM }}
+      JURISDICTION_STAENDERAT_FR_ENABLED: ${{ vars.JURISDICTION_STAENDERAT_FR_ENABLED }}
     steps: *steps
 
   it:
-    if: vars.JURISDICTION_NATIONALRAT_IT_ENABLED == 'true'
+    if: vars.JURISDICTION_NATIONALRAT_IT_ENABLED == 'true' || vars.JURISDICTION_STAENDERAT_IT_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -219,7 +231,7 @@ jobs:
     env:
       CHANNEL: chparl-it
       STATE_BRANCH: state-log-chparl-it
-      STATE_FILES: "data/nationalrat-it/posted_votes_*.json"
+      STATE_FILES: "data/*/posted_votes_*.json"
       CHPARL_IT_X_API_KEY: ${{ secrets.CHPARL_IT_X_API_KEY }}
       CHPARL_IT_X_API_SECRET: ${{ secrets.CHPARL_IT_X_API_SECRET }}
       CHPARL_IT_X_ACCESS_TOKEN: ${{ secrets.CHPARL_IT_X_ACCESS_TOKEN }}
@@ -245,4 +257,7 @@ jobs:
       MAX_VOTE_AGE_DAYS_NATIONALRAT_IT: ${{ vars.MAX_VOTE_AGE_DAYS_NATIONALRAT_IT }}
       JURISDICTION_NATIONALRAT_IT_POST_FROM: ${{ vars.JURISDICTION_NATIONALRAT_IT_POST_FROM }}
       JURISDICTION_NATIONALRAT_IT_ENABLED: ${{ vars.JURISDICTION_NATIONALRAT_IT_ENABLED }}
+      MAX_VOTE_AGE_DAYS_STAENDERAT_IT: ${{ vars.MAX_VOTE_AGE_DAYS_STAENDERAT_IT }}
+      JURISDICTION_STAENDERAT_IT_POST_FROM: ${{ vars.JURISDICTION_STAENDERAT_IT_POST_FROM }}
+      JURISDICTION_STAENDERAT_IT_ENABLED: ${{ vars.JURISDICTION_STAENDERAT_IT_ENABLED }}
     steps: *steps

@@ -44,13 +44,17 @@ var bodyAccents = map[string]color.RGBA{
 	// The Ständerat posts to the Nationalrat's accounts, so its band is the
 	// same red turned inside out: white, lettered in red (bandLabels). The two
 	// chambers read as one family and are still told apart at a glance.
-	"staenderat": {0xFF, 0xFF, 0xFF, 0xFF},
+	"staenderat":    {0xFF, 0xFF, 0xFF, 0xFF},
+	"staenderat-fr": {0xFF, 0xFF, 0xFF, 0xFF},
+	"staenderat-it": {0xFF, 0xFF, 0xFF, 0xFF},
 }
 
 // bandLabels is the label colour of a band that is not lettered in white,
 // keyed like bodyAccents.
 var bandLabels = map[string]color.RGBA{
-	"staenderat": {0xDC, 0x00, 0x18, 0xFF},
+	"staenderat":    {0xDC, 0x00, 0x18, 0xFF},
+	"staenderat-fr": {0xDC, 0x00, 0x18, 0xFF},
+	"staenderat-it": {0xDC, 0x00, 0x18, 0xFF},
 }
 
 // fallbackAccent is the band colour for a body with no assigned colour.

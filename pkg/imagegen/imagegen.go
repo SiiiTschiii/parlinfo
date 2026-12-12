@@ -68,7 +68,14 @@ var palette = []color.RGBA{
 // the key so that two bodies posting to one account do not land on the same
 // colour for the same-numbered business. The background is decoration; which
 // body voted is carried by the band.
+//
+// The two federal chambers are the exception: they share accounts and their
+// business numbers, and a business is one story told in turns, so its cards
+// keep one colour whichever chamber voted. See colourKeys.
 func SelectColor(jurisdiction, affairNumber string) color.RGBA {
+	if k, ok := colourKeys[jurisdiction]; ok {
+		jurisdiction = k
+	}
 	seed := jurisdiction + "|" + affairNumber
 
 	// FNV-inspired hash over the full string for good distribution
@@ -82,6 +89,16 @@ func SelectColor(jurisdiction, affairNumber string) color.RGBA {
 		idx += len(palette)
 	}
 	return palette[idx]
+}
+
+// colourKeys hashes a jurisdiction's business under another's key, so the
+// same business gets the same background on both. The Ständerat takes the
+// Nationalrat's key in the same language, which leaves every colour the
+// Nationalrat has already posted unchanged.
+var colourKeys = map[string]string{
+	"staenderat":    "nationalrat",
+	"staenderat-fr": "nationalrat-fr",
+	"staenderat-it": "nationalrat-it",
 }
 
 func darken(c color.RGBA) color.RGBA {
