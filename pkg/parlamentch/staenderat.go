@@ -165,8 +165,9 @@ func (s *Staenderat) FetchRecent(limit int) ([]votes.Vote, error) {
 			return nil, err
 		}
 		v := s.toVote(r, lp, voteID)
-		// A vote can be named by two Bulletin rows, when its result is
-		// recorded under a later item as well.
+		// A guard, not a known case: none of the 1,185 Ständerat vote rows
+		// since June 2025 names a VoteId twice. A second row would post the
+		// vote twice in one run, before the log could record it.
 		if seen[v.SourceID] {
 			continue
 		}
@@ -531,7 +532,9 @@ var billNumberLabels = map[votes.Language]string{
 }
 
 // voteCount is how many votes the Ständerat has taken on a business, counted
-// from the Bulletin, or 0 when the service cannot say.
+// from the Bulletin, or 0 when the service cannot say. It counts rows, which
+// is counting votes: each vote row names one VoteId, and no VoteId has been
+// found on two rows (see FetchRecent).
 func (s *Staenderat) voteCount(id int64) int {
 	if n, ok := s.counts[id]; ok {
 		return n

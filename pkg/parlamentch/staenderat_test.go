@@ -154,8 +154,9 @@ func TestSRVoteKind(t *testing.T) {
 var srBusiness = regexp.MustCompile(`^/Business\(ID=(\d+),`)
 
 // newTestStaenderat serves the recorded Bulletin rows, roster, businesses and
-// protocols. Vote 8761's Bulletin row is served twice, as a vote can be named
-// by two rows, and a fifth row names vote 9999, whose protocol is not online.
+// protocols. Vote 8761's Bulletin row is served twice, to exercise
+// FetchRecent's guard against it, and a fifth row names vote 9999, whose
+// protocol is not online.
 func newTestStaenderat(t *testing.T) (*Staenderat, *[]string) {
 	t.Helper()
 	var requests []string
