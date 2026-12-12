@@ -105,12 +105,14 @@ func votesOnDraft(group []votes.Vote) bool {
 }
 
 var (
-	reH2        = regexp.MustCompile(`(?is)<h2[^>]*>(.*?)</h2>`)
-	reBlockEnd  = regexp.MustCompile(`(?i)</p>|</li>|<br\s*/?>`)
-	reTag       = regexp.MustCompile(`<[^>]+>`)
-	reSpace     = regexp.MustCompile(`\s+`)
-	reParenPad  = regexp.MustCompile(`\(\s+|\s+\)`)
-	sentenceEnd = ".!?:;»\"…"
+	reH2       = regexp.MustCompile(`(?is)<h2[^>]*>(.*?)</h2>`)
+	reBlockEnd = regexp.MustCompile(`(?i)</p>|</li>|<br\s*/?>`)
+	reTag      = regexp.MustCompile(`<[^>]+>`)
+	reSpace    = regexp.MustCompile(`\s+`)
+	reParenPad = regexp.MustCompile(`\(\s+|\s+\)`)
+	// noStop ends a block that needs no full stop added: a sentence end, or
+	// a comma or semicolon where a list of clauses runs on into the next one.
+	noStop = ".!?:;,»\"…"
 )
 
 // glyphs replaces the characters the press releases use that the card's font
@@ -130,7 +132,7 @@ func plainText(h string) string {
 		if t == "" {
 			continue
 		}
-		if last, _ := utf8.DecodeLastRuneInString(t); !strings.ContainsRune(sentenceEnd, last) {
+		if last, _ := utf8.DecodeLastRuneInString(t); !strings.ContainsRune(noStop, last) {
 			t += "."
 		}
 		parts = append(parts, t)
