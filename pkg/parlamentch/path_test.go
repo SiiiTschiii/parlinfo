@@ -400,3 +400,43 @@ func TestNationalratFinal_Unclear(t *testing.T) {
 		t.Errorf("err = %v, want the vote unclear", err)
 	}
 }
+
+// The Ständerat's votes on a motion, a postulate and an initiative of the
+// Wintersession 2026 get the card of their business, recorded on 12.12.2026.
+func TestStaenderat_FiledCards(t *testing.T) {
+	for _, tt := range []struct {
+		vote, business, kind, decision, outcome string
+		at                                      time.Time
+		yes, no                                 string
+		want                                    string
+		next                                    string
+	}{
+		{"8763", "20253246", typeMotion, "angenommen", outcomeFailed, swiss(2026, 12, 10, 10, 9), "Antrag der Mehrheit (Ablehnung)", "Antrag der Minderheit (Annahme)", "Nationalrat | 20.03.2025 · eingereicht | 00\nBundesrat | 14.05.2025 · Antrag: Ablehnung | 00\nNationalrat | Erstrat · 15.12.2025 · angenommen | 00\nStänderat | Zweitrat · 10.12.2026 · abgelehnt | 20\n", "Erledigt"},
+		{"8767", "20264121", typePostulat, "abgelehnt", outcomeFailed, swiss(2026, 12, 10, 10, 49), "Annahme des Postulats", "Ablehnung des Postulats", "Ständerat | 15.09.2026 · eingereicht | 00\nBundesrat | 25.11.2026 · Antrag: Ablehnung | 00\nStänderat | 10.12.2026 · abgelehnt | 20\n", "Erledigt"},
+		{"8682", "20240419", typeParlIv, "angenommen", outcomeNoLeave, swiss(2026, 12, 3, 12, 3), "Antrag der Mehrheit (keine Folge geben)", "Antrag der Minderheit (Folge geben)", "Nationalrat | 17.04.2024 · eingereicht | 00\nKommission des Nationalrats | RK-N · 20.06.2024 · Folge gegeben | 00\nKommission des Ständerats | RK-S · 29.10.2024 · keine Folge gegeben | 00\nNationalrat | 17.09.2025 · Folge gegeben | 00\nStänderat | 03.12.2026 · keine Folge gegeben | 20\n", "Erledigt"},
+	} {
+		t.Run(tt.vote, func(t *testing.T) {
+			c := newPathClient(t, "sr_filed")
+			id, _ := strconv.ParseInt(tt.business, 10, 64)
+			c.businessCodes[id] = map[string]int{typeMotion: 5, typePostulat: 6, typeParlIv: 4}[tt.kind]
+			src := "sr-52-" + tt.vote
+			c.labels[src] = voteLabel{meaningYes: tt.yes, meaningNo: tt.no}
+			v := votes.Vote{SourceID: src, Jurisdiction: "staenderat", Date: tt.at, Decision: tt.decision, Outcome: tt.outcome,
+				Affair: votes.Affair{ID: tt.business, Type: tt.kind}}
+			p, err := (&Staenderat{c: c}).Process([]votes.Vote{v})
+			if err != nil || p == nil {
+				t.Fatalf("Process = %+v, %v", p, err)
+			}
+			if err := p.Validate(); err != nil {
+				t.Errorf("invalid: %v", err)
+			}
+			t.Logf("\n%s%s %s", stepLines(p.Steps), p.StatusLabel, p.Next)
+			if tt.want != "" && stepLines(p.Steps) != tt.want {
+				t.Errorf("steps =\n%s\nwant\n%s", stepLines(p.Steps), tt.want)
+			}
+			if p.Next != tt.next {
+				t.Errorf("Next = %q, want %q", p.Next, tt.next)
+			}
+		})
+	}
+}

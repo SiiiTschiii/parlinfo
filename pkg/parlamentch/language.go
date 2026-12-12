@@ -162,7 +162,6 @@ type processWords struct {
 	finalAdopted  string // ResolutionId 36
 	finalRejected string // ResolutionId 56
 	leave         string // ResolutionId 16
-	amended       string // ResolutionId 3, as worded for a motion adopted as amended
 	// overallAdopted has no ResolutionId: the service records an adopted
 	// Gesamtabstimmung by what it did to the draft, later. It is worded as
 	// finalAdopted is, with the vote ResolutionId 63 names.
@@ -188,7 +187,6 @@ type processWords struct {
 	overallAbout  string
 	finalAbout    string
 	transmitted   string // BusinessStatusId 209
-	inCommittee   string // BusinessStatusId 206
 	done          string // BusinessStatusId 229
 	statusHeading string // businessPageStateOfConsulting
 	committee     string // before a committee's abbreviation: the start of its CommitteeName
@@ -208,7 +206,6 @@ var processWordsByLanguage = map[votes.Language]processWords{
 		finalAdopted:    "Annahme in der Schlussabstimmung",
 		finalRejected:   "Ablehnung in der Schlussabstimmung",
 		leave:           "Folge gegeben",
-		amended:         "Annahme mit Änderung",
 		overallAdopted:  "Annahme in der Gesamtabstimmung",
 		overallRejected: "Ablehnung in der Gesamtabstimmung",
 		overallVotes:    "Gesamtabstimmungen über %d Entwürfe",
@@ -217,7 +214,6 @@ var processWordsByLanguage = map[votes.Language]processWords{
 		overallAbout:    "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
 		finalAbout:      "Stimmen beide Räte einem Erlassentwurf in der Schlussabstimmung zu, ist er als Erlass der Bundesversammlung gültig zu Stande gekommen.",
 		transmitted:     "Überwiesen an den Bundesrat",
-		inCommittee:     "In Kommission des Ständerats",
 		done:            "Erledigt",
 		statusHeading:   "Stand der Beratungen:",
 		committee:       "Kommission",
@@ -234,7 +230,6 @@ var processWordsByLanguage = map[votes.Language]processWords{
 		finalAdopted:    "Adoption (vote final)",
 		finalRejected:   "Rejet (vote final)",
 		leave:           "Donné suite",
-		amended:         "Adoption avec modification",
 		overallAdopted:  "Adoption (vote sur l’ensemble)",
 		overallRejected: "Rejet au vote sur l’ensemble",
 		overallVotes:    "Votes sur l’ensemble de %d projets",
@@ -243,7 +238,6 @@ var processWordsByLanguage = map[votes.Language]processWords{
 		overallAbout:    "La première lecture d’un projet d’acte s’achève par le vote sur l’ensemble.",
 		finalAbout:      "Si les deux conseils adoptent un projet au vote final, le projet en question est réputé avoir abouti valablement en tant qu’acte de l’Assemblée fédérale.",
 		transmitted:     "Transmis au Conseil fédéral",
-		inCommittee:     "En commission du Conseil des Etats",
 		done:            "Liquidé",
 		statusHeading:   "Etat des délibérations:",
 		committee:       "Commission",
@@ -260,7 +254,6 @@ var processWordsByLanguage = map[votes.Language]processWords{
 		finalAdopted:    "Adozione nella votazione finale",
 		finalRejected:   "Reiezione nella votazione finale",
 		leave:           "È dato seguito",
-		amended:         "Adozione con modificazione",
 		overallAdopted:  "Adozione nella votazione sul complesso",
 		overallRejected: "Reiezione nella votazione sul complesso",
 		overallVotes:    "Votazioni sul complesso di %d disegni",
@@ -269,7 +262,6 @@ var processWordsByLanguage = map[votes.Language]processWords{
 		overallAbout:    "La prima deliberazione di un disegno di atto legislativo si conclude con la votazione sul complesso.",                    //nolint:misspell // Italian, as parlament.ch words it
 		finalAbout:      "Se ambo le Camere approvano il progetto, l’atto legislativo dell’Assemblea federale è considerato validamente adottato.", //nolint:misspell // Italian, as parlament.ch words it
 		transmitted:     "Trasmesso al Consiglio federale",
-		inCommittee:     "Nella Commissione del Consiglio degli Stati",
 		done:            "Liquidato",
 		statusHeading:   "Stato delle deliberazioni:",
 		committee:       "Commissione",

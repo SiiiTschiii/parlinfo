@@ -226,32 +226,13 @@ func (c *Client) process(id int64, group []votes.Vote) (*votes.Process, error) {
 		}
 		group = []votes.Vote{v}
 	}
-	w := c.processWords()
 	switch t := c.businessKind(group[0]); t {
 	case typeMotion, typePostulat:
-		v, why := c.decisiveFiledVote(group)
-		if why == whyAmended {
-			// Back to the other chamber or on to the Bundesrat: the path is
-			// shown, the next step is not.
-			return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.amended, State: votes.StepCurrent, Verdict: votes.VerdictAdopted}, false, false)
-		}
-		if why != "" {
-			return nil, none(why)
-		}
-		return c.filedProcess(id, t, v)
+		return c.filedVoteProcess(id, councilNational, t, group)
 	case typeParlIv, typeStandesIv:
 		v, why := c.decisiveFiledVote(group)
-		if why == "" {
-			switch v.Outcome {
-			case outcomeNoLeave:
-				return c.closingProcess(id, v, votes.ProcessStep{
-					Label: w.council, Detail: w.noLeave, State: votes.StepEnded})
-			case outcomeLeave:
-				// "Vorprüfung - in Kommission des Ständerates" or "In
-				// Kommission des Ständerats": the path is shown, the next
-				// step is not.
-				return c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.leave, State: votes.StepCurrent, Verdict: votes.VerdictAdopted}, false, false)
-			}
+		if why == "" && (v.Outcome == outcomeLeave || v.Outcome == outcomeNoLeave) {
+			return c.initiativePath(id, initiativeVote{council: councilNational, kind: t, leave: v.Outcome == outcomeLeave, v: v})
 		}
 		// A vote on leave whose meaning cannot be read says so, rather than
 		// being reported as no Schlussabstimmung, which it never claimed to be.
@@ -314,45 +295,17 @@ var unamended = regexp.MustCompile(`(?i)ohne\s+änderung|sans\s+modification|sen
 // with it.
 const whyAmended = "Annahme mit Änderung: geht zurück an den anderen Rat oder an den Bundesrat, nächster Status nicht eindeutig"
 
-// filedProcess is the process of a motion or postulate after the Nationalrat
-// decided it.
-func (c *Client) filedProcess(id int64, businessType string, v votes.Vote) (*votes.Process, error) {
-	w := c.processWords()
-	if v.Outcome == outcomeFailed {
-		return c.closingProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.rejected, State: votes.StepEnded})
+// filedVoteProcess is the card of a group deciding a motion or postulate in
+// council: its one decisive vote's path, as filedPath draws it.
+func (c *Client) filedVoteProcess(id int64, council int, kind string, group []votes.Vote) (*votes.Process, error) {
+	v, why := c.decisiveFiledVote(group)
+	if why != "" && why != whyAmended {
+		return nil, none(why)
 	}
-	if v.Outcome != outcomeAdopted {
+	if v.Outcome != outcomeAdopted && v.Outcome != outcomeFailed {
 		return nil, none("Ausgang " + v.Outcome + ": keine Regel")
 	}
-	steps, b, otherChamber, err := c.history(id, v)
-	if err != nil {
-		return nil, err
-	}
-	steps = votes.TrimHistory(steps, votes.MaxProcessSteps-2)
-	steps = append(steps, votes.ProcessStep{Label: w.council, Detail: dated(v.DateString(), w.adopted), State: votes.StepCurrent, Verdict: votes.VerdictAdopted})
-
-	if businessType == typePostulat || otherChamber {
-		steps = append(steps, votes.ProcessStep{Label: w.transmitted, State: votes.StepNext})
-		return &votes.Process{Steps: steps, Next: w.transmitted}, nil
-	}
-	// A motion the Nationalrat adopts first goes to the Ständerat. One filed
-	// in the Ständerat that reaches the Nationalrat first fits neither rule.
-	if b.SubmissionCouncil != 1 {
-		return nil, none("im Ständerat eingereichte Motion, über die der Ständerat noch nicht entschieden hat")
-	}
-	next := votes.ProcessStep{Label: w.inCommittee, State: votes.StepNext}
-	text := w.inCommittee
-	if name, abbr, err := c.standeratCommittee(id); err != nil {
-		return nil, err
-	} else if name != "" {
-		next.Detail = name
-		if abbr != "" {
-			next.Detail += " (" + abbr + ")"
-			text += " (" + abbr + ")"
-		}
-	}
-	steps = append(steps, next)
-	return &votes.Process{Steps: steps, Next: text}, nil
+	return c.filedPath(id, filedVote{council: council, kind: kind, adopted: v.Outcome == outcomeAdopted, amended: why == whyAmended, v: v})
 }
 
 // adoptsBill reports whether a vote's Ja adopts its bill: one of the
@@ -394,52 +347,15 @@ func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process,
 	if v.Decision != outcomeAdopted && v.Decision != outcomeFailed {
 		return nil, none("kein Ausgang (Stimmengleichheit)")
 	}
-	w := c.processWords()
 	adopted := v.Decision == outcomeAdopted
-	// A bill's card follows its path through both chambers (see billPath):
-	// a Bundesrat's bill at either vote, an initiative's at its
-	// Schlussabstimmung. An initiative's Gesamtabstimmung keeps the rules
-	// below, since some bills on the Nationalrat's own rules it decides alone.
-	if kind := c.businessKind(v); kind == typeFederalCouncil || final {
-		return c.billPath(id, pathVote{
-			council: councilNational, final: final, adopted: adopted, at: v.Date,
-			yes: deint(v.Yes), no: deint(v.No), billNumber: c.labels[v.SourceID].billNumber,
-			fromFederalCouncil: kind == typeFederalCouncil,
-		})
-	}
-	var p *votes.Process
-	var err error
-	switch {
-	case final && adopted:
-		p, err = c.closingProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.finalAdopted, State: votes.StepCompleted})
-	case final:
-		p, err = c.closingProcess(id, v, votes.ProcessStep{Label: w.council, Detail: w.finalRejected, State: votes.StepEnded})
-	default:
-		detail, verdict := w.overallRejected, votes.VerdictRejected
-		if adopted {
-			detail, verdict = w.overallAdopted, votes.VerdictAdopted
-		}
-		// Only a law and an ordinance are certain to see a
-		// Schlussabstimmung; and only while adopted, since a rejection
-		// counts as Nichteintreten and can end the bill without one.
-		var pending bool
-		if adopted {
-			bill, berr := c.billOf(id, c.labels[v.SourceID].billNumber)
-			if berr != nil {
-				return nil, berr
-			}
-			pending = bill.BillType == billTypeLaw || bill.BillType == billTypeOrdinance
-		}
-		toStates := c.businessKind(v) == typeFederalCouncil
-		p, err = c.openProcess(id, v, votes.ProcessStep{Label: w.council, Detail: detail, State: votes.StepCurrent, Verdict: verdict}, pending, toStates)
-	}
-	if p != nil {
-		p.VoteAbout = w.finalAbout
-		if overall {
-			p.VoteAbout = w.overallAbout
-		}
-	}
-	return p, err
+	// A bill's card follows its path through both chambers (see billPath).
+	kind := c.businessKind(v)
+	return c.billPath(id, pathVote{
+		council: councilNational, final: final, adopted: adopted, at: v.Date,
+		yes: deint(v.Yes), no: deint(v.No), billNumber: c.labels[v.SourceID].billNumber,
+		fromFederalCouncil: kind == typeFederalCouncil,
+		ownRules:           kind == typeParlIv || kind == typeStandesIv,
+	})
 }
 
 // overallGroupProcess is the process of a business whose group is its
@@ -575,20 +491,6 @@ const (
 	billTypeOrdinance = 7
 )
 
-// openProcess is the process of a business this vote moved on without its next
-// status being certain: the history and the vote's step, and nothing after
-// it, or, where pending, the line that the Schlussabstimmung is still ahead.
-// Where toStates and the Ständerat has not decided on the bill yet, the next
-// step is the Ständerat instead.
-func (c *Client) openProcess(id int64, v votes.Vote, step votes.ProcessStep, pending, toStates bool) (*votes.Process, error) {
-	steps, _, otherChamber, err := c.history(id, v)
-	if err != nil {
-		return nil, err
-	}
-	step.Detail = dated(v.DateString(), step.Detail)
-	return c.withRecordedNext(id, v, steps, step, pending, toStates && !otherChamber), nil
-}
-
 // withRecordedNext ends an open process at this vote's step, or at the status
 // the service has recorded since the vote, where it has.
 //
@@ -713,19 +615,6 @@ func isFinalVote(subtitle string) bool {
 func isOverallVote(subtitle string) bool {
 	s := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(subtitle)), "’", "'")
 	return strings.HasPrefix(s, "vote sur l'ensemble") || strings.HasPrefix(s, "gesamtabstimmung") || strings.HasPrefix(s, "votazione sul complesso")
-}
-
-// closingProcess is a process this vote ends: the history, the vote's own
-// step, and "Erledigt".
-func (c *Client) closingProcess(id int64, v votes.Vote, step votes.ProcessStep) (*votes.Process, error) {
-	steps, _, _, err := c.history(id, v)
-	if err != nil {
-		return nil, err
-	}
-	steps = votes.TrimHistory(steps, votes.MaxProcessSteps-1)
-	step.Detail = dated(v.DateString(), step.Detail)
-	w := c.processWords()
-	return &votes.Process{Steps: append(steps, step), Next: w.done, StatusLabel: w.statusHeading}, nil
 }
 
 // history is the business's steps before the vote, as parlament.ch dates and
@@ -898,23 +787,6 @@ func (c *Client) recordedOutcome(id int64, v votes.Vote) (votes.Vote, error) {
 		v.Outcome = recordedOutcomes[found[0]]
 	}
 	return v, nil
-}
-
-// standeratCommittee is the Ständerat committee that will deliberate the
-// business, as the service names it, or "" where it names none yet.
-func (c *Client) standeratCommittee(id int64) (name, abbreviation string, err error) {
-	var pcs []preconsultationDTO
-	if err := c.get("/Preconsultation", query{
-		"$filter": fmt.Sprintf("Language eq '%s' and BusinessNumber eq %d", c.odataLanguage(), id),
-	}, &pcs); err != nil {
-		return "", "", err
-	}
-	for _, p := range pcs {
-		if strings.HasSuffix(strings.TrimSpace(p.CommitteeName), c.processWords().standerat) {
-			return strings.TrimSpace(p.CommitteeName), strings.TrimSpace(p.Abbreviation1), nil
-		}
-	}
-	return "", "", nil
 }
 
 func deint(n *int) int {

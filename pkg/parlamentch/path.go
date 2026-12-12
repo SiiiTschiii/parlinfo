@@ -53,6 +53,10 @@ type pathVote struct {
 	billNumber int64
 	// fromFederalCouncil opens the path with the Bundesrat's message.
 	fromFederalCouncil bool
+	// ownRules marks an initiative's bill, which a council may decide alone
+	// where it is on its own rules or committees: as Erstrat, the other
+	// chamber is not certain to follow, and the card shows no step to come.
+	ownRules bool
 }
 
 // The service's ResolutionIds the path reads, beyond those in process.go.
@@ -420,6 +424,7 @@ func (pb *pathBuilder) overallVote() error {
 	pb.p.VoteAbout = pb.pw.overallAbout
 
 	switch {
+	case role == w.first && v.ownRules:
 	case role == w.first:
 		// The other chamber deliberates the bill, adopted or rejected: a
 		// rejection counts as Nichteintreten, on which it decides too.

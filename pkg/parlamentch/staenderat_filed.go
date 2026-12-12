@@ -51,6 +51,8 @@ func (s *Staenderat) applyFiled(v *votes.Vote, p *srProtocol, kind string) error
 	}
 	l := s.c.language()
 	v.Subtitle = ""
+	// What the status card reads off the protocol (see Staenderat.Process).
+	s.c.labels[v.SourceID] = voteLabel{billNumber: p.Bill, meaningYes: p.MeaningYes, meaningNo: p.MeaningNo}
 	yes, no := srMeaningSide(p.MeaningYes, kind), srMeaningSide(p.MeaningNo, kind)
 	v.Outcome = outcomeOfSides(kind, yes, no, v.Decision)
 	if v.Outcome != "" {

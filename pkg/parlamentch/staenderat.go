@@ -24,8 +24,8 @@ import (
 //
 // It implements votes.Source, votes.SummarySource and votes.ProcessSource.
 // The status card is the bill's path through both chambers (see billPath),
-// drawn from the Ständerat's side; the Nationalrat's rules for motions and
-// postulates are not offered, since they read a business from that chamber's.
+// or a motion's or postulate's (see filedPath), drawn from the Ständerat's
+// side.
 // It holds a Client rather than embedding one so that no Nationalrat method
 // is promoted onto it by accident.
 type Staenderat struct {
@@ -391,16 +391,33 @@ func (s *Staenderat) apply(v *votes.Vote, p *srProtocol, kind string) error {
 }
 
 // Process implements votes.ProcessSource: the path of the bill a Gesamt- or
-// Schlussabstimmung was on, as billPath draws it for either chamber. It
-// covers a Bundesrat's bill at either vote and an initiative's at its
+// Schlussabstimmung was on, as billPath draws it for either chamber, or of
+// the motion or postulate a vote decided, as filedPath draws it. It covers a
+// Bundesrat's bill at either vote and an initiative's at its
 // Schlussabstimmung, as for the Nationalrat; a vote whose Ja did not adopt the
-// bill, a tie, and every other vote get none.
+// bill, a tie, an initiative's vote on leave and every other vote get none.
 func (s *Staenderat) Process(group []votes.Vote) (*votes.Process, error) {
 	c := s.c
 	if len(group) != 1 {
 		return nil, none(fmt.Sprintf("%d Abstimmungen am selben Tag: nur eine Schluss- oder Gesamtabstimmung allein hat eine Regel", len(group)))
 	}
 	v := group[0]
+	if kind := c.businessKind(v); c.filedKind(v) != "" && c.labels[v.SourceID].subject == "" {
+		id, err := strconv.ParseInt(v.Affair.ID, 10, 64)
+		if err != nil {
+			return nil, none("Geschäftsnummer nicht lesbar")
+		}
+		var p *votes.Process
+		if kind == typeMotion || kind == typePostulat {
+			p, err = c.filedVoteProcess(id, councilStates, kind, group)
+		} else {
+			p, err = s.initiativeProcess(id, kind, v)
+		}
+		if p != nil {
+			p.About = typeAbout[c.language()][kind]
+		}
+		return p, err
+	}
 	l := c.labels[v.SourceID]
 	final := l.subject == "Schlussabstimmung"
 	if !final && l.subject != "Gesamtabstimmung" {
@@ -411,9 +428,8 @@ func (s *Staenderat) Process(group []votes.Vote) (*votes.Process, error) {
 		return nil, none("Geschäftsnummer nicht lesbar")
 	}
 	kind := c.businessKind(v)
-	switch {
-	case kind == typeFederalCouncil:
-	case final && (kind == typeParlIv || kind == typeStandesIv):
+	switch kind {
+	case typeFederalCouncil, typeParlIv, typeStandesIv:
 	default:
 		return nil, none("Geschäftsart " + kind + ": keine Regel für den Ständerat")
 	}
@@ -435,6 +451,7 @@ func (s *Staenderat) Process(group []votes.Vote) (*votes.Process, error) {
 	p, err := c.billPath(id, pathVote{
 		council: councilStates, final: final, adopted: v.Decision == outcomeAdopted, at: v.Date,
 		yes: deint(v.Yes), no: deint(v.No), billNumber: bill, fromFederalCouncil: kind == typeFederalCouncil,
+		ownRules: kind == typeParlIv || kind == typeStandesIv,
 	})
 	if errors.Is(err, errSeveralBills) {
 		return nil, none("mehrere Entwürfe, und das Protokoll nennt keinen")
@@ -668,4 +685,14 @@ func (s *Staenderat) voteCount(id int64) int {
 	}
 	s.counts[id] = n
 	return n
+}
+
+// initiativeProcess is the card of the Ständerat's vote on an initiative's
+// leave, as initiativePath draws it: a vote whose outcome the protocol's
+// meanings settle.
+func (s *Staenderat) initiativeProcess(id int64, kind string, v votes.Vote) (*votes.Process, error) {
+	if v.Outcome != outcomeLeave && v.Outcome != outcomeNoLeave {
+		return nil, none("Ausgang nicht lesbar: keine Regel")
+	}
+	return s.c.initiativePath(id, initiativeVote{council: councilStates, kind: kind, leave: v.Outcome == outcomeLeave, v: v})
 }

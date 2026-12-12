@@ -48,6 +48,27 @@ type pathWords struct {
 	doneReferendum  string // the status line after both final votes on a law
 	doneParliament  string // the status line after both final votes on any other bill
 	rounds          func(perCouncil, nationalrat, standerat int) string
+
+	// The words of a motion's or postulate's path (see filedPath). French
+	// and Italian agree them with the business: la motion, le postulat; la
+	// mozione, il postulato.
+	filed         string // "eingereicht", after the day it was filed
+	proposes      string // "Antrag", before the Bundesrat's proposal
+	motionWords   filedOutcomes
+	postulatWords filedOutcomes
+
+	// The words of an initiative's Vorprüfung (see initiativePath).
+	leaveGiven   string
+	noLeave      string
+	precheck     string    // "Vorprüfung", a committee's step to come
+	nextPrecheck [3]string // "Vorprüfung in der Kommission des Ständerats"
+	drafting     string    // "Ausarbeitung einer Vorlage"
+	nextDrafting [3]string // "… durch die Kommission des Nationalrats"
+}
+
+// filedOutcomes are what a council's decision did to a motion or postulate.
+type filedOutcomes struct {
+	adopted, rejected, amended string
 }
 
 func deRounds(per, nr, sr int) string {
@@ -137,6 +158,16 @@ var pathWordsByLanguage = map[votes.Language]pathWords{
 		doneReferendum:  "Vom Parlament angenommen. Nächster Schritt: Referendumsfrist, 100 Tage ab Veröffentlichung im Bundesblatt",
 		doneParliament:  "Vom Parlament angenommen.",
 		rounds:          deRounds,
+		filed:           "eingereicht",
+		proposes:        "Antrag",
+		motionWords:     filedOutcomes{adopted: "angenommen", rejected: "abgelehnt", amended: "angenommen, mit Änderung"},
+		postulatWords:   filedOutcomes{adopted: "angenommen", rejected: "abgelehnt", amended: "angenommen, mit Änderung"},
+		leaveGiven:      "Folge gegeben",
+		noLeave:         "keine Folge gegeben",
+		precheck:        "Vorprüfung",
+		nextPrecheck:    [3]string{"", "Vorprüfung in der Kommission des Nationalrats", "Vorprüfung in der Kommission des Ständerats"},
+		drafting:        "Ausarbeitung einer Vorlage",
+		nextDrafting:    [3]string{"", "Ausarbeitung einer Vorlage durch die Kommission des Nationalrats", "Ausarbeitung einer Vorlage durch die Kommission des Ständerats"},
 	},
 	votes.French: {
 		councils:        [3]string{"", "Conseil national", "Conseil des Etats"},
@@ -169,6 +200,16 @@ var pathWordsByLanguage = map[votes.Language]pathWords{
 		doneReferendum:  "Adopté par le Parlement. Prochaine étape: délai référendaire de 100 jours dès la publication dans la Feuille fédérale",
 		doneParliament:  "Adopté par le Parlement.",
 		rounds:          frRounds,
+		filed:           "dépôt",
+		proposes:        "Proposition",
+		motionWords:     filedOutcomes{adopted: "adoptée", rejected: "rejetée", amended: "adoptée, avec modification"},
+		postulatWords:   filedOutcomes{adopted: "adopté", rejected: "rejeté", amended: "adopté, avec modification"},
+		leaveGiven:      "donné suite",
+		noLeave:         "pas donné suite",
+		precheck:        "Examen préalable",
+		nextPrecheck:    [3]string{"", "Examen préalable par la commission du Conseil national", "Examen préalable par la commission du Conseil des Etats"},
+		drafting:        "Elaboration d’un projet",
+		nextDrafting:    [3]string{"", "Elaboration d’un projet par la commission du Conseil national", "Elaboration d’un projet par la commission du Conseil des Etats"},
 	},
 	votes.Italian: {
 		councils:        [3]string{"", "Consiglio nazionale", "Consiglio degli Stati"},
@@ -201,6 +242,16 @@ var pathWordsByLanguage = map[votes.Language]pathWords{
 		doneReferendum:  "Approvato dal Parlamento. Prossima tappa: termine di referendum di 100 giorni dalla pubblicazione nel Foglio federale",
 		doneParliament:  "Approvato dal Parlamento.",
 		rounds:          itRounds,
+		filed:           "deposito",
+		proposes:        "Proposta",
+		motionWords:     filedOutcomes{adopted: "accolta", rejected: "respinta", amended: "accolta, con modifica"},
+		postulatWords:   filedOutcomes{adopted: "accolto", rejected: "respinto", amended: "accolto, con modifica"},
+		leaveGiven:      "dato seguito",
+		noLeave:         "non dato seguito",
+		precheck:        "Esame preliminare",
+		nextPrecheck:    [3]string{"", "Esame preliminare nella commissione del Consiglio nazionale", "Esame preliminare nella commissione del Consiglio degli Stati"},
+		drafting:        "Elaborazione di un progetto",
+		nextDrafting:    [3]string{"", "Elaborazione di un progetto da parte della commissione del Consiglio nazionale", "Elaborazione di un progetto da parte della commissione del Consiglio degli Stati"},
 	},
 }
 
