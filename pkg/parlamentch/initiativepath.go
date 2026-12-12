@@ -51,8 +51,17 @@ type leaveDecision struct {
 	text      string
 }
 
+// A committee's decision on leave by its code: 48 "Beschluss, einen
+// Erlassentwurf auszuarbeiten", 49 "Keine Zustimmung" ("Nessuna adesione").
+const (
+	resolutionCommitteeDraft   = 48
+	resolutionCommitteeRefuses = 49
+)
+
+// Without a code, by its text; the negation is matched first, since
+// "Nessuna adesione" also holds the word of approval.
 var (
-	reNoLeave  = regexp.MustCompile(`(?i)\bkeine\b|\bnicht\b|\bne pas\b|\bpas de\b|\bnon\b`)
+	reNoLeave  = regexp.MustCompile(`(?i)\bkeine\b|\bnicht\b|\bne pas\b|\bpas de\b|\bpas d['’]|\bnon\b|\bnessun[ao]?\b`)
 	reYesLeave = regexp.MustCompile(`(?i)folge|zustimmung|suite|adh[ée]sion|seguito|adesione|ausarbeiten|élaborer|elaborare`)
 )
 
@@ -186,9 +195,9 @@ func (c *Client) leaveDecisions(id int64, f initiativeVote) ([]leaveDecision, er
 			ld.committee = a
 		}
 		switch {
-		case r.ResolutionID == resolutionLeave:
+		case r.ResolutionID == resolutionLeave, ld.committee != "" && r.ResolutionID == resolutionCommitteeDraft:
 			ld.leave = 1
-		case r.ResolutionID == resolutionNoLeave:
+		case r.ResolutionID == resolutionNoLeave, ld.committee != "" && r.ResolutionID == resolutionCommitteeRefuses:
 			ld.leave = -1
 		case ld.committee != "" && reNoLeave.MatchString(text):
 			ld.leave = -1

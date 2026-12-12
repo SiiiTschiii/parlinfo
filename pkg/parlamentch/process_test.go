@@ -312,6 +312,15 @@ func TestProcess_FrenchAndItalian(t *testing.T) {
 			},
 			next: "Liquidé", status: "Etat des délibérations:",
 		}},
+		{votes.Italian, "20200454", "", want{
+			steps: []string{
+				"0 Consiglio nazionale | 19.06.2020 · deposito",
+				"0 Commissione del Consiglio nazionale | CSEC-N · 01.07.2021 · dato seguito",
+				"0 Commissione del Consiglio degli Stati | CSEC-S · 16.11.2021 · non dato seguito",
+				"2 Consiglio nazionale | 27.02.2023 · non dato seguito",
+			},
+			next: "Liquidato", status: "Stato delle deliberazioni:",
+		}},
 		{votes.Italian, "20250301", "", want{
 			steps: []string{
 				"0 Depositato | 28.01.2025",
