@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/siiitschiii/parlinfo/pkg/latency"
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
 
@@ -269,7 +270,7 @@ func (s *Staenderat) GroupByAffair(vs []votes.Vote) ([][]votes.Vote, error) {
 		if !ok {
 			return nil, fmt.Errorf("parlamentch: vote %s was not fetched by this source", v.SourceID)
 		}
-		res, online, err := s.protocol(v.ArchiveURL)
+		res, online, err := s.protocol(v.SourceID, v.ArchiveURL)
 		if err != nil {
 			return nil, err
 		}
@@ -327,15 +328,20 @@ type protocolResult struct {
 	err error
 }
 
-// protocol reads the protocol at u. online is false while it is not
+// protocol reads vote's protocol at u. online is false while it is not
 // published; err is a download failure, which fails the run. Otherwise the
 // result holds the protocol, or why it was refused.
-func (s *Staenderat) protocol(u string) (res protocolResult, online bool, err error) {
+//
+// Each answer is a latency line (#201): "pending" while the Bulletin names the
+// vote and its protocol is not online, "online" with the vote's time when it
+// is first read in a run.
+func (s *Staenderat) protocol(vote, u string) (res protocolResult, online bool, err error) {
 	if r, ok := protocols.Load(u); ok {
 		return r.(protocolResult), true, nil
 	}
 	data, status, err := s.c.download(u)
 	if status == 404 {
+		latency.Log("protocol", "body", s.c.Jurisdiction().Key, "vote", vote, "state", "pending")
 		return protocolResult{}, false, nil
 	}
 	if err != nil {
@@ -344,6 +350,11 @@ func (s *Staenderat) protocol(u string) (res protocolResult, online bool, err er
 	p, perr := parseSRProtocol(data)
 	res = protocolResult{p: p, err: perr}
 	protocols.Store(u, res)
+	var voted time.Time
+	if p != nil {
+		voted = p.Time
+	}
+	latency.Log("protocol", "body", s.c.Jurisdiction().Key, "vote", vote, "state", "online", "voted", voted)
 	return res, true, nil
 }
 
