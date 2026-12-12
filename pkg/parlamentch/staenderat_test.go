@@ -158,6 +158,12 @@ var srBusiness = regexp.MustCompile(`^/Business\(ID=(\d+),`)
 // FetchRecent's guard against it, and a fifth row names vote 9999, whose
 // protocol is not online.
 func newTestStaenderat(t *testing.T) (*Staenderat, *[]string) {
+	return newTestStaenderatOf(t, "transcript.json")
+}
+
+// newTestStaenderatOf is newTestStaenderat serving the Bulletin rows of the
+// named file; only transcript.json's gain the two extra rows.
+func newTestStaenderatOf(t *testing.T, transcript string) (*Staenderat, *[]string) {
 	t.Helper()
 	var requests []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -175,7 +181,11 @@ func newTestStaenderat(t *testing.T) (*Staenderat, *[]string) {
 		case strings.HasPrefix(p, "/poly/AbstimmungSR/52/out/Abstimmung_52_"):
 			serve(strings.TrimSuffix(strings.TrimPrefix(p, "/poly/AbstimmungSR/52/out/Abstimmung_52_"), ".pdf") + ".pdf")
 		case p == "/Transcript":
-			data, _ := os.ReadFile(filepath.Join(dir, "transcript.json"))
+			data, _ := os.ReadFile(filepath.Join(dir, transcript))
+			if transcript != "transcript.json" {
+				_, _ = w.Write(data)
+				return
+			}
 			extra := `{"ID":"999999","VoteId":"9999","IdSession":"5216","MeetingDate":"20261211","VoteBusinessNumber":20260059,"VoteBusinessShortNumber":"26.059","VoteBusinessTitle":"x"},` +
 				`{"ID":"425988","VoteId":"8761","IdSession":"5216","MeetingDate":"20261210","VoteBusinessNumber":20260059,"VoteBusinessShortNumber":"26.059","VoteBusinessTitle":"x"},`
 			s := strings.Replace(string(data), "[", "["+extra, 1)
@@ -409,5 +419,82 @@ func TestStaenderat_ProtocolsAreReadOncePerRun(t *testing.T) {
 	}
 	if len(downloads) == 0 {
 		t.Fatal("no protocol was downloaded")
+	}
+}
+
+// Votes on filed business: 8650 is on one paragraph of a motion and decides
+// nothing whole; 8763 rejects a motion, its majority's proposal put to Ja;
+// 8767 rejects a postulate the Bundesrat opposed; 8682 gives a parliamentary
+// initiative no leave; 8705's meanings name only who proposed, so it is posted
+// without a verdict.
+func TestStaenderat_FiledBusiness(t *testing.T) {
+	s, _ := newTestStaenderatOf(t, "transcript_filed.json")
+	vs, err := s.FetchRecent(50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, err := s.GroupByAffair(vs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]votes.Vote{}
+	for _, g := range groups {
+		for _, v := range g {
+			got[v.Number] = v
+		}
+	}
+	if _, ok := got["8650"]; ok || len(got) != 4 {
+		t.Fatalf("posted %d votes (%v), want 8682, 8705, 8763 and 8767", len(got), got)
+	}
+	// No verdict: the formatter falls back to Decision where Outcome is
+	// empty, and the Ja side's tally says nothing about the motion here.
+	if v := got["8705"]; v.Decision != "" || v.Outcome != "" || v.Question != "Ja: Proposition de la commission et Conseil fédéral" {
+		t.Errorf("8705: decision %q, outcome %q, question %q; want no verdict and the meaning as printed", v.Decision, v.Outcome, v.Question)
+	}
+	for _, c := range []struct {
+		id, kind, decision, outcome, question string
+	}{
+		{"8763", "Motion", "angenommen", "abgelehnt", "Ja: Ablehnung der Motion"},
+		{"8767", "Postulat", "abgelehnt", "abgelehnt", "Ja: Annahme des Postulats"},
+		{"8682", "Parlamentarische Initiative", "angenommen", "keine Folge gegeben", "Ja: keine Folge geben"},
+	} {
+		v := got[c.id]
+		if v.Affair.Type != c.kind || v.Decision != c.decision || v.Outcome != c.outcome {
+			t.Errorf("%s: %q, decision %q, outcome %q; want %q, %q, %q", c.id, v.Affair.Type, v.Decision, v.Outcome, c.kind, c.decision, c.outcome)
+		}
+		if v.Question != c.question {
+			t.Errorf("%s: question %q, want %q", c.id, v.Question, c.question)
+		}
+		if v.Subtitle != "" || v.Affair.VoteCount != 0 {
+			t.Errorf("%s: subtitle %q and vote count %d, want neither", c.id, v.Subtitle, v.Affair.VoteCount)
+		}
+		if !votes.IsBreakdownComplete(v) {
+			t.Errorf("%s: member list does not account for the totals", c.id)
+		}
+	}
+}
+
+func TestSRMeaningSide(t *testing.T) {
+	for _, c := range []struct {
+		meaning, kind string
+		want          side
+	}{
+		{"Antrag des Motionärs (Annahme)", typeMotion, sideFor},
+		{"Antrag des Bundesrates (Ablehnung)", typeMotion, sideAgainst},
+		{"Antrag der Mehrheit (Ablehnung der Motion)", typeMotion, sideAgainst},
+		{"Antrag der Postulantin (Annahme)", typePostulat, sideFor},
+		{"Antrag der Mehrheit (keine Folge geben)", typeParlIv, sideAgainst},
+		{"Antrag Gapany (Folge geben)", typeParlIv, sideFor},
+		// Part of the motion, a changed text, a proposal named only by its
+		// author, and a motion turned into a postulate are not read.
+		{"Antrag der Minderheit (Annahme von Punkt 1 und Ablehnung von Punkt", typeMotion, sideUnknown},
+		{"Antrag der Mehrheit (Annahme in abgeänderter Form und Ablehnung)", typeMotion, sideUnknown},
+		{"Antrag der Postulantin", typePostulat, sideUnknown},
+		{"Antrag der Kommission (Annahme des Postulats)", typeMotion, sideUnknown},
+		{"Antrag der Kommission (Festhalten)", typeMotion, sideUnknown},
+	} {
+		if got := srMeaningSide(c.meaning, c.kind); got != c.want {
+			t.Errorf("srMeaningSide(%q, %s) = %v, want %v", c.meaning, c.kind, got, c.want)
+		}
 	}
 }

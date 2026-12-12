@@ -126,8 +126,16 @@ type srCandidate struct {
 // bill's title in bold, as the rows of the 50 final votes of 2026 all do. So
 // does a row on a motion now and then, which the protocol then turns away: of
 // the 626 votes of 2026, the filter kept 192, 150 of them overall or final.
+//
+// Votes on motions, postulates and initiatives are selected by business
+// number, by the convention filedNumberBands describes for the Nationalrat;
+// the protocol and the business's type then decide (see filedKind).
 const srCandidateFilter = "Language eq 'DE' and Type eq 2 and MeetingCouncilAbbreviation eq 'S' and VoteId ne null and " +
-	"(substringof('Gesamtabstimmung',Text) or startswith(Text,'<pd_text><p><b>'))"
+	"(substringof('Gesamtabstimmung',Text) or startswith(Text,'<pd_text><p><b>') or " + srFiledNumberBands + ")"
+
+// srFiledNumberBands is filedNumberBands on the Bulletin's column.
+const srFiledNumberBands = "(VoteBusinessNumber mod 10000) ge 300 and (VoteBusinessNumber mod 10000) lt 1000" +
+	" or (VoteBusinessNumber mod 10000) ge 3000 and (VoteBusinessNumber mod 10000) lt 5000"
 
 // FetchRecent returns up to limit of the most recent Ständerat votes that may
 // be overall or final votes, newest first. Which of them are is settled in
@@ -282,11 +290,21 @@ func (s *Staenderat) GroupByAffair(vs []votes.Vote) ([][]votes.Vote, error) {
 			kept = append(kept, v)
 			continue
 		}
-		kind := srVoteKind(p.Subject)
-		if kind == "" {
+		if kind := srVoteKind(p.Subject); kind != "" {
+			if err := s.apply(&v, p, kind); err != nil {
+				return nil, err
+			}
+			kept = append(kept, v)
 			continue
 		}
-		if err := s.apply(&v, p, kind); err != nil {
+		filed, err := s.filedKind(v, p)
+		if err != nil {
+			return nil, err
+		}
+		if filed == "" {
+			continue
+		}
+		if err := s.applyFiled(&v, p, filed); err != nil {
 			return nil, err
 		}
 		kept = append(kept, v)
@@ -347,29 +365,13 @@ func srVoteKind(subject string) string {
 	return ""
 }
 
-// apply sets what the protocol says on its vote.
+// apply sets what the protocol of an overall or final vote says on its vote.
 func (s *Staenderat) apply(v *votes.Vote, p *srProtocol, kind string) error {
 	c := s.c
-	v.Date = p.Time
-
-	ja, nein, enth := p.Totals["+"], p.Totals["-"], p.Totals["="]
-	abw := p.Totals["E"] + p.Totals["0"]
-	v.Yes, v.No, v.Abstention, v.Absent = &ja, &nein, &enth, &abw
-	v.Decision = decisionFor(ja, nein)
-
-	members, err := s.memberVotes(p)
+	id, err := s.applyTally(v, p)
 	if err != nil {
 		return err
 	}
-	v.MemberVotes = members
-
-	id, _ := strconv.ParseInt(v.Affair.ID, 10, 64)
-	if t := s.title(id); t != "" {
-		v.Title, v.Affair.Title = t, t
-	}
-	v.Affair.Type = c.businessType(id)
-	a := c.authorshipOf(id)
-	v.Affair.Authors, v.Affair.Fraktion, v.Affair.Canton = a.authors, a.fraktion, a.canton
 	v.Affair.VoteCount = s.voteCount(id)
 
 	sub := subjectLabel(c.language(), kind)
@@ -385,6 +387,34 @@ func (s *Staenderat) apply(v *votes.Vote, p *srProtocol, kind string) error {
 	v.Subtitle = sub
 	v.Outcome = billOutcome(p.MeaningYes, p.MeaningNo, v.Decision)
 	return nil
+}
+
+// applyTally sets what every posted protocol says the same way: the time, the
+// tally, the members, and the business's title, type and authors. It returns
+// the business's number.
+func (s *Staenderat) applyTally(v *votes.Vote, p *srProtocol) (int64, error) {
+	c := s.c
+	v.Date = p.Time
+
+	ja, nein, enth := p.Totals["+"], p.Totals["-"], p.Totals["="]
+	abw := p.Totals["E"] + p.Totals["0"]
+	v.Yes, v.No, v.Abstention, v.Absent = &ja, &nein, &enth, &abw
+	v.Decision = decisionFor(ja, nein)
+
+	members, err := s.memberVotes(p)
+	if err != nil {
+		return 0, err
+	}
+	v.MemberVotes = members
+
+	id, _ := strconv.ParseInt(v.Affair.ID, 10, 64)
+	if t := s.title(id); t != "" {
+		v.Title, v.Affair.Title = t, t
+	}
+	v.Affair.Type = c.businessType(id)
+	a := c.authorshipOf(id)
+	v.Affair.Authors, v.Affair.Fraktion, v.Affair.Canton = a.authors, a.fraktion, a.canton
+	return id, nil
 }
 
 // srPlainMeaning reports whether Ja adopted the bill and Nein rejected it,
