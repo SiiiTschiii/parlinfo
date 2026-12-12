@@ -168,8 +168,13 @@ var jaPhrases = map[votes.Language]map[string][2]string{ // type → {for, again
 // jaPhrase says in l what a Ja supported, read from its meaning: "Annahme der
 // Motion", "keine Folge geben". Empty where the meaning cannot be read.
 func jaPhrase(l votes.Language, businessType, meaningYes string) string {
+	return jaPhraseFor(l, businessType, meaningSide(meaningYes, businessType))
+}
+
+// jaPhraseFor says in l what a Ja for the given side supported.
+func jaPhraseFor(l votes.Language, businessType string, yes side) string {
 	phrases := jaPhrases[l.OrGerman()][businessType]
-	switch meaningSide(meaningYes, businessType) {
+	switch yes {
 	case sideFor:
 		return phrases[0]
 	case sideAgainst:
@@ -192,7 +197,11 @@ func jaPhrase(l votes.Language, businessType, meaningYes string) string {
 // Standesinitiativen. The rest, partial adoptions, write-offs, deadline
 // extensions and meanings too garbled to read, are posted without a verdict, as the Kantonsrat's are when its source states none.
 func outcomeOf(businessType, meaningYes, meaningNo, decision string) string {
-	yes, no := meaningSide(meaningYes, businessType), meaningSide(meaningNo, businessType)
+	return outcomeOfSides(businessType, meaningSide(meaningYes, businessType), meaningSide(meaningNo, businessType), decision)
+}
+
+// outcomeOfSides is outcomeOf for meanings already read.
+func outcomeOfSides(businessType string, yes, no side, decision string) string {
 	if yes == sideUnknown || no == sideUnknown || yes == no {
 		return ""
 	}

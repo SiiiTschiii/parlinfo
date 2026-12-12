@@ -1,0 +1,42 @@
+{
+ "d": {
+  "results": [
+   {
+    "ID": "426130",
+    "VoteId": "8767",
+    "MeetingDate": "20261210",
+    "IdSession": "5216",
+    "VoteBusinessNumber": 20264121,
+    "VoteBusinessShortNumber": "26.4121",
+    "VoteBusinessTitle": "Postulat Gapany Johanna.\nRaumluftqualität in Schulen\nund Alters- und Pflegeheimen\nnachhaltig verbessern"
+   },
+   {
+    "ID": "426071",
+    "VoteId": "8763",
+    "MeetingDate": "20261210",
+    "IdSession": "5216",
+    "VoteBusinessNumber": 20253246,
+    "VoteBusinessShortNumber": "25.3246",
+    "VoteBusinessTitle": "Motion Aeschi Thomas.\nEinführung einer Obergrenze\nfür die Anzahl\nPersonal-Vollzeitäquivalente (FTE)\nbeim Bund"
+   },
+   {
+    "ID": "424420",
+    "VoteId": "8682",
+    "MeetingDate": "20261203",
+    "IdSession": "5216",
+    "VoteBusinessNumber": 20240419,
+    "VoteBusinessShortNumber": "24.419",
+    "VoteBusinessTitle": "Parlamentarische Initiative\nNantermod Philippe.\nKinder unverheirateter Eltern.\nFür eine gemeinsame elterliche Sorge\nab der Geburt"
+   },
+   {
+    "ID": "423702",
+    "VoteId": "8650",
+    "MeetingDate": "20261201",
+    "IdSession": "5216",
+    "VoteBusinessNumber": 20263002,
+    "VoteBusinessShortNumber": "26.3002",
+    "VoteBusinessTitle": "Motion SGK-N.\nMassnahmen gegen Gefälligkeits- und\nmangelhafte Arztzeugnisse\nzulasten von Arbeitgebern\nund Sozialversicherungen"
+   }
+  ]
+ }
+}
