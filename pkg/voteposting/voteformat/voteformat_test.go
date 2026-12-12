@@ -330,6 +330,8 @@ func TestSingleVoteSubtitle(t *testing.T) {
 		{"Schlussabstimmung case insensitive", "schlussabstimmung über Ziffer 1", "", ""},
 		// The Nationalrat's names the stage, the bill and what Ja meant.
 		{"Nationalrat Schlussabstimmung is kept", "Schlussabstimmung: Tierschutzgesetz (TSchG)", "Schlussabstimmung: Tierschutzgesetz (TSchG)", "nationalrat"},
+		{"Ständerat Schlussabstimmung is kept", "Schlussabstimmung: Entwurf 2", "Schlussabstimmung: Entwurf 2", "staenderat"},
+		{"Conseil des Etats vote final is kept", "Schlussabstimmung", "Schlussabstimmung", "staenderat-fr"},
 	}
 
 	for _, tt := range tests {
