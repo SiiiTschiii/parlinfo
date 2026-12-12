@@ -741,7 +741,7 @@ func (c *Client) nationalratFinal(id int64, bill billDTO, day string) (finalVote
 // not say which was the bill's: repeated, or one naming no bill on a business
 // of several, or one whose Ja did not adopt it. The card is not drawn: it
 // would have to guess whether the other chamber has voted.
-var errUnclearFinal = errors.New("Schlussabstimmung des anderen Rats nicht eindeutig")
+var errUnclearFinal = errors.New("the other chamber's Schlussabstimmung is unclear")
 
 // sameBill reports whether a vote numbered billNumber was on bill: the same
 // number, or none on a business with one numbered bill.
