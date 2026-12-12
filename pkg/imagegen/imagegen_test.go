@@ -987,3 +987,21 @@ func TestCornerCitesTheVote(t *testing.T) {
 		t.Errorf("corner without a vote number = %q, want %q", got, want)
 	}
 }
+
+// A business keeps one background across both chambers, in every language,
+// and the Nationalrat's colours are the ones it already posted.
+func TestSelectColor_SharedAcrossChambers(t *testing.T) {
+	differs := false
+	for _, lang := range []string{"", "-fr", "-it"} {
+		for _, number := range []string{"25.058", "25.059", "26.023", "26.041", "26.059"} {
+			nr := SelectColor("nationalrat"+lang, number)
+			if sr := SelectColor("staenderat"+lang, number); sr != nr {
+				t.Errorf("%s%s: Ständerat %v, Nationalrat %v", number, lang, sr, nr)
+			}
+			differs = differs || SelectColor("zurich-city", number) != nr
+		}
+	}
+	if !differs {
+		t.Error("the federal colours equal the city's for every business, so the key is not being hashed")
+	}
+}

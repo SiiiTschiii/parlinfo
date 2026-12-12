@@ -37,10 +37,11 @@ We built it because a healthy democracy rests on two things that are easy to los
 | **Gemeinderat Stadt Zürich** | [PARIS API](https://opendatazurich.github.io/paris-api/), City of Zurich | ✅ Live |
 | **Kantonsrat Zürich**        | [OpenParlData](https://api.openparldata.ch/documentation)                | ✅ Live |
 | **Nationalrat**              | [parlament.ch OData](https://ws.parlament.ch/odata.svc/), Parlamentsdienste | ✅ Live |
+| **Ständerat**                | [parlament.ch OData](https://ws.parlament.ch/odata.svc/) and Abstimmungsprotokolle, Parlamentsdienste | 🚧 From 18.12.2026 |
 
 ## Supported Platforms
 
-| Platform    | Status    | Gemeinderat Stadt Zürich, Kantonsrat Zürich                                          | Nationalrat                                                                                                                                                                                                                         |
+| Platform    | Status    | Gemeinderat Stadt Zürich, Kantonsrat Zürich                                          | Nationalrat, Ständerat                                                                                                                                                                                                                    |
 | ----------- | --------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Instagram   | ✅ Active  | [@zueriratsinfo](https://www.instagram.com/zueriratsinfo)                            | [@chparlinfo](https://www.instagram.com/chparlinfo) (DE)<br>[@chparlinfo_fr](https://www.instagram.com/chparlinfo_fr) (FR)<br>[@chparlinfo_it](https://www.instagram.com/chparlinfo_it) (IT)                                        |
 | Facebook    | ✅ Active  | [ZueriRatsinfo](https://www.facebook.com/people/ZueriRatsinfo/1063164230212573/)     | [CH Parl Info](https://www.facebook.com/profile.php?id=61595771216866) (DE)<br>[CHparlinfo - Français](https://www.facebook.com/share/1Jcks2Kb85/) (FR)<br>[CHparlinfo - Italiano](https://www.facebook.com/share/19ubfSSmN2/) (IT) |
@@ -66,7 +67,7 @@ _Politicians the bot can tag per platform, from the curated mapping in [data/](d
 - Go
 - Zurich Council PARIS API, see [pkg/zurichapi/README.md](pkg/zurichapi/README.md)
 - OpenParlData API for the Kantonsrat, see [pkg/openparldata](pkg/openparldata)
-- parlament.ch OData for the Nationalrat, see [pkg/parlamentch](pkg/parlamentch)
+- parlament.ch OData for the Nationalrat, and the Bulletin and the Abstimmungsprotokolle (PDF) for the Ständerat, see [pkg/parlamentch](pkg/parlamentch)
 - X API v2 with OAuth 1.0a, see [pkg/xapi/README.md](pkg/xapi/README.md)
 - Bluesky AT Protocol (app.bsky), see [pkg/voteposting/platforms/bluesky](pkg/voteposting/platforms/bluesky)
 - Instagram Graph API with image carousel publishing, see [pkg/igapi/README.md](pkg/igapi/README.md)

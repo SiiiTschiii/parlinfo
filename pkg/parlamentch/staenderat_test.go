@@ -367,3 +367,47 @@ func TestSRPlainMeaning(t *testing.T) {
 		}
 	}
 }
+
+// A run builds one source per platform. The second must not download the
+// protocols the first already read, and must refuse or post exactly what the
+// first did.
+func TestStaenderat_ProtocolsAreReadOncePerRun(t *testing.T) {
+	first, requests := newTestStaenderat(t)
+	second := NewStaenderat(first.Jurisdiction())
+	second.c.baseURL, second.protocolBase, second.c.retryDelay = first.c.baseURL, first.protocolBase, 0
+
+	var posted [2]string
+	for i, s := range []*Staenderat{first, second} {
+		vs, err := s.FetchRecent(50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		groups, err := s.GroupByAffair(vs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, g := range groups {
+			for _, v := range g {
+				posted[i] += v.SourceID + " "
+			}
+		}
+	}
+	if posted[0] != posted[1] {
+		t.Errorf("first source posted %q, second %q", posted[0], posted[1])
+	}
+	downloads := map[string]int{}
+	for _, r := range *requests {
+		if strings.HasPrefix(r, "/poly/") {
+			downloads[r]++
+		}
+	}
+	for path, n := range downloads {
+		// Only a protocol not yet online is asked for again.
+		if n > 1 && !strings.Contains(path, "9999") {
+			t.Errorf("%s downloaded %d times", path, n)
+		}
+	}
+	if len(downloads) == 0 {
+		t.Fatal("no protocol was downloaded")
+	}
+}

@@ -772,15 +772,22 @@ func IsSchlussabstimmung(abstimmungstitel string) bool {
 // so naming it adds nothing. In the Nationalrat it does: a bill has a
 // Gesamtabstimmung and a Schlussabstimmung, and the subtitle names which,
 // with the bill and what Ja meant ("Schlussabstimmung: Tierschutzgesetz
-// (TSchG)"). So the Nationalrat's is kept.
+// (TSchG)"). So the federal chambers' are kept, the Ständerat's as the
+// Nationalrat's, in every language.
 func singleVoteSubtitle(v votes.Vote) string {
 	if v.Subtitle == "" {
 		return ""
 	}
-	if IsSchlussabstimmung(v.Subtitle) && !strings.HasPrefix(v.Jurisdiction, "nationalrat") {
+	if IsSchlussabstimmung(v.Subtitle) && !isFederalChamber(v.Jurisdiction) {
 		return ""
 	}
 	return CleanVoteSubtitle(v.Subtitle)
+}
+
+// isFederalChamber reports whether key names one of the federal chambers, in
+// any of its languages ("nationalrat", "staenderat-fr").
+func isFederalChamber(key string) bool {
+	return strings.HasPrefix(key, "nationalrat") || strings.HasPrefix(key, "staenderat")
 }
 
 // typeLabels names the vote types worth surfacing to a reader, keyed by the

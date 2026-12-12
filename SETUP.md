@@ -526,6 +526,38 @@ gh variable delete MAX_VOTES_TO_CHECK_NATIONALRAT_${L}
 gh variable set MAX_VOTE_AGE_DAYS_NATIONALRAT_${L} --body 30
 ```
 
+## The Ständerat
+
+The Ständerat posts to the Nationalrat's accounts, from the same jobs of
+[bot-chparl.yml](.github/workflows/bot-chparl.yml): it is a second jurisdiction
+on each of `chparl`, `chparl-fr` and `chparl-it` (`staenderat`,
+`staenderat-fr`, `staenderat-it`). Credentials, tagging and per-run caps are
+the channel's, shared with the Nationalrat; the switch and the start date are
+its own. Its vote logs sit next to the Nationalrat's on the same state branch,
+under `data/staenderat*/`, and are created by its first run.
+
+Preview what each language would post:
+
+```bash
+go run ./cmd/generate_vote_post -jurisdiction staenderat -n 3
+go run ./cmd/generate_vote_image -jurisdiction staenderat-fr -n 3 -out out/sr-fr
+```
+
+Set the first sitting date to post before switching on, for every language
+that goes live. The logs start empty, and without a start date the first run
+would post the last two weeks' Gesamtabstimmungen:
+
+```bash
+for k in STAENDERAT STAENDERAT_FR STAENDERAT_IT; do
+  gh variable set JURISDICTION_${k}_POST_FROM --body "<YYYY-MM-DD>"
+  gh variable set JURISDICTION_${k}_ENABLED --body true
+done
+gh workflow run bot-chparl.yml
+```
+
+To stop one language again, set its `JURISDICTION_STAENDERAT[_FR|_IT]_ENABLED`
+to `false`; the Nationalrat keeps posting.
+
 ## Development
 
 ### Testing
