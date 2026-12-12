@@ -101,8 +101,14 @@ func (c *Client) filedPath(id int64, f filedVote) (*votes.Process, error) {
 	case f.amended:
 		// Back to the other council or on to the Bundesrat: named once
 		// the service records it.
+		// A recorded "Erledigt" closes the card on this vote instead.
 		if s, ok := c.statusAfter(id, f.v.Date, c.nextDecisionDay(id, f.v)); ok {
 			name := strings.TrimSpace(s.BusinessStatusName)
+			if s.BusinessStatusID == statusDone {
+				cur.State = votes.StepCompleted
+				p.StatusLabel, p.Next = pw.statusHeading, name
+				break
+			}
 			next = append(next, votes.ProcessStep{Label: name, State: votes.StepNext})
 			p.Next = name
 		}
