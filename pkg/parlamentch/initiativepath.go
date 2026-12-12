@@ -149,7 +149,7 @@ func (c *Client) initiativePath(id int64, f initiativeVote) (*votes.Process, err
 	}
 	hist = votes.TrimHistory(hist, votes.MaxProcessSteps-1-len(next))
 	p.Steps = append(append(hist, cur), next...)
-	return p, nil
+	return c.withRecorded(id, f.council, f.v.Date, p), nil
 }
 
 func withAbbrDetail(abbr, text string) string {

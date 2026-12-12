@@ -251,7 +251,14 @@ func (c *Client) billPath(id int64, v pathVote) (*votes.Process, error) {
 	if err != nil {
 		return nil, err
 	}
-	return buildPath(c.pathWords(), c.processWords(), d, v)
+	p, err := buildPath(c.pathWords(), c.processWords(), d, v)
+	if err != nil || v.final {
+		// Both Schlussabstimmungen are on one day, and the status after
+		// the second is recorded that day too: the first's card would
+		// take it for its own.
+		return p, err
+	}
+	return c.withRecorded(id, v.council, v.at, p), nil
 }
 
 func (c *Client) pathData(id int64, v pathVote) (pathData, error) {

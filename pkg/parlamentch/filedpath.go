@@ -99,19 +99,8 @@ func (c *Client) filedPath(id int64, f filedVote) (*votes.Process, error) {
 		cur.State, cur.Verdict = votes.StepEnded, votes.VerdictNone
 		p.StatusLabel, p.Next = pw.statusHeading, pw.done
 	case f.amended:
-		// Back to the other council or on to the Bundesrat: named once
-		// the service records it.
-		// A recorded "Erledigt" closes the card on this vote instead.
-		if s, ok := c.statusAfter(id, f.v.Date, c.nextDecisionDay(id, f.v)); ok {
-			name := strings.TrimSpace(s.BusinessStatusName)
-			if s.BusinessStatusID == statusDone {
-				cur.State = votes.StepCompleted
-				p.StatusLabel, p.Next = pw.statusHeading, name
-				break
-			}
-			next = append(next, votes.ProcessStep{Label: name, State: votes.StepNext})
-			p.Next = name
-		}
+		// Back to the other council, or on to the Bundesrat where that
+		// council has agreed: no rule tells, the recorded status does.
 	case f.kind == typePostulat || !erstrat:
 		next = append(next, votes.ProcessStep{Label: pw.transmitted, State: votes.StepNext})
 		p.Next = pw.transmitted
@@ -133,7 +122,7 @@ func (c *Client) filedPath(id int64, f filedVote) (*votes.Process, error) {
 	}
 	hist = votes.TrimHistory(hist, votes.MaxProcessSteps-1-len(next))
 	p.Steps = append(append(hist, cur), next...)
-	return p, nil
+	return c.withRecorded(id, f.council, f.v.Date, p), nil
 }
 
 // filedDecisions are each council's decisions on the business before the
