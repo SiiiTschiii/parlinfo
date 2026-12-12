@@ -28,6 +28,17 @@ func ended() Process {
 	}
 }
 
+func completed() Process {
+	return Process{
+		Steps: []ProcessStep{
+			{Label: "Schlussabstimmung Ständerat", State: StepDone},
+			{Label: "Schlussabstimmung Nationalrat", Detail: "angenommen", State: StepCompleted},
+		},
+		Next:        "Vom Parlament angenommen.",
+		StatusLabel: "Stand der Beratungen:",
+	}
+}
+
 func TestProcessValidate(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -49,11 +60,18 @@ func TestProcessValidate(t *testing.T) {
 			}
 			return p
 		}, false},
-		{"two next steps", func() Process {
+		// The path to come, as far as it is certain: the Ständerat's
+		// committee, its plenary, both chambers' final votes.
+		{"several steps to come", func() Process {
 			p := open()
-			p.Steps = append(p.Steps, ProcessStep{Label: "In Ständerat geplant", State: StepNext})
+			p.Steps = append(p.Steps, ProcessStep{Label: "Schlussabstimmungen beider Räte", State: StepNext})
 			return p
-		}, false},
+		}, true},
+		{"a completed business with the Referendumsfrist to come", func() Process {
+			p := completed()
+			p.Steps = append(p.Steps, ProcessStep{Label: "Referendumsfrist", Detail: "100 Tage", State: StepNext})
+			return p
+		}, true},
 		{"a next step's text without the step, as a next step", func() Process {
 			p := open()
 			p.Steps = p.Steps[:2]
