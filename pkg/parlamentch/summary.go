@@ -250,7 +250,7 @@ func sentences(text string) []string {
 	runes := []rune(text)
 	start := 0
 	for i := 0; i+2 < len(runes); i++ {
-		if !strings.ContainsRune(".!?", runes[i]) || runes[i+1] != ' ' || !(unicode.IsUpper(runes[i+2]) || runes[i+2] == '«') {
+		if !strings.ContainsRune(".!?", runes[i]) || runes[i+1] != ' ' || !unicode.IsUpper(runes[i+2]) && runes[i+2] != '«' {
 			continue
 		}
 		if runes[i] == '.' && (shortNumberBefore(runes, i) || abbreviationBefore(runes, i)) {
