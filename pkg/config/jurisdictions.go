@@ -282,12 +282,14 @@ var jurisdictions = map[string]Jurisdiction{
 	},
 	NationalratFrenchKey:  nationalratIn(nationalratFrench),
 	NationalratItalianKey: nationalratIn(nationalratItalian),
-	// A roster and no votes. parlament.ch serves the Nationalrat's votes only,
-	// so nothing can post the Ständerat yet; it is registered so its contacts
-	// are kept with the same tools as every other body's, and so prune can tell
-	// a Nationalrat who moved to the Ständerat from one who left.
+	// Its votes come from the Bulletin and the Abstimmungsprotokolle rather
+	// than a vote feed; see parlamentch.Staenderat. No channel posts it yet.
 	StaenderatKey: {
 		Jurisdiction: staenderat,
+		MaxAgeDays:   nationalratMaxAgeDays,
+		NewSource: func() votes.Source {
+			return parlamentch.NewStaenderat(staenderat)
+		},
 		NewMemberSource: func() votes.MemberSource {
 			return parlamentch.New(staenderat).WithCouncil(parlamentch.CouncilStaenderat)
 		},

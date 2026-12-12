@@ -111,3 +111,38 @@ func closeTo(got, want color.RGBA) bool {
 		diff(got.G, want.G) <= tolerance &&
 		diff(got.B, want.B) <= tolerance
 }
+
+// The Ständerat shares the Nationalrat's accounts and its red: a white band,
+// lettered in red, against the Nationalrat's red band lettered in white.
+func TestStaenderatBandIsWhiteWithRedLettering(t *testing.T) {
+	group := testfixtures.SingleVoteAngenommen()
+	for i := range group {
+		group[i].Jurisdiction, group[i].Body = "staenderat", "Ständerat"
+	}
+	images, err := GenerateCarousel(group)
+	if err != nil {
+		t.Fatalf("GenerateCarousel failed: %v", err)
+	}
+	img, err := jpeg.Decode(bytes.NewReader(images[0]))
+	if err != nil {
+		t.Fatalf("decoding JPEG: %v", err)
+	}
+	at := func(x, y int) color.RGBA {
+		r, g, b, _ := img.At(x, y).RGBA()
+		return color.RGBA{uint8(r >> 8), uint8(g >> 8), uint8(b >> 8), 0xFF}
+	}
+	if got, want := at(20, 12), (color.RGBA{0xFF, 0xFF, 0xFF, 0xFF}); !closeTo(got, want) {
+		t.Errorf("band = %v, want white", got)
+	}
+	red := 0
+	for x := 0; x < imgWidth; x++ {
+		for y := 0; y < bandHeight; y++ {
+			if closeTo(at(x, y), bandLabels["staenderat"]) {
+				red++
+			}
+		}
+	}
+	if red < 200 {
+		t.Errorf("%d red pixels in the band, want the label drawn in red", red)
+	}
+}

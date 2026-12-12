@@ -1,0 +1,549 @@
+package parlamentch
+
+import (
+	"fmt"
+	"log"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/siiitschiii/parlinfo/pkg/votes"
+)
+
+// Staenderat serves the Ständerat's overall and final votes.
+//
+// The chamber's votes are in no structured feed: the service's Vote and Voting
+// sets hold the Nationalrat alone. Each vote is published as an
+// Abstimmungsprotokoll instead, a PDF with the tally and every member's vote,
+// within a minute of the vote. The Amtliches Bulletin's Transcript rows name
+// each vote by its VoteId, which is the protocol's file name, so the Bulletin
+// is how votes are found and the protocol is what is posted.
+//
+// It implements votes.Source and votes.SummarySource, and deliberately not
+// votes.ProcessSource: the Nationalrat's process rules read a business from
+// that chamber's side, and the status card for both chambers is its own piece
+// of work. It holds a Client rather than embedding one so that no Nationalrat
+// method is promoted onto it by accident.
+type Staenderat struct {
+	c *Client
+	// protocolBase is where the protocols are served; see SRProtocolURL.
+	protocolBase string
+
+	// candidates holds what the Bulletin said about each vote FetchRecent
+	// returned, by SourceID, for GroupByAffair.
+	candidates map[string]srCandidate
+	// legislatures caches each session's legislative period, which the
+	// protocol's path and the vote's SourceID are numbered by.
+	legislatures map[int64]int64
+	// roster is everyone who sat in the Ständerat over the window fetched,
+	// read once per run. See rosterAt.
+	roster []srSeat
+	// titles caches each business's title in the post's language.
+	titles map[int64]string
+	// several caches whether a business holds more than one numbered bill.
+	several map[int64]bool
+	// counts caches how many votes the chamber has taken on a business.
+	counts map[int64]int
+}
+
+var (
+	_ votes.Source        = (*Staenderat)(nil)
+	_ votes.SummarySource = (*Staenderat)(nil)
+)
+
+// DefaultSRProtocolBase is the path the Ständerat's protocols are served
+// under.
+const DefaultSRProtocolBase = "https://www.parlament.ch/poly/AbstimmungSR"
+
+// NewStaenderat builds a source for the Ständerat, labelled in the
+// jurisdiction's language.
+func NewStaenderat(jurisdiction votes.Jurisdiction) *Staenderat {
+	c := New(jurisdiction)
+	c.council = CouncilStaenderat
+	return &Staenderat{
+		c:            c,
+		protocolBase: DefaultSRProtocolBase,
+		candidates:   map[string]srCandidate{},
+		legislatures: map[int64]int64{},
+		titles:       map[int64]string{},
+		several:      map[int64]bool{},
+		counts:       map[int64]int{},
+	}
+}
+
+// SetBaseURL points the OData client at another host, for tests.
+func (s *Staenderat) SetBaseURL(u string) { s.c.SetBaseURL(u) }
+
+// SetProtocolBase points the protocol downloads at another host, for tests.
+func (s *Staenderat) SetProtocolBase(u string) { s.protocolBase = strings.TrimSuffix(u, "/") }
+
+// Jurisdiction returns the body this source serves.
+func (s *Staenderat) Jurisdiction() votes.Jurisdiction { return s.c.Jurisdiction() }
+
+// Summary is the business's summary, as for the Nationalrat: it describes the
+// business, whichever chamber voted.
+func (s *Staenderat) Summary(group []votes.Vote) (*votes.Summary, error) {
+	return s.c.Summary(group)
+}
+
+// SRProtocolURL is a Ständerat vote's Abstimmungsprotokoll. The path is the
+// one parlament.ch's Bulletin links each vote to (its resource
+// brandingPolyVoteSrPdfLinkFormat); the service names no document for it.
+func SRProtocolURL(legislativePeriod, voteID int64) string {
+	return srProtocolURL(DefaultSRProtocolBase, legislativePeriod, voteID)
+}
+
+func srProtocolURL(base string, legislativePeriod, voteID int64) string {
+	return fmt.Sprintf("%s/%d/out/Abstimmung_%d_%d.pdf", base, legislativePeriod, legislativePeriod, voteID)
+}
+
+// transcriptDTO is the part of a Bulletin row that names a vote.
+type transcriptDTO struct {
+	ID                      string `json:"ID"`
+	VoteID                  string `json:"VoteId"`
+	IdSession               string `json:"IdSession"`
+	MeetingDate             string `json:"MeetingDate"`
+	VoteBusinessNumber      int64  `json:"VoteBusinessNumber"`
+	VoteBusinessShortNumber string `json:"VoteBusinessShortNumber"`
+	VoteBusinessTitle       string `json:"VoteBusinessTitle"`
+}
+
+// srCandidate is what GroupByAffair needs of a vote beyond votes.Vote.
+type srCandidate struct {
+	legislature, voteID int64
+}
+
+// srCandidateFilter selects the Bulletin's Ständerat vote rows that may be an
+// overall or final vote. The Bulletin does not say which a vote is — the
+// protocol's Gegenstand does — but the filter has to sit in front of the fetch
+// window: the chamber takes forty votes on a busy day, most on single
+// articles, and behind the window they would push the day's overall votes out
+// of it.
+//
+// Every Gesamtabstimmung's row is headed "Gesamtabstimmung - Vote sur
+// l'ensemble". A Schlussabstimmung's row has no such heading; it opens with the
+// bill's title in bold, as the rows of the 50 final votes of 2026 all do. So
+// does a row on a motion now and then, which the protocol then turns away: of
+// the 626 votes of 2026, the filter kept 192, 150 of them overall or final.
+const srCandidateFilter = "Language eq 'DE' and Type eq 2 and MeetingCouncilAbbreviation eq 'S' and VoteId ne null and " +
+	"(substringof('Gesamtabstimmung',Text) or startswith(Text,'<pd_text><p><b>'))"
+
+// FetchRecent returns up to limit of the most recent Ständerat votes that may
+// be overall or final votes, newest first. Which of them are is settled in
+// GroupByAffair, from each vote's protocol.
+//
+// The Bulletin is read in German whatever the post's language: its rows are
+// the same text in every language's feed, and only the German one dates them.
+// Titles are fetched in the post's language later.
+func (s *Staenderat) FetchRecent(limit int) ([]votes.Vote, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	var rows []transcriptDTO
+	if err := s.c.get("/Transcript", query{
+		"$filter":  srCandidateFilter,
+		"$orderby": "ID desc",
+		"$top":     strconv.Itoa(limit),
+		"$select":  "ID,VoteId,IdSession,MeetingDate,VoteBusinessNumber,VoteBusinessShortNumber,VoteBusinessTitle",
+	}, &rows); err != nil {
+		return nil, err
+	}
+
+	out := make([]votes.Vote, 0, len(rows))
+	seen := map[string]bool{}
+	for _, r := range rows {
+		voteID, err := strconv.ParseInt(strings.TrimSpace(r.VoteID), 10, 64)
+		if err != nil || voteID <= 0 {
+			continue
+		}
+		session, err := strconv.ParseInt(strings.TrimSpace(r.IdSession), 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("parlamentch: Bulletin row %s: session %q", r.ID, r.IdSession)
+		}
+		lp, err := s.legislature(session)
+		if err != nil {
+			return nil, err
+		}
+		v := s.toVote(r, lp, voteID)
+		// A guard, not a known case: none of the 1,185 Ständerat vote rows
+		// since June 2025 names a VoteId twice. A second row would post the
+		// vote twice in one run, before the log could record it.
+		if seen[v.SourceID] {
+			continue
+		}
+		seen[v.SourceID] = true
+		s.candidates[v.SourceID] = srCandidate{legislature: lp, voteID: voteID}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+// SRSourceID is a Ständerat vote's dedup key. The VoteId alone is not enough:
+// it restarts with each legislature, and 8618 was a vote in 2013 as well as
+// the LSVA's final vote in 2026.
+func SRSourceID(legislativePeriod, voteID int64) string {
+	return fmt.Sprintf("sr-%d-%d", legislativePeriod, voteID)
+}
+
+// toVote maps a Bulletin row. The date is the sitting day; the time, the
+// tally and everything else come from the protocol, in GroupByAffair.
+func (s *Staenderat) toVote(r transcriptDTO, lp, voteID int64) votes.Vote {
+	c := s.c
+	affairURL := BusinessURL(c.language(), r.VoteBusinessNumber)
+	title := strings.Join(strings.Fields(r.VoteBusinessTitle), " ")
+	date, _ := time.ParseInLocation("20060102", r.MeetingDate, zurich)
+	number := strconv.FormatInt(voteID, 10)
+	return votes.Vote{
+		SourceID:     SRSourceID(lp, voteID),
+		Jurisdiction: c.jurisdiction.Key,
+		Body:         c.jurisdiction.ShortName,
+		Language:     c.jurisdiction.Language,
+		SessionID:    strings.TrimSpace(r.IdSession),
+		Sequence:     number,
+		Number:       number,
+		Date:         date,
+		Title:        title,
+		Type:         "Normal",
+		SourceURL:    affairURL,
+		GroupURL:     affairURL,
+		ArchiveURL:   srProtocolURL(s.protocolBase, lp, voteID),
+		Attribution:  AttributionFor(c.language()),
+		Affair: votes.Affair{
+			Number: strings.TrimSpace(r.VoteBusinessShortNumber),
+			Title:  title,
+			ID:     strconv.FormatInt(r.VoteBusinessNumber, 10),
+			URL:    affairURL,
+		},
+	}
+}
+
+// sessionDTO is the part of a Session the protocol path needs.
+type sessionDTO struct {
+	LegislativePeriodNumber int64 `json:"LegislativePeriodNumber"`
+}
+
+// legislature is a session's legislative period.
+func (s *Staenderat) legislature(session int64) (int64, error) {
+	if lp, ok := s.legislatures[session]; ok {
+		return lp, nil
+	}
+	var rows []sessionDTO
+	if err := s.c.get("/Session", query{
+		"$filter": fmt.Sprintf("Language eq 'DE' and ID eq %d", session),
+		"$select": "LegislativePeriodNumber",
+	}, &rows); err != nil {
+		return 0, err
+	}
+	if len(rows) == 0 || rows[0].LegislativePeriodNumber <= 0 {
+		return 0, fmt.Errorf("parlamentch: session %d has no legislative period", session)
+	}
+	s.legislatures[session] = rows[0].LegislativePeriodNumber
+	return rows[0].LegislativePeriodNumber, nil
+}
+
+// GroupByAffair reads each vote's protocol, keeps the overall and final
+// votes, and groups them by business and sitting day.
+//
+// A protocol not yet online is skipped for this run, and the vote is asked for
+// again on the next: it is published within a minute of the vote, so this is
+// a vote taken in the last minutes before the run. A protocol that cannot be
+// read, or does not add up, refuses its vote loudly, as the Nationalrat does a
+// partial member list: Type is cleared, and the run fails with a link to it.
+func (s *Staenderat) GroupByAffair(vs []votes.Vote) ([][]votes.Vote, error) {
+	if len(vs) == 0 {
+		return nil, nil
+	}
+	kept := vs[:0:0]
+	for i := range vs {
+		v := vs[i]
+		cand, ok := s.candidates[v.SourceID]
+		if !ok {
+			return nil, fmt.Errorf("parlamentch: vote %s was not fetched by this source", v.SourceID)
+		}
+		data, status, err := s.c.download(v.ArchiveURL)
+		if status == 404 {
+			log.Printf("ℹ️  parlamentch: the protocol of Ständerat vote %s is not online yet: %s", v.SourceID, v.ArchiveURL)
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		p, err := parseSRProtocol(data)
+		if err != nil {
+			log.Printf("⚠️  parlamentch: Ständerat vote %s: %v (%s)", v.SourceID, err, v.ArchiveURL)
+			v.Type = ""
+			kept = append(kept, v)
+			continue
+		}
+		if p.Ref != cand.voteID {
+			log.Printf("⚠️  parlamentch: Ständerat vote %s: protocol is headed Ref. %d (%s)", v.SourceID, p.Ref, v.ArchiveURL)
+			v.Type = ""
+			kept = append(kept, v)
+			continue
+		}
+		kind := srVoteKind(p.Subject)
+		if kind == "" {
+			continue
+		}
+		if err := s.apply(&v, p, kind); err != nil {
+			return nil, err
+		}
+		kept = append(kept, v)
+	}
+	if len(kept) == 0 {
+		return nil, nil
+	}
+	return votes.GroupByAffairAndDate(kept), nil
+}
+
+// srVoteKind is "Gesamtabstimmung" or "Schlussabstimmung" for a protocol of
+// that kind, and "" for every other vote. The Gegenstand is typed by hand and
+// names the bill after the kind on a business of several
+// ("Gesamtabstimmung Bundesbeschluss 2"); only the kind is read off it.
+func srVoteKind(subject string) string {
+	f := strings.Fields(subject)
+	if len(f) == 0 {
+		return ""
+	}
+	switch strings.ToLower(f[0]) {
+	case "gesamtabstimmung":
+		return "Gesamtabstimmung"
+	case "schlussabstimmung":
+		return "Schlussabstimmung"
+	}
+	return ""
+}
+
+// apply sets what the protocol says on its vote.
+func (s *Staenderat) apply(v *votes.Vote, p *srProtocol, kind string) error {
+	c := s.c
+	v.Date = p.Time
+
+	ja, nein, enth := p.Totals["+"], p.Totals["-"], p.Totals["="]
+	abw := p.Totals["E"] + p.Totals["0"]
+	v.Yes, v.No, v.Abstention, v.Absent = &ja, &nein, &enth, &abw
+	v.Decision = decisionFor(ja, nein)
+
+	members, err := s.memberVotes(p)
+	if err != nil {
+		return err
+	}
+	v.MemberVotes = members
+
+	id, _ := strconv.ParseInt(v.Affair.ID, 10, 64)
+	if t := s.title(id); t != "" {
+		v.Title, v.Affair.Title = t, t
+	}
+	v.Affair.Type = c.businessType(id)
+	a := c.authorshipOf(id)
+	v.Affair.Authors, v.Affair.Fraktion, v.Affair.Canton = a.authors, a.fraktion, a.canton
+	v.Affair.VoteCount = s.voteCount(id)
+
+	sub := subjectLabel(c.language(), kind)
+	if p.Bill > 0 && s.hasSeveralBills(id) {
+		sub += ": " + s.billName(id, p.Bill)
+	}
+	// The meaning is published as the protocol prints it, in German, and
+	// only where it is not the plain one: every overall and final vote of
+	// 2026 put "Annahme …" to Ja and "Ablehnung" to Nein.
+	if !srPlainMeaning(p.MeaningYes, p.MeaningNo) && p.MeaningYes != "" {
+		sub += " (" + yesLabels[c.language()] + ": " + p.MeaningYes + ")"
+	}
+	v.Subtitle = sub
+	v.Outcome = billOutcome(p.MeaningYes, p.MeaningNo, v.Decision)
+	return nil
+}
+
+// srPlainMeaning reports whether Ja adopted the bill and Nein rejected it,
+// the meaning a reader assumes.
+func srPlainMeaning(yes, no string) bool {
+	yes, no = strings.ToLower(strings.TrimSpace(yes)), strings.ToLower(strings.TrimSpace(no))
+	return (yes == "annahme" || strings.HasPrefix(yes, "annahme des ") || strings.HasPrefix(yes, "annahme der ")) &&
+		(no == "ablehnung" || strings.HasPrefix(no, "ablehnung des ") || strings.HasPrefix(no, "ablehnung der "))
+}
+
+// memberVotes names each protocol line's member, with their Fraktion from the
+// roster. The President's line is left out, as the Nationalrat's tally leaves
+// out the chair: they did not vote, and are not absent.
+//
+// A line the roster cannot name costs the post its Fraktion table, not the
+// post: the tally is the protocol's own and stands without it. It is logged,
+// since it means the roster has fallen behind the chamber.
+func (s *Staenderat) memberVotes(p *srProtocol) ([]votes.MemberVote, error) {
+	roster, err := s.rosterAt(p.Time)
+	if err != nil {
+		log.Printf("⚠️  parlamentch: no Ständerat roster for vote %d, posting it without the Fraktion table: %v", p.Ref, err)
+		return nil, nil
+	}
+	out := make([]votes.MemberVote, 0, len(p.Rows))
+	for _, r := range p.Rows {
+		choice := srChoice(r.Mark)
+		if choice == "" {
+			continue
+		}
+		m, ok := roster[srKey(r.LastName, r.FirstName, r.Canton)]
+		if !ok {
+			log.Printf("⚠️  parlamentch: Ständerat vote %d: %s %s (%s) is not on the roster, posting it without the Fraktion table", p.Ref, r.FirstName, r.LastName, r.Canton)
+			return nil, nil
+		}
+		out = append(out, votes.MemberVote{
+			Name:     strings.TrimSpace(r.FirstName + " " + r.LastName),
+			Fraktion: s.c.fraktionLabel(m.ParlGroupAbbreviation, ""),
+			Choice:   choice,
+		})
+	}
+	return out, nil
+}
+
+// srChoice maps a protocol mark onto the formatters' vocabulary, or "" for the
+// President's.
+func srChoice(mark string) string {
+	switch mark {
+	case "+":
+		return "Ja"
+	case "-":
+		return "Nein"
+	case "=":
+		return "Enthaltung"
+	case "E", "0":
+		return "Abwesend"
+	}
+	return ""
+}
+
+// srSeat is one row of MemberCouncil, as the Ständerat roster reads it.
+type srSeat struct {
+	FirstName             string `json:"FirstName"`
+	LastName              string `json:"LastName"`
+	CantonAbbreviation    string `json:"CantonAbbreviation"`
+	ParlGroupAbbreviation string `json:"ParlGroupAbbreviation"`
+	DateLeaving           string `json:"DateLeaving"`
+}
+
+func srKey(last, first, canton string) string {
+	return strings.ToLower(strings.TrimSpace(last) + "|" + strings.TrimSpace(first) + "|" + strings.TrimSpace(canton))
+}
+
+// rosterWindow is how far back the roster reaches for members who have left:
+// far enough for any vote still in the fetch window.
+const rosterWindow = 90 * 24 * time.Hour
+
+// rosterAt is the members who sat on the day of a vote, by srKey.
+//
+// It reads MemberCouncil, one row per person with their present Fraktion,
+// rather than MemberCouncilHistory: the history repeats a row under one ID
+// with each Fraktion a member ever belonged to, undated, and dates Daniel
+// Jositsch's mandate from after votes he took. Who has left is read off
+// DateLeaving, inclusive of the day, since a member and their successor can
+// both appear on that day and are told apart by name anyway.
+func (s *Staenderat) rosterAt(t time.Time) (map[string]srSeat, error) {
+	if s.roster == nil {
+		since := time.Now().Add(-rosterWindow).UTC().Format("2006-01-02T15:04:05")
+		var rows []srSeat
+		if err := s.c.get("/MemberCouncil", query{
+			"$filter": fmt.Sprintf("Language eq '%s' and Council eq %d and (DateLeaving eq null or DateLeaving ge datetime'%s')", s.c.odataLanguage(), CouncilStaenderat, since),
+			"$select": "FirstName,LastName,CantonAbbreviation,ParlGroupAbbreviation,DateLeaving",
+		}, &rows); err != nil {
+			return nil, err
+		}
+		if len(rows) == 0 {
+			return nil, fmt.Errorf("parlamentch: the Ständerat roster is empty")
+		}
+		s.roster = rows
+	}
+	day := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, zurich)
+	out := make(map[string]srSeat, len(s.roster))
+	for _, m := range s.roster {
+		if left := parseODataDate(m.DateLeaving); !left.IsZero() && left.Before(day) {
+			continue
+		}
+		out[srKey(m.LastName, m.FirstName, m.CantonAbbreviation)] = m
+	}
+	return out, nil
+}
+
+// title is a business's title in the post's language, or "" when it cannot
+// be fetched: the Bulletin's is German in every feed.
+func (s *Staenderat) title(id int64) string {
+	if t, ok := s.titles[id]; ok {
+		return t
+	}
+	var b struct {
+		Title string `json:"Title"`
+	}
+	if err := s.c.getOne(fmt.Sprintf("/Business(ID=%d,Language='%s')", id, s.c.odataLanguage()), query{
+		"$select": "Title",
+	}, &b); err != nil {
+		log.Printf("⚠️  parlamentch: could not fetch the title of business %d: %v", id, err)
+		return ""
+	}
+	t := strings.Join(strings.Fields(b.Title), " ")
+	s.titles[id] = t
+	return t
+}
+
+// hasSeveralBills reports whether a business holds more than one numbered
+// bill. When the service cannot say it answers true, for the reason the
+// Nationalrat's does: a bill named needlessly costs a longer label, one left
+// out leaves two cards nothing tells apart.
+func (s *Staenderat) hasSeveralBills(id int64) bool {
+	if several, ok := s.several[id]; ok {
+		return several
+	}
+	n, err := s.c.count("/Bill", fmt.Sprintf("Language eq 'DE' and BusinessNumber eq %d and BillNumber gt 1", id))
+	if err != nil {
+		log.Printf("⚠️  parlamentch: could not count the bills of business %d, naming the bill: %v", id, err)
+		return true
+	}
+	s.several[id] = n > 0
+	return n > 0
+}
+
+// billName names one bill of a business in the post's language. The Bill set
+// titles every bill with the business's title, so the name is the
+// Nationalrat's: its vote rows title each bill, and in the usual case the
+// Nationalrat has voted on it first. Where it has not, the bill is named by
+// its number.
+func (s *Staenderat) billName(id, bill int64) string {
+	var rows []struct {
+		BillTitle *string `json:"BillTitle"`
+	}
+	err := s.c.get("/Vote", query{
+		"$filter": fmt.Sprintf("Language eq '%s' and BusinessNumber eq %d and BillNumber eq %d and BillTitle ne null", s.c.odataLanguage(), id, bill),
+		"$top":    "1",
+		"$select": "BillTitle",
+	}, &rows)
+	if err == nil && len(rows) > 0 {
+		if t := strings.TrimSpace(deref(rows[0].BillTitle)); t != "" {
+			return t
+		}
+	}
+	if err != nil {
+		log.Printf("⚠️  parlamentch: could not fetch the title of bill %d of business %d: %v", bill, id, err)
+	}
+	return fmt.Sprintf(billNumberLabels[s.c.language()], bill)
+}
+
+// billNumberLabels name a bill by its number where no title is to be had.
+var billNumberLabels = map[votes.Language]string{
+	votes.German:  "Entwurf %d",
+	votes.French:  "projet %d",
+	votes.Italian: "disegno %d",
+}
+
+// voteCount is how many votes the Ständerat has taken on a business, counted
+// from the Bulletin, or 0 when the service cannot say. It counts rows, which
+// is counting votes: each vote row names one VoteId, and no VoteId has been
+// found on two rows (see FetchRecent).
+func (s *Staenderat) voteCount(id int64) int {
+	if n, ok := s.counts[id]; ok {
+		return n
+	}
+	n, err := s.c.count("/Transcript", fmt.Sprintf("Language eq 'DE' and Type eq 2 and MeetingCouncilAbbreviation eq 'S' and VoteId ne null and VoteBusinessNumber eq %d", id))
+	if err != nil {
+		log.Printf("⚠️  parlamentch: could not count the Ständerat's votes on business %d: %v", id, err)
+		n = 0
+	}
+	s.counts[id] = n
+	return n
+}
