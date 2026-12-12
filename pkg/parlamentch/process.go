@@ -28,6 +28,12 @@ import (
 //   - an initiative given no leave ("Keine Folge gegeben"): "Erledigt", 15 of 15
 //   - a Schlussabstimmung, adopted or rejected: "Erledigt", 15 of 15
 //
+// A Bundesrat's bill at its Gesamt- or Schlussabstimmung, and an initiative's
+// bill at its Schlussabstimmung, get the bill's path through both chambers
+// instead, as billPath draws it for either; the rules below for those votes
+// hold for a group of Gesamtabstimmungen on several bills and for an
+// initiative's Gesamtabstimmung.
+//
 // Three kinds of vote continue under more than one status: a motion adopted as
 // amended (2 of its 3 went back to the Ständerat), an initiative given leave
 // and a Gesamtabstimmung, after which a bill goes to the other chamber, into
@@ -390,6 +396,17 @@ func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process,
 	}
 	w := c.processWords()
 	adopted := v.Decision == outcomeAdopted
+	// A bill's card follows its path through both chambers (see billPath):
+	// a Bundesrat's bill at either vote, an initiative's at its
+	// Schlussabstimmung. An initiative's Gesamtabstimmung keeps the rules
+	// below, since some bills on the Nationalrat's own rules it decides alone.
+	if kind := c.businessKind(v); kind == typeFederalCouncil || final {
+		return c.billPath(id, pathVote{
+			council: councilNational, final: final, adopted: adopted, at: v.Date,
+			yes: deint(v.Yes), no: deint(v.No), billNumber: c.labels[v.SourceID].billNumber,
+			fromFederalCouncil: kind == typeFederalCouncil,
+		})
+	}
 	var p *votes.Process
 	var err error
 	switch {
@@ -898,6 +915,13 @@ func (c *Client) standeratCommittee(id int64) (name, abbreviation string, err er
 		}
 	}
 	return "", "", nil
+}
+
+func deint(n *int) int {
+	if n == nil {
+		return 0
+	}
+	return *n
 }
 
 // odataDay is an OData date as YYYY-MM-DD in Swiss time, or "" when there is
