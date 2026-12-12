@@ -425,7 +425,8 @@ func TestStaenderat_ProtocolsAreReadOncePerRun(t *testing.T) {
 // Votes on filed business: 8650 is on one paragraph of a motion and decides
 // nothing whole; 8763 rejects a motion, its majority's proposal put to Ja;
 // 8767 rejects a postulate the Bundesrat opposed; 8682 gives a parliamentary
-// initiative no leave.
+// initiative no leave; 8705's meanings name only who proposed, so it is posted
+// without a verdict.
 func TestStaenderat_FiledBusiness(t *testing.T) {
 	s, _ := newTestStaenderatOf(t, "transcript_filed.json")
 	vs, err := s.FetchRecent(50)
@@ -442,8 +443,13 @@ func TestStaenderat_FiledBusiness(t *testing.T) {
 			got[v.Number] = v
 		}
 	}
-	if _, ok := got["8650"]; ok || len(got) != 3 {
-		t.Fatalf("posted %d votes (%v), want 8682, 8763 and 8767", len(got), got)
+	if _, ok := got["8650"]; ok || len(got) != 4 {
+		t.Fatalf("posted %d votes (%v), want 8682, 8705, 8763 and 8767", len(got), got)
+	}
+	// No verdict: the formatter falls back to Decision where Outcome is
+	// empty, and the Ja side's tally says nothing about the motion here.
+	if v := got["8705"]; v.Decision != "" || v.Outcome != "" || v.Question != "Ja: Proposition de la commission et Conseil fédéral" {
+		t.Errorf("8705: decision %q, outcome %q, question %q; want no verdict and the meaning as printed", v.Decision, v.Outcome, v.Question)
 	}
 	for _, c := range []struct {
 		id, kind, decision, outcome, question string
