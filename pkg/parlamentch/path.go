@@ -1,6 +1,7 @@
 package parlamentch
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"strconv"
@@ -289,6 +290,9 @@ func (c *Client) pathData(id int64, v pathVote) (pathData, error) {
 	}
 	if v.final {
 		f, ok, err := c.finalOf(id, bill, other(v.council), v.at, rs)
+		if errors.Is(err, errUnclearFinal) {
+			return d, none(err.Error())
+		}
 		if err != nil {
 			return d, err
 		}
@@ -566,8 +570,11 @@ func mergeConference(w pathWords, d pathData, hist []votes.ProcessStep, diffs, c
 		detail += " · " + w.resolved
 	}
 	merged := votes.ProcessStep{Label: w.diffsConference, Detail: detail, State: votes.StepDone}
+	// A decision placed between the two (see insertOthers) stays, after the
+	// stretch it fell in.
 	out := append([]votes.ProcessStep{}, hist[:diffs]...)
 	out = append(out, merged)
+	out = append(out, hist[diffs+1:conf]...)
 	return append(out, hist[conf+1:]...)
 }
 
@@ -600,7 +607,9 @@ func (d pathData) committeeSpan(council int, at time.Time) (from, to string) {
 // diffsRecorded reports whether the service has recorded the bill's return to
 // the Erstrat for the Differenzbereinigung since the Zweitrat's vote: the
 // Zweitrat's "Abweichung" on the day, or the Erstrat's committee taking the
-// bill up again.
+// bill up again that day. A later day's status is left out, as stagesOf
+// leaves out a later day's decision: a card drawn later says what was known
+// on the vote's day.
 func (d pathData) diffsRecorded(erstrat int, at time.Time) bool {
 	if d.today != nil && d.today.code == resolutionDeviation {
 		return true
@@ -609,7 +618,7 @@ func (d pathData) diffsRecorded(erstrat int, at time.Time) bool {
 	// can be before the vote it follows (26.059, 09:48 for a vote at 10:10).
 	day := at.Format("2006-01-02")
 	for _, s := range d.statuses {
-		if s.BusinessStatusID == committeeStart[erstrat] && odataInstant(s.BusinessStatusDate).In(zurich).Format("2006-01-02") >= day {
+		if s.BusinessStatusID == committeeStart[erstrat] && odataInstant(s.BusinessStatusDate).In(zurich).Format("2006-01-02") == day {
 			return true
 		}
 	}
@@ -693,26 +702,46 @@ func (c *Client) nationalratFinal(id int64, bill billDTO, day string) (finalVote
 	}, &vs); err != nil {
 		return finalVote{}, false, err
 	}
+	var found []voteDTO
 	for _, r := range vs {
 		end := parseODataDate(r.VoteEnd)
-		if !isFinalVote(deref(r.Subject)) || end.Format("2006-01-02") != day || !sameBill(r.BillNumber, bill, c.billCounts[id]) {
+		if !isFinalVote(deref(r.Subject)) || end.Format("2006-01-02") != day {
 			continue
 		}
-		if !adoptsBill(deref(r.MeaningYes)) {
-			return finalVote{}, false, nil
+		// A vote that names no bill, on a business of several, may be a
+		// repetition of this bill's (25.059's 38971 replaced 38953): it
+		// counts as a candidate, and makes the vote unclear.
+		if sameBill(r.BillNumber, bill, c.billCounts[id]) || r.BillNumber == 0 {
+			found = append(found, r)
 		}
-		yes, err := c.count("/Voting", fmt.Sprintf("Language eq 'DE' and IdVote eq %d and Decision eq 1", r.ID))
-		if err != nil {
-			return finalVote{}, false, err
-		}
-		no, err := c.count("/Voting", fmt.Sprintf("Language eq 'DE' and IdVote eq %d and Decision eq 2", r.ID))
-		if err != nil {
-			return finalVote{}, false, err
-		}
-		return finalVote{adopted: yes > no, at: end, yes: yes, no: no, tally: true}, true, nil
 	}
-	return finalVote{}, false, nil
+	switch len(found) {
+	case 0:
+		return finalVote{}, false, nil
+	case 1:
+	default:
+		return finalVote{}, false, fmt.Errorf("%w: %d Schlussabstimmungen des Nationalrats am Tag", errUnclearFinal, len(found))
+	}
+	r := found[0]
+	if !adoptsBill(deref(r.MeaningYes)) {
+		return finalVote{}, false, fmt.Errorf("%w: Ja bedeutet nicht die Annahme (%s)", errUnclearFinal, deref(r.MeaningYes))
+	}
+	yes, err := c.count("/Voting", fmt.Sprintf("Language eq 'DE' and IdVote eq %d and Decision eq 1", r.ID))
+	if err != nil {
+		return finalVote{}, false, err
+	}
+	no, err := c.count("/Voting", fmt.Sprintf("Language eq 'DE' and IdVote eq %d and Decision eq 2", r.ID))
+	if err != nil {
+		return finalVote{}, false, err
+	}
+	return finalVote{adopted: yes > no, at: parseODataDate(r.VoteEnd), yes: yes, no: no, tally: true}, true, nil
 }
+
+// errUnclearFinal is the other chamber's Schlussabstimmung where the votes do
+// not say which was the bill's: repeated, or one naming no bill on a business
+// of several, or one whose Ja did not adopt it. The card is not drawn: it
+// would have to guess whether the other chamber has voted.
+var errUnclearFinal = errors.New("Schlussabstimmung des anderen Rats nicht eindeutig")
 
 // sameBill reports whether a vote numbered billNumber was on bill: the same
 // number, or none on a business with one numbered bill.
@@ -729,6 +758,7 @@ func (c *Client) standeratFinal(id int64, bill billDTO, day string) (finalVote, 
 	}, &rows); err != nil {
 		return finalVote{}, false, err
 	}
+	var found []*srProtocol
 	for _, r := range rows {
 		voteID, err1 := strconv.ParseInt(strings.TrimSpace(r.VoteID), 10, 64)
 		session, err2 := strconv.ParseInt(strings.TrimSpace(r.IdSession), 10, 64)
@@ -744,16 +774,26 @@ func (c *Client) standeratFinal(id int64, bill billDTO, day string) (finalVote, 
 			return finalVote{}, false, err
 		}
 		p := res.p
-		if !online || res.err != nil || p == nil || srVoteKind(p.Subject) != "Schlussabstimmung" || !sameBill(p.Bill, bill, c.billCounts[id]) {
+		if !online || res.err != nil || p == nil || srVoteKind(p.Subject) != "Schlussabstimmung" {
 			continue
 		}
-		if !srPlainMeaning(p.MeaningYes, p.MeaningNo) {
-			return finalVote{}, false, nil
+		if sameBill(p.Bill, bill, c.billCounts[id]) || p.Bill == 0 {
+			found = append(found, p)
 		}
-		yes, no := p.Totals["+"], p.Totals["-"]
-		return finalVote{adopted: yes > no, at: p.Time, yes: yes, no: no, tally: true}, true, nil
 	}
-	return finalVote{}, false, nil
+	switch len(found) {
+	case 0:
+		return finalVote{}, false, nil
+	case 1:
+	default:
+		return finalVote{}, false, fmt.Errorf("%w: %d Schlussabstimmungen des Ständerats am Tag", errUnclearFinal, len(found))
+	}
+	p := found[0]
+	if !srPlainMeaning(p.MeaningYes, p.MeaningNo) {
+		return finalVote{}, false, fmt.Errorf("%w: Ja bedeutet nicht die Annahme (%s)", errUnclearFinal, p.MeaningYes)
+	}
+	yes, no := p.Totals["+"], p.Totals["-"]
+	return finalVote{adopted: yes > no, at: p.Time, yes: yes, no: no, tally: true}, true, nil
 }
 
 // legislatureOf is a session's legislative period, which a Ständerat

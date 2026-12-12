@@ -2,6 +2,7 @@ package parlamentch
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -297,6 +298,32 @@ func TestBuildPath_BeforeTheServiceRecords(t *testing.T) {
 		}
 	})
 
+	t.Run("a Sistierung between the differences and the conference", func(t *testing.T) {
+		// Too long for the card: the Bundesrat goes, then the differences
+		// and the conference merge, and the Sistierung between them stays.
+		d := pathData{bill: law, submitted: "2025-05-28", stages: billStages{
+			first:      nr52,
+			second:     &reading{council: councilStates, day: "2026-06-03", code: resolutionDeviation},
+			diffs:      []reading{{council: councilNational, day: "2026-09-16", code: resolutionDeviation}},
+			conference: []reading{{council: councilNational, day: "2026-12-14", code: resolutionConference}, {council: councilStates, day: "2026-12-15", code: resolutionConference}},
+			others:     []reading{{council: councilStates, day: "2026-09-21", code: 65, text: "Sistierung"}},
+		}}
+		p, err := buildPath(w, pw, d, pathVote{council: councilStates, final: true, adopted: true, at: swiss(2026, 12, 18, 8, 30), yes: 40, no: 3, fromFederalCouncil: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := stepLines(p.Steps)
+		want := "Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 00\n" +
+			"Ständerat | Zweitrat · 03.06.2026 · angenommen, mit Abweichungen | 00\n" +
+			"Differenzen und Einigungskonferenz | 16.09.–15.12.2026 · bereinigt | 00\n" +
+			"Ständerat | 21.09.2026 · Sistierung | 00\n" +
+			"Schlussabstimmung Ständerat | 18.12.2026 · angenommen, 40:3 | 11\n" +
+			"Schlussabstimmung Nationalrat | 18.12.2026 | 30\n"
+		if got != want {
+			t.Errorf("steps =\n%s\nwant\n%s", got, want)
+		}
+	})
+
 	t.Run("Schlussabstimmung rejected", func(t *testing.T) {
 		d := pathData{bill: law, stages: billStages{first: nr52, second: &reading{council: councilStates, day: "2026-06-03", code: resolutionAgreed}}}
 		p, err := buildPath(w, pw, d, pathVote{council: councilNational, final: true, at: swiss(2026, 6, 19, 9, 0), yes: 70, no: 120})
@@ -350,5 +377,26 @@ func TestDayRange(t *testing.T) {
 		if got := dayRange(tt.from, tt.to); got != tt.want {
 			t.Errorf("dayRange(%s, %s) = %q, want %q", tt.from, tt.to, got, tt.want)
 		}
+	}
+}
+
+// A repeated Schlussabstimmung of the other chamber, or one that names no
+// bill on a business of several, leaves it unclear whether that chamber has
+// voted on this bill: the card is not drawn rather than guess (25.059, where
+// 38971 named no bill and replaced 38953).
+func TestNationalratFinal_Unclear(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"d":[` +
+			`{"ID":38953,"BillNumber":1,"Subject":"Vote final","MeaningYes":"Adopter le projet","VoteEnd":"/Date(1790930000000)/"},` +
+			`{"ID":38954,"BillNumber":2,"Subject":"Vote final","MeaningYes":"Adopter le projet","VoteEnd":"/Date(1790930100000)/"},` +
+			`{"ID":38971,"BillNumber":0,"Subject":"Vote final","MeaningYes":"Adopter le projet","VoteEnd":"/Date(1790930900000)/"}]}`))
+	}))
+	defer srv.Close()
+	c := New(testJurisdiction)
+	c.SetBaseURL(srv.URL)
+	c.billCounts = map[int64]int{20250059: 2}
+	_, _, err := c.nationalratFinal(20250059, billDTO{BillNumber: 1}, "2026-10-02")
+	if !errors.Is(err, errUnclearFinal) {
+		t.Errorf("err = %v, want the vote unclear", err)
 	}
 }
