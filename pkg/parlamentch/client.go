@@ -1,10 +1,14 @@
 // Package parlamentch adapts the Parlamentsdienste's OData service
-// (https://ws.parlament.ch/odata.svc) to votes.Source, for the Nationalrat.
+// (https://ws.parlament.ch/odata.svc) to votes.Source, for both chambers.
 //
 // It is a separate adapter rather than one more body in pkg/openparldata
 // because OpenParlData's Nationalrat rows stop at 2025-09-26: the official
-// service is the only federal source that is current. The Ständerat is out of
-// scope, because it publishes name lists for only some of its votes by design.
+// service is the only federal source that is current.
+//
+// The two chambers are served differently. The Nationalrat's votes and member
+// rows are in the service (Client). The Ständerat's are not: its votes are
+// found through the Amtliches Bulletin and read from each vote's
+// Abstimmungsprotokoll, a PDF (Staenderat).
 package parlamentch
 
 import (
@@ -34,7 +38,8 @@ const DefaultBaseURL = "https://ws.parlament.ch/odata.svc"
 // Posts in other languages use AttributionFor.
 var Attribution = AttributionFor(votes.German)
 
-// Client fetches Nationalrat votes.
+// Client fetches Nationalrat votes, and serves the OData queries Staenderat
+// shares with it.
 type Client struct {
 	baseURL      string
 	jurisdiction votes.Jurisdiction
@@ -237,6 +242,41 @@ func (c *Client) fetch(endpoint string) ([]byte, error) {
 		}
 	}
 	return nil, fmt.Errorf("parlamentch: %s: %w", endpoint, lastErr)
+}
+
+// download fetches a document from outside the OData service, such as a
+// protocol PDF, with fetch's retries. A 404 is answered as status 404 with no
+// retry, because for a document that is published shortly after the vote it
+// means "not yet" rather than a fault.
+func (c *Client) download(u string) (body []byte, status int, err error) {
+	var lastErr error
+	for attempt := 1; attempt <= c.maxAttempts; attempt++ {
+		if attempt > 1 {
+			time.Sleep(c.retryDelay * time.Duration(attempt-1))
+		}
+		resp, err := c.http.Get(u)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		body, err = io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		switch {
+		case err != nil:
+			lastErr = err
+			continue
+		case resp.StatusCode == http.StatusOK:
+			return body, resp.StatusCode, nil
+		case resp.StatusCode == http.StatusNotFound:
+			return nil, resp.StatusCode, fmt.Errorf("parlamentch: %s: not found", u)
+		case resp.StatusCode == http.StatusTooManyRequests, resp.StatusCode >= 500:
+			lastErr = fmt.Errorf("status %d", resp.StatusCode)
+			continue
+		default:
+			return nil, resp.StatusCode, fmt.Errorf("parlamentch: %s: status %d", u, resp.StatusCode)
+		}
+	}
+	return nil, 0, fmt.Errorf("parlamentch: %s: %w", u, lastErr)
 }
 
 // doOnce performs one request, reporting whether a failure is worth retrying.

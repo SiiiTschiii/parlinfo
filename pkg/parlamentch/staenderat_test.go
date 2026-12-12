@@ -1,0 +1,368 @@
+package parlamentch
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/siiitschiii/parlinfo/pkg/votes"
+)
+
+// The protocols in testdata/staenderat are the Parlamentsdienste's own:
+//
+//   - 8253, the Gesamtabstimmung on 25.058 (LSVA), 03.06.2026, 35:8:0;
+//   - 8618, the Schlussabstimmung on the same bill, 02.10.2026, 37:0:8;
+//   - 8707, a vote on a position of the Voranschlag 2027 (26.041), whose
+//     protocol lists "Gmür-" and "Schönenberger" on two lines;
+//   - 8761, the Gesamtabstimmung on 26.059, 10.12.2026, taken with a seat
+//     vacant (45 lines) and with the legend's last line broken across a page.
+func readProtocol(t *testing.T, id string) *srProtocol {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "staenderat", id+".pdf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := parseSRProtocol(data)
+	if err != nil {
+		t.Fatalf("protocol %s: %v", id, err)
+	}
+	return p
+}
+
+func TestParseSRProtocol(t *testing.T) {
+	tests := []struct {
+		id       string
+		business string
+		bill     int64
+		subject  string
+		at       string
+		yes      string
+		totals   map[string]int
+		rows     int
+	}{
+		{"8253", "25.058", 1, "Gesamtabstimmung", "03.06.2026 10:00", "Annahme",
+			map[string]int{"+": 35, "-": 8, "=": 0, "E": 0, "0": 2, "P": 1}, 46},
+		{"8618", "25.058", 1, "Schlussabstimmung", "02.10.2026 08:21", "Annahme des Bundesgesetzes",
+			map[string]int{"+": 37, "-": 0, "=": 8, "E": 0, "0": 0, "P": 1}, 46},
+		{"8707", "26.041", 1, "Bundesversammlung", "08.12.2026 09:35", "Antrag der Kommission",
+			map[string]int{"+": 20, "-": 25, "=": 0, "E": 0, "0": 0, "P": 1}, 46},
+		{"8761", "26.059", 1, "Gesamtabstimmung", "10.12.2026 10:10", "Annahme des Bundesbeschlusses",
+			map[string]int{"+": 35, "-": 5, "=": 0, "E": 0, "0": 4, "P": 1}, 45},
+	}
+	for _, tt := range tests {
+		t.Run(tt.id, func(t *testing.T) {
+			p := readProtocol(t, tt.id)
+			if got := p.Business; got != tt.business {
+				t.Errorf("business = %q, want %q", got, tt.business)
+			}
+			if p.Bill != tt.bill {
+				t.Errorf("bill = %d, want %d", p.Bill, tt.bill)
+			}
+			if got := p.Ref; got == 0 || got != mustAtoi(t, tt.id) {
+				t.Errorf("ref = %d, want %s", got, tt.id)
+			}
+			if p.Subject != tt.subject {
+				t.Errorf("subject = %q, want %q", p.Subject, tt.subject)
+			}
+			if got := p.Time.Format("02.01.2006 15:04"); got != tt.at {
+				t.Errorf("time = %s, want %s", got, tt.at)
+			}
+			if p.Time.Location() != zurich {
+				t.Errorf("time is in %v, want Europe/Zurich", p.Time.Location())
+			}
+			if p.MeaningYes != tt.yes {
+				t.Errorf("meaning of Ja = %q, want %q", p.MeaningYes, tt.yes)
+			}
+			for m, n := range tt.totals {
+				if p.Totals[m] != n {
+					t.Errorf("legend %q = %d, want %d", m, p.Totals[m], n)
+				}
+			}
+			if len(p.Rows) != tt.rows {
+				t.Errorf("%d member lines, want %d", len(p.Rows), tt.rows)
+			}
+		})
+	}
+}
+
+func mustAtoi(t *testing.T, s string) int64 {
+	t.Helper()
+	var n int64
+	for _, r := range s {
+		n = n*10 + int64(r-'0')
+	}
+	return n
+}
+
+// A surname too long for its column wraps onto a line of its own, which has
+// to be joined back or the member cannot be found on the roster.
+func TestParseSRProtocol_WrappedSurname(t *testing.T) {
+	p := readProtocol(t, "8707")
+	for _, r := range p.Rows {
+		if strings.HasPrefix(r.LastName, "Gmür") {
+			if r.LastName != "Gmür-Schönenberger" || r.FirstName != "Andrea" || r.Canton != "LU" {
+				t.Errorf("got %+v, want Gmür-Schönenberger Andrea LU", r)
+			}
+			return
+		}
+	}
+	t.Error("Gmür-Schönenberger not found")
+}
+
+// A protocol whose lines do not add up to its legend is refused: posting it
+// would state a tally the record does not support.
+func TestSRProtocolCheck_RefusesAMismatch(t *testing.T) {
+	p := readProtocol(t, "8253")
+	p.Rows = p.Rows[1:]
+	if err := p.check(); err == nil {
+		t.Error("a protocol missing a member line passed the check")
+	}
+	p = readProtocol(t, "8253")
+	delete(p.Totals, "P")
+	if err := p.check(); err == nil {
+		t.Error("a protocol missing a legend line passed the check")
+	}
+}
+
+func TestParseSRProtocol_RefusesGarbage(t *testing.T) {
+	if _, err := parseSRProtocol([]byte("%PDF-1.4 not really")); err == nil {
+		t.Error("garbage parsed")
+	}
+}
+
+func TestSRVoteKind(t *testing.T) {
+	for subject, want := range map[string]string{
+		"Gesamtabstimmung":                   "Gesamtabstimmung",
+		"Gesamtabstimmung Bundesbeschluss 2": "Gesamtabstimmung",
+		"Schlussabstimmung":                  "Schlussabstimmung",
+		"Art. 2":                             "",
+		"Abstimmung über die Motion":         "",
+		"":                                   "",
+	} {
+		if got := srVoteKind(subject); got != want {
+			t.Errorf("srVoteKind(%q) = %q, want %q", subject, got, want)
+		}
+	}
+}
+
+var srBusiness = regexp.MustCompile(`^/Business\(ID=(\d+),`)
+
+// newTestStaenderat serves the recorded Bulletin rows, roster, businesses and
+// protocols. Vote 8761's Bulletin row is served twice, as a vote can be named
+// by two rows, and a fifth row names vote 9999, whose protocol is not online.
+func newTestStaenderat(t *testing.T) (*Staenderat, *[]string) {
+	t.Helper()
+	var requests []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests = append(requests, r.URL.Path+"?"+r.URL.RawQuery)
+		dir := filepath.Join("testdata", "staenderat")
+		serve := func(name string) {
+			data, err := os.ReadFile(filepath.Join(dir, name))
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			_, _ = w.Write(data)
+		}
+		switch p := r.URL.Path; {
+		case strings.HasPrefix(p, "/poly/AbstimmungSR/52/out/Abstimmung_52_"):
+			serve(strings.TrimSuffix(strings.TrimPrefix(p, "/poly/AbstimmungSR/52/out/Abstimmung_52_"), ".pdf") + ".pdf")
+		case p == "/Transcript":
+			data, _ := os.ReadFile(filepath.Join(dir, "transcript.json"))
+			extra := `{"ID":"999999","VoteId":"9999","IdSession":"5216","MeetingDate":"20261211","VoteBusinessNumber":20260059,"VoteBusinessShortNumber":"26.059","VoteBusinessTitle":"x"},` +
+				`{"ID":"425988","VoteId":"8761","IdSession":"5216","MeetingDate":"20261210","VoteBusinessNumber":20260059,"VoteBusinessShortNumber":"26.059","VoteBusinessTitle":"x"},`
+			s := strings.Replace(string(data), "[", "["+extra, 1)
+			_, _ = w.Write([]byte(s))
+		case p == "/Transcript/$count":
+			_, _ = w.Write([]byte("12"))
+		case p == "/Bill/$count":
+			_, _ = w.Write([]byte("0"))
+		case p == "/Session":
+			lp := map[string]string{"5214": "52", "5215": "52", "5216": "52"}
+			id := regexp.MustCompile(`ID eq (\d+)`).FindStringSubmatch(r.URL.Query().Get("$filter"))
+			if id == nil || lp[id[1]] == "" {
+				_, _ = w.Write([]byte(`{"d":[]}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"d":[{"LegislativePeriodNumber":` + lp[id[1]] + `}]}`))
+		case p == "/MemberCouncil":
+			serve("members.json")
+		case p == "/BusinessRole":
+			_, _ = w.Write([]byte(`{"d":{"results":[]}}`))
+		default:
+			m := srBusiness.FindStringSubmatch(p)
+			if m == nil {
+				http.NotFound(w, r)
+				return
+			}
+			serve("business_" + m[1] + ".json")
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	s := NewStaenderat(votes.Jurisdiction{Key: "staenderat", Name: "Ständerat", ShortName: "Ständerat"})
+	s.SetBaseURL(srv.URL)
+	s.SetProtocolBase(srv.URL + "/poly/AbstimmungSR")
+	s.c.retryDelay = 0
+	return s, &requests
+}
+
+func TestStaenderat_FetchRecent(t *testing.T) {
+	s, requests := newTestStaenderat(t)
+	vs, err := s.FetchRecent(50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, v := range vs {
+		ids = append(ids, v.SourceID)
+	}
+	want := "sr-52-9999 sr-52-8761 sr-52-8707 sr-52-8618 sr-52-8253"
+	if got := strings.Join(ids, " "); got != want {
+		t.Errorf("fetched %s, want %s (each vote once, newest row first)", got, want)
+	}
+	// The filter picks the candidates on the server, in German.
+	path, raw, _ := strings.Cut((*requests)[0], "?")
+	q, err := url.ParseQuery(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if path != "/Transcript" || q.Get("$filter") != srCandidateFilter || q.Get("$orderby") != "ID desc" {
+		t.Errorf("Bulletin asked %s with %v", path, q)
+	}
+	v := vs[3]
+	if v.Number != "8618" || v.Affair.Number != "25.058" || v.Affair.ID != "20250058" {
+		t.Errorf("8618 mapped as %+v", v)
+	}
+	if want := "https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058"; v.SourceURL != want {
+		t.Errorf("SourceURL = %s, want %s", v.SourceURL, want)
+	}
+}
+
+func TestStaenderat_GroupByAffair(t *testing.T) {
+	s, _ := newTestStaenderat(t)
+	vs, err := s.FetchRecent(50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, err := s.GroupByAffair(vs)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 9999 has no protocol yet and 8707 is no overall or final vote; the
+	// rest are one group each, oldest first.
+	var got []string
+	for _, g := range groups {
+		for _, v := range g {
+			got = append(got, v.Number)
+		}
+		if len(g) != 1 {
+			t.Errorf("group of %d votes, want 1", len(g))
+		}
+	}
+	if strings.Join(got, " ") != "8253 8618 8761" {
+		t.Fatalf("posted %v, want 8253 8618 8761", got)
+	}
+
+	gesamt, schluss, vacant := groups[0][0], groups[1][0], groups[2][0]
+
+	if gesamt.Subtitle != "Gesamtabstimmung" || schluss.Subtitle != "Schlussabstimmung" {
+		t.Errorf("subtitles %q and %q", gesamt.Subtitle, schluss.Subtitle)
+	}
+	if want := time.Date(2026, 10, 2, 8, 21, 35, 0, zurich); !schluss.Date.Equal(want) {
+		t.Errorf("8618 dated %v, want %v (the protocol's time)", schluss.Date, want)
+	}
+	if schluss.Title != "Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG" {
+		t.Errorf("title %q, want the business's", schluss.Title)
+	}
+	if schluss.Affair.Type != "Geschäft des Bundesrates" {
+		t.Errorf("type %q", schluss.Affair.Type)
+	}
+	if want := "https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8618.pdf"; SRProtocolURL(52, 8618) != want {
+		t.Errorf("SRProtocolURL = %s, want %s", SRProtocolURL(52, 8618), want)
+	}
+
+	check := func(v votes.Vote, yes, no, abst, absent int, decision string, members int) {
+		t.Helper()
+		if *v.Yes != yes || *v.No != no || *v.Abstention != abst || *v.Absent != absent {
+			t.Errorf("%s: %d:%d:%d, %d absent; want %d:%d:%d, %d", v.Number, *v.Yes, *v.No, *v.Abstention, *v.Absent, yes, no, abst, absent)
+		}
+		if v.Decision != decision {
+			t.Errorf("%s: decision %q, want %q", v.Number, v.Decision, decision)
+		}
+		// The President is left out of the member list, as the Nationalrat's
+		// chair is.
+		if len(v.MemberVotes) != members {
+			t.Errorf("%s: %d member votes, want %d", v.Number, len(v.MemberVotes), members)
+		}
+		if !votes.IsBreakdownComplete(v) {
+			t.Errorf("%s: member list does not account for the totals", v.Number)
+		}
+	}
+	check(gesamt, 35, 8, 0, 2, "angenommen", 45)
+	check(schluss, 37, 0, 8, 0, "angenommen", 45)
+	check(vacant, 35, 5, 0, 4, "angenommen", 44)
+
+	fraktion := map[string]string{}
+	for _, m := range vacant.MemberVotes {
+		fraktion[m.Name] = m.Fraktion
+	}
+	for name, want := range map[string]string{
+		"Andrea Gmür-Schönenberger": "Mitte-EVP",
+		"Daniel Jositsch":           "Fraktionslos",
+		"Mauro Poggia":              "SVP",
+	} {
+		if fraktion[name] != want {
+			t.Errorf("%s: Fraktion %q, want %q", name, fraktion[name], want)
+		}
+	}
+	// Marco Chiesa left on 09.12.2026. The roster still names him for 8618,
+	// or its member list would have been dropped above, and not for 8761.
+	if _, ok := fraktion["Marco Chiesa"]; ok {
+		t.Error("Chiesa is on the 10.12.2026 vote")
+	}
+	chiesa := false
+	for _, m := range schluss.MemberVotes {
+		chiesa = chiesa || m.Name == "Marco Chiesa"
+	}
+	if !chiesa {
+		t.Error("Chiesa is missing from the 02.10.2026 vote")
+	}
+}
+
+// The Ständerat's status card is not built yet, so the source must not offer
+// the Nationalrat's process rules: a ProcessSource would put a card on its
+// posts that reads the business from the wrong chamber.
+func TestStaenderat_HasNoProcess(t *testing.T) {
+	var src votes.Source = NewStaenderat(votes.Jurisdiction{Key: "staenderat"})
+	if _, ok := src.(votes.ProcessSource); ok {
+		t.Error("Staenderat is a ProcessSource")
+	}
+	if _, ok := src.(votes.SummarySource); !ok {
+		t.Error("Staenderat is no SummarySource")
+	}
+}
+
+func TestSRPlainMeaning(t *testing.T) {
+	for _, tt := range []struct {
+		yes, no string
+		plain   bool
+	}{
+		{"Annahme", "Ablehnung", true},
+		{"Annahme des Bundesgesetzes", "Ablehnung", true},
+		{"Annahme der Verordnung der Bundesversammlung", "Ablehnung", true},
+		{"Antrag der Mehrheit (festhalten)", "Antrag der Minderheit", false},
+		{"Ablehnung des Entwurfs", "Annahme des Entwurfs", false},
+	} {
+		if got := srPlainMeaning(tt.yes, tt.no); got != tt.plain {
+			t.Errorf("srPlainMeaning(%q, %q) = %v, want %v", tt.yes, tt.no, got, tt.plain)
+		}
+	}
+}
