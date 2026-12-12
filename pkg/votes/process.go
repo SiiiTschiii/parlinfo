@@ -14,11 +14,14 @@ import (
 // on a Nationalrat motion reads as decided, when the Ständerat has yet to vote
 // on it; a Gemeinderat Postulat that is überwiesen still waits two years for
 // the Stadtrat's report. Posts state the next step in one line and show the
-// path so far, and that one next step, on a card of its own.
+// path so far, and the steps to come, on a card of its own.
 //
-// Only the one next step: the path beyond it is long, branches, and is named in
-// terms ("Abschreibung", "In Ständerat geplant") that need explaining more than
-// they explain.
+// Only the steps certain to come: after a federal bill's Gesamtabstimmung in
+// the Erstrat, the other chamber's committee and plenary and both chambers'
+// Schlussabstimmung, which the law requires whichever way the deliberation
+// goes. Not the branches beyond them (a Differenzbereinigung, an
+// Einigungskonferenz), and not steps named in terms ("Abschreibung", "In
+// Ständerat geplant") that need explaining more than they explain.
 //
 // An adapter fills it from its source's process history plus the outcome of
 // the vote itself. The history alone is not enough: every source records the
@@ -71,8 +74,11 @@ import (
 // does not recognise: a wrong next step is worse than none.
 type Process struct {
 	// Steps run in order: the steps already taken, then exactly one step this
-	// vote took, then — unless it ended the business or the step after it is
-	// not known — exactly one step to come. See Validate.
+	// vote took, then the steps to come, as far as they are certain: a bill
+	// adopted in the Erstrat goes to the other chamber's committee, then to
+	// its plenary, then to both chambers' Schlussabstimmung. A vote that ended
+	// the business has none; one that completed it may still have what follows
+	// parliament, the Referendumsfrist. See Validate.
 	Steps []ProcessStep
 
 	// Next is what happens next, in the source's words, as a post prints it
@@ -168,12 +174,14 @@ const (
 	// rejected motion, an Einzelinitiative that missed its quorum. No step
 	// follows it.
 	StepEnded
-	// StepNext is the step that comes next. A process has one, after this
-	// vote's, unless this vote ended the business.
+	// StepNext is a step still to come, after this vote's. A process may have
+	// several, in the order they will be taken; none after a vote that ended
+	// the business.
 	StepNext
 	// StepCompleted is the step this vote took when it brought the business
-	// to its end in its favour: an adopted Schlussabstimmung. Like StepEnded
-	// no step follows it, but it is a step taken, not one that failed.
+	// to its end in parliament in its favour: the second chamber's adopted
+	// Schlussabstimmung. Only what follows parliament can follow it, such as
+	// the Referendumsfrist.
 	StepCompleted
 	// StepSkipped stands for steps taken before this vote that the card has
 	// no room for, so that leaving them out shows. It has no label of its own;
@@ -248,9 +256,9 @@ func (p Process) Ended() bool {
 }
 
 // Validate checks that p tells one coherent story: done steps, then the one
-// step this vote took, then — unless that step ended the business or the next
-// one is not known — the one step that comes next, and a next-step text
-// wherever there is a step to come or the business closed.
+// step this vote took, then the steps to come — none after a vote that ended
+// the business — and a next-step text wherever there is a step to come or the
+// business closed.
 //
 // Adapters build processes from rules and source data that can disagree with
 // each other; a process that fails here is dropped rather than posted.
@@ -297,10 +305,8 @@ func (p Process) Validate() error {
 	}
 
 	switch {
-	case p.Steps[current].State.closes() && next > 0:
+	case p.Steps[current].State == StepEnded && next > 0:
 		return errors.New("steps follow the step that ended the business")
-	case p.Steps[current].State == StepCurrent && next > 1:
-		return fmt.Errorf("an open business shows at most one next step, not %d", next)
 	}
 	if p.Steps[current].State.closes() && strings.TrimSpace(p.StatusLabel) == "" {
 		return errors.New("a closed business needs the source's heading for its status")
