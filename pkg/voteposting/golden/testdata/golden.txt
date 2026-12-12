@@ -4578,11 +4578,11 @@ Geschäft des Bundesrates 25.058 · Gesamtabstimmung
 📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_31958.pdf
 Daten: Parlamentsdienste der Bundesversammlung, Bern
 
-📊 131 Ja | 60 Nein | 0 Enthaltung | 8 Abwesend
+📊 131 Ja | 60 Nein | 0 Enthaltung | 7 Abwesend
 
 [post 2]
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
-SVP 63/0/0/3
+SVP 63/0/0/2
 SP 0/38/0/3
 Mitte-EVP 31/0/0/0
 FDP 26/0/0/1
@@ -4605,10 +4605,10 @@ Geschäft des Bundesrates 25.058 · Gesamtabstimmung
 📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_31958.pdf
 Daten: Parlamentsdienste der Bundesversammlung, Bern
 
-📊 131 Ja | 60 Nein | 0 Enthaltung | 8 Abwesend
+📊 131 Ja | 60 Nein | 0 Enthaltung | 7 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
-SVP 63/0/0/3
+SVP 63/0/0/2
 SP 0/38/0/3
 Mitte-EVP 31/0/0/0
 FDP 26/0/0/1
@@ -4632,13 +4632,13 @@ Geschäft des Bundesrates 25.058 · Gesamtabstimmung
 📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_31958.pdf
 Daten: Parlamentsdienste der Bundesversammlung, Bern
 
-📊 131 Ja | 60 Nein | 0 Enth. | 8 Abw.
+📊 131 Ja | 60 Nein | 0 Enth. | 7 Abw.
 [facet] {Index:{ByteStart:16 ByteEnd:101} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058 DID: Tag:}]}
 [facet] {Index:{ByteStart:118 ByteEnd:183} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_31958.pdf DID: Tag:}]}
 
 [post 3]
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
-SVP 63/0/0/3
+SVP 63/0/0/2
 SP 0/38/0/3
 Mitte-EVP 31/0/0/0
 FDP 26/0/0/1
@@ -4654,10 +4654,10 @@ Geschäft des Bundesrates 25.058 · Gesamtabstimmung
 Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
 
 ✅ Angenommen
-📊 131 Ja | 60 Nein | 0 Enthaltung | 8 Abwesend
+📊 131 Ja | 60 Nein | 0 Enthaltung | 7 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
-SVP 63/0/0/3
+SVP 63/0/0/2
 SP 0/38/0/3
 Mitte-EVP 31/0/0/0
 FDP 26/0/0/1
@@ -4679,10 +4679,10 @@ Geschäft des Bundesrates 25.058 · Gesamtabstimmung
 Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
 
 ✅ Angenommen
-📊 131 Ja | 60 Nein | 0 Enthaltung | 8 Abwesend
+📊 131 Ja | 60 Nein | 0 Enthaltung | 7 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
-SVP 63/0/0/3
+SVP 63/0/0/2
 SP 0/38/0/3
 Mitte-EVP 31/0/0/0
 FDP 26/0/0/1
@@ -4996,7 +4996,7 @@ Daten: Parlamentsdienste der Bundesversammlung, Bern
 📊 133 Ja | 24 Nein | 39 Enthaltung | 3 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
-SVP 66/0/0/1
+SVP 66/0/0/0
 SP 0/2/39/0
 Mitte-EVP 30/0/0/1
 FDP 27/0/0/0
@@ -5022,7 +5022,7 @@ Daten: Parlamentsdienste der Bundesversammlung, Bern
 📊 133 Ja | 24 Nein | 39 Enthaltung | 3 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
-SVP 66/0/0/1
+SVP 66/0/0/0
 SP 0/2/39/0
 Mitte-EVP 30/0/0/1
 FDP 27/0/0/0
@@ -5052,7 +5052,7 @@ Daten: Parlamentsdienste der Bundesversammlung, Bern
 
 [post 3]
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
-SVP 66/0/0/1
+SVP 66/0/0/0
 SP 0/2/39/0
 Mitte-EVP 30/0/0/1
 FDP 27/0/0/0
@@ -5071,7 +5071,7 @@ Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision S
 📊 133 Ja | 24 Nein | 39 Enthaltung | 3 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
-SVP 66/0/0/1
+SVP 66/0/0/0
 SP 0/2/39/0
 Mitte-EVP 30/0/0/1
 FDP 27/0/0/0
@@ -5096,7 +5096,7 @@ Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision S
 📊 133 Ja | 24 Nein | 39 Enthaltung | 3 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
-SVP 66/0/0/1
+SVP 66/0/0/0
 SP 0/2/39/0
 Mitte-EVP 30/0/0/1
 FDP 27/0/0/0

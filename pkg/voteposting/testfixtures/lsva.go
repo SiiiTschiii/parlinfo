@@ -21,6 +21,8 @@ const (
 	lsvaFinal     = "Stimmen beide Räte einem Erlassentwurf in der Schlussabstimmung zu, ist er als Erlass der Bundesversammlung gültig zu Stande gekommen."
 )
 
+// fraktionCount is one Fraktion's row. The Nationalrat's chair does not vote
+// and is in no row, as the post leaves the chair out.
 type fraktionCount = struct {
 	Name                string
 	Ja, Nein, Enth, Abw int
@@ -70,8 +72,8 @@ var zurich = func() *time.Location {
 func LSVANationalratGesamt() []votes.Vote {
 	v := lsvaVote("nationalrat", "Nationalrat", "31958",
 		"https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_31958.pdf", "Gesamtabstimmung",
-		time.Date(2026, 3, 9, 21, 37, 48, 0, zurich), 131, 60, 0, 8, []fraktionCount{
-			{"SVP", 63, 0, 0, 3}, {"SP", 0, 38, 0, 3}, {"Mitte-EVP", 31, 0, 0, 0},
+		time.Date(2026, 3, 9, 21, 37, 48, 0, zurich), 131, 60, 0, 7, []fraktionCount{
+			{"SVP", 63, 0, 0, 2}, {"SP", 0, 38, 0, 3}, {"Mitte-EVP", 31, 0, 0, 0},
 			{"FDP", 26, 0, 0, 1}, {"Grüne", 0, 22, 0, 1}, {"GLP", 11, 0, 0, 0},
 		})
 	return withProcess([]votes.Vote{v}, votes.Process{
@@ -142,7 +144,7 @@ func LSVANationalratSchluss() []votes.Vote {
 	v := lsvaVote("nationalrat", "Nationalrat", "33214",
 		"https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33214.pdf", "Schlussabstimmung",
 		time.Date(2026, 10, 2, 9, 28, 17, 0, zurich), 133, 24, 39, 3, []fraktionCount{
-			{"SVP", 66, 0, 0, 1}, {"SP", 0, 2, 39, 0}, {"Mitte-EVP", 30, 0, 0, 1},
+			{"SVP", 66, 0, 0, 0}, {"SP", 0, 2, 39, 0}, {"Mitte-EVP", 30, 0, 0, 1},
 			{"FDP", 27, 0, 0, 0}, {"Grüne", 0, 22, 0, 1}, {"GLP", 10, 0, 0, 1},
 		})
 	return withProcess([]votes.Vote{v}, votes.Process{
