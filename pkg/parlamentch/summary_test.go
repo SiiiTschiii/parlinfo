@@ -125,8 +125,8 @@ func TestPressRelease_Languages(t *testing.T) {
 }
 
 func TestPlainText(t *testing.T) {
-	got := plainText(`<p>Erster&nbsp;Satz</p><ul><li>Punkt eins</li><li>Punkt zwei?</li></ul><p>Siehe ( <a href="x">23.439</a> ).</p>`)
-	want := "Erster Satz. Punkt eins. Punkt zwei? Siehe (23.439)."
+	got := plainText(`<p>Erster&nbsp;Satz</p><ul><li>Punkt eins</li><li>Punkt zwei?</li></ul><p>Siehe ( <a href="x">23.439</a> ).</p><p>Wer aufruft,</p><p>wer verbreitet,</p><p>wird bestraft.</p>`)
+	want := "Erster Satz. Punkt eins. Punkt zwei? Siehe (23.439). Wer aufruft, wer verbreitet, wird bestraft."
 	if got != want {
 		t.Errorf("plainText = %q, want %q", got, want)
 	}
