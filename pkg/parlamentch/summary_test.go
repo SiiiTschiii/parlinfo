@@ -124,6 +124,27 @@ func TestLead(t *testing.T) {
 			want: "Diese fordert ein umfassendes Verbot von Tierversuchen in der Schweiz sowie von Zucht, Haltung und Handel zu diesem Zweck.",
 		},
 		{
+			// RE2's \b would find no word boundary after "adopté".
+			name:    "French: the adopted message goes, accents and all",
+			section: `<p><strong>T</strong></p><p>Le Conseil fédéral a adopté le message relatif à la loi sur la protection des animaux. Les animaux de rente devront disposer de plus d'espace et d'un accès régulier à l'extérieur toute l'année.</p>`,
+			want:    "Les animaux de rente devront disposer de plus d'espace et d'un accès régulier à l'extérieur toute l'année.",
+		},
+		{
+			name:    "Italian: a word containing «sito» is no web address",
+			section: `<p><strong>T</strong></p><p>Ogni impianto dovrà soddisfare un requisito minimo di sicurezza e sarà controllato regolarmente dalle autorità cantonali.</p>`,
+			want:    "Ogni impianto dovrà soddisfare un requisito minimo di sicurezza e sarà controllato regolarmente dalle autorità cantonali.",
+		},
+		{
+			name:    "French: approval, opinion and publication dropped",
+			section: `<p><strong>T</strong></p><p>Le 5 juin 2026, le Conseil fédéral a approuvé le message. Le Conseil fédéral estime que la mesure est nécessaire. Le texte paraîtra sur papier en septembre. Les animaux malades pourront être soignés plus rapidement et partout en Suisse en cas d'épizootie grave.</p>`,
+			want:    "Les animaux malades pourront être soignés plus rapidement et partout en Suisse en cas d'épizootie grave.",
+		},
+		{
+			name:    "Italian: approval and announcement dropped",
+			section: `<p><strong>T</strong></p><p>Il Consiglio federale ha approvato il messaggio. Dopo aver reso noto i valori di riferimento, presenta il disegno. In futuro le imprese svizzere potranno assumere più facilmente persone con statuto di protezione S.</p>`,
+			want:    "In futuro le imprese svizzere potranno assumere più facilmente persone con statuto di protezione S.",
+		},
+		{
 			name:    "too little left: none",
 			section: `<p><strong>T</strong></p><p>Der Bundesrat hat die Botschaft verabschiedet. Sie ist kurz.</p>`,
 			want:    "",
@@ -137,8 +158,16 @@ func TestLead(t *testing.T) {
 }
 
 func TestSentences(t *testing.T) {
-	got := sentences("Gemäss Art. 33 ff. WFG gilt das, d.h. hybrider Schutz. Die 1. Säule bis 2027. Neu «sicher»? Ja, bzw. Nein.")
-	want := []string{"Gemäss Art. 33 ff. WFG gilt das, d.h. hybrider Schutz.", "Die 1. Säule bis 2027.", "Neu «sicher»?", "Ja, bzw. Nein."}
+	// A short word or a date at the end of a sentence still ends it: merged
+	// with the procedural sentence after it, the content would go with it.
+	got := sentences("Die Vorlage sieht strengere Sicherheitsanforderungen vor. Der Bundesrat hat sie am 05.06.2026. Neu gilt sie z.B. für Spitäler i.d.R. sofort.")
+	want := []string{"Die Vorlage sieht strengere Sicherheitsanforderungen vor.", "Der Bundesrat hat sie am 05.06.2026.", "Neu gilt sie z.B. für Spitäler i.d.R. sofort."}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("sentences = %q, want %q", got, want)
+	}
+
+	got = sentences("Gemäss Art. 33 ff. WFG gilt das, d.h. hybrider Schutz. Die 1. Säule bis 2027. Neu «sicher»? Ja, bzw. Nein.")
+	want = []string{"Gemäss Art. 33 ff. WFG gilt das, d.h. hybrider Schutz.", "Die 1. Säule bis 2027.", "Neu «sicher»?", "Ja, bzw. Nein."}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("sentences = %q, want %q", got, want)
 	}

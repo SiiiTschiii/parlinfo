@@ -197,16 +197,23 @@ var (
 	// does: the message adopted at a sitting, the consultation, a popular
 	// initiative filed, a recommendation, an opinion, a publication.
 	reProcedure = regexp.MustCompile(`(?i)` + strings.Join([]string{
-		`\b(botschaft|entwurf|message|messaggio)\b.*\b(verabschiedet|überwiesen|zuhanden|adopté|transmis|adottato|licenziato)`,
-		`\b(verabschiedet|adopté|adottato)\b.*\b(botschaft|message|messaggio)\b`,
+		startsWord(`botschaft|entwurf|message|messaggio`) + `.*` + startsWord(`verabschiedet|überwiesen|zuhanden|adopté|approuvé|transmis|adottato|approvato|licenziato`),
+		startsWord(`verabschiedet|adopté|approuvé|adottato|approvato`) + `.*` + startsWord(`botschaft|message|messaggio`),
 		`(an|in) seiner sitzung vom|lors de sa séance|nella seduta`,
-		`vernehmlassung|consultation|consultazione`,
-		`bekannt gegeben|eingereicht|déposé|depositat`,
-		`aufgeschaltet|erscheint|webseite|website|www\.|en ligne|sito`,
-		`\b(abzulehnen|zur ablehnung|ablehnung der|anzunehmen|zur annahme|rejeter|respingere|accettare)\b`,
-		`aus sicht des bundesrates|\bbetont\b|selon le conseil fédéral|souligne|secondo il consiglio federale|sottolinea`,
+		startsWord(`vernehmlassung|consultation|consultazione`),
+		`bekannt gegeben|reso noto|` + startsWord(`eingereicht|déposé|depositat`),
+		startsWord(`aufgeschaltet|erscheint|webseite|website|en ligne|site internet|paraîtra`) + `|www\.|` + wholeWord(`sito`),
+		wholeWord(`abzulehnen|zur ablehnung|ablehnung der|anzunehmen|zur annahme|rejeter|respingere|accettare`),
+		`aus sicht des bundesrates|selon le conseil fédéral|secondo il consiglio federale|à son avis|a suo avviso|` + wholeWord(`betont|souligne|sottolinea|estime|ritiene`),
 	}, "|"))
 )
+
+// startsWord matches one of the alternatives in alts at the start of a word,
+// and wholeWord as a whole word. RE2's \b knows only ASCII letters, so it
+// finds no boundary after "adopté" or before "überwiesen".
+func startsWord(alts string) string { return `(?:^|[^\p{L}\p{N}])(?:` + alts + `)` }
+
+func wholeWord(alts string) string { return startsWord(alts) + `(?:[^\p{L}\p{N}]|$)` }
 
 // lead is what a Federal Council press release says a bill is about: the
 // lead paragraph under the bold title, without its sentences about procedure
@@ -275,26 +282,38 @@ func shortNumberBefore(runes []rune, i int) bool {
 	return i-n == 0 || !unicode.IsLetter(runes[i-n-1]) && !unicode.IsDigit(runes[i-n-1])
 }
 
+// abbreviations are the abbreviations a full stop ends without ending the
+// sentence, in lower case and without their full stop. Only known ones count:
+// "vor." and "loi." end sentences, and are just as short.
+var abbreviations = map[string]bool{
+	"abs": true, "art": true, "bst": true, "bzw": true, "ca": true, "evtl": true, "exkl": true,
+	"f": true, "ff": true, "gem": true, "inkl": true, "lit": true, "nr": true, "resp": true,
+	"sog": true, "usw": true, "vgl": true, "ziff": true,
+	"al": true, "cf": true, "env": true, "etc": true, "cpv": true, "cfr": true, "ecc": true,
+}
+
 // abbreviationBefore reports whether the word ending at runes[i], a full
-// stop, is an abbreviation: one with a full stop inside ("z.B.", "d.h.") or
-// of at most three lower-case letters ("ff.", "bzw.", "vgl.").
+// stop, is an abbreviation: a known one (abbreviations), or one of letters
+// in groups of one or two with full stops between them ("z.B.", "d.h.",
+// "i.d.R."). A date ("05.06.2026.") is neither.
 func abbreviationBefore(runes []rune, i int) bool {
 	j := i
 	for j > 0 && runes[j-1] != ' ' {
 		j--
 	}
-	word := runes[j:i]
-	if len(word) == 0 {
+	word := strings.ToLower(string(runes[j:i]))
+	if abbreviations[word] {
+		return true
+	}
+	parts := strings.Split(word, ".")
+	if len(parts) < 2 {
 		return false
 	}
-	lower := len(word) <= 3
-	for _, r := range word {
-		if r == '.' {
-			return true
-		}
-		if !unicode.IsLower(r) {
-			lower = false
+	for _, part := range parts {
+		n := utf8.RuneCountInString(part)
+		if n == 0 || n > 2 || strings.IndexFunc(part, func(r rune) bool { return !unicode.IsLetter(r) }) >= 0 {
+			return false
 		}
 	}
-	return lower
+	return true
 }
