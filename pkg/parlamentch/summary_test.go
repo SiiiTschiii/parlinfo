@@ -7,81 +7,60 @@ import (
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
 
-// Shaped like the service's InitialSituation for 23.439: the committee's press
-// release on its draft, then the Federal Council's opinion on it.
-const implementedSituation = `<h2 class="Titel_d"><strong>Medienmitteilung der&nbsp;Staatspolitischen Kommission des Ständerates vom 16.01.2026</strong></h2>` +
-	`<p class="Standard_d">Die Kommission hat den im Rahmen der Initiative Caroni&nbsp;<a href="https://www.parlament.ch/x">23.439</a> ausgearbeiteten Gesetzesentwurf einstimmig gutgeheissen.</p>` +
-	`<h2>&nbsp;</h2><p>Der Entwurf geht nun an den Bundesrat.</p>` +
-	`<h2 class="Titel_d"><strong>Medienmitteilung der Staatspolitischen Kommission des Ständerates vom 20.05.2026</strong></h2>` +
-	`<p>Die Kommission hat Kenntnis genommen vom Vernehmlassungsbericht.</p>` +
-	`<h2 class="Titel_d"><strong>Medienmitteilung des Bundesrates vom 13.03.2026</strong></h2>` +
-	`<p><strong>Bundesrat soll Anwendung von Notrecht begründen müssen</strong></p><p>Der Bundesrat unterstützt die Vorlage.</p>`
-
+// Shaped like the service's InitialSituation for a bill: the Federal
+// Council's release on its message, under a bold title, then a committee's.
 const billSituation = `<h2 class="Titel_d"><strong>Medienmitteilung des Bundesrates vom 05.06.2026</strong></h2>` +
 	`<p><strong>Bundesrat will Tierseuchen besser bekämpfen</strong></p>` +
-	`<p>Der Bundesrat hat die Botschaft zur Änderung des Tierseuchengesetzes verabschiedet. Sie stärkt die Prävention.</p>`
+	`<p>Der Bundesrat hat am 5. Juni 2026 die Botschaft zur Änderung des Tierseuchengesetzes verabschiedet. Künftig sollen in Notsituationen auch nicht zugelassene Impfstoffe eingesetzt werden dürfen, wenn keine zugelassenen vorhanden sind.</p>` +
+	`<p>Die Vernehmlassung ergab breite Zustimmung.</p>` +
+	`<h2 class="Titel_d"><strong>Medienmitteilung der Kommission für Wissenschaft, Bildung und Kultur des Nationalrates vom 20.08.2026</strong></h2>` +
+	`<p>Die Kommission ist auf die Vorlage eingetreten.</p>`
 
 func TestSummaryOf(t *testing.T) {
-	final := []votes.Vote{{Subtitle: "Schlussabstimmung"}}
-	leave := []votes.Vote{{}}
 	submitted := `<p>Der Bundesrat sei zu verpflichten, beim Erlass von Notrecht zu begründen, inwiefern der Rückgriff zulässig ist.</p>`
+	committee := `<h2>Medienmitteilung der Staatspolitischen Kommission des Ständerates vom 16.01.2026</h2><p>Die Kommission hat den Entwurf mit 7 zu 6 Stimmen gutgeheissen.</p>`
 
 	tests := []struct {
 		name   string
 		b      summaryBusinessDTO
-		group  []votes.Vote
 		kind   votes.SummaryKind
 		asked  string
 		change string
 		source string
 	}{
 		{
-			name: "motion: the submitted text", group: leave,
+			name: "motion: the submitted text",
 			b:    summaryBusinessDTO{BusinessType: 5, SubmittedText: `<p>Der Bundesrat wird beauftragt, X zu tun</p>`},
 			kind: votes.SummaryMotion, asked: "Der Bundesrat wird beauftragt, X zu tun.",
 		},
 		{
-			name: "postulate", group: leave,
+			name: "postulate",
 			b:    summaryBusinessDTO{BusinessType: 6, SubmittedText: `<p>Der Bundesrat wird beauftragt, zu prüfen.</p>`},
 			kind: votes.SummaryPostulate, asked: "Der Bundesrat wird beauftragt, zu prüfen.",
 		},
 		{
-			name: "Standesinitiative", group: leave,
+			name: "Standesinitiative",
 			b:    summaryBusinessDTO{BusinessType: 3, SubmittedText: `<p>Der Kanton verlangt Y.</p>`},
 			kind: votes.SummaryCantonal, asked: "Der Kanton verlangt Y.",
 		},
 		{
-			name: "bill: the Federal Council's press release, headline and text", group: final,
+			name:   "bill: the lead of the Federal Council's release, without the procedure",
 			b:      summaryBusinessDTO{BusinessType: 1, InitialSituation: billSituation},
 			kind:   votes.SummaryBill,
-			change: "Bundesrat will Tierseuchen besser bekämpfen. Der Bundesrat hat die Botschaft zur Änderung des Tierseuchengesetzes verabschiedet. Sie stärkt die Prävention.",
+			change: "Künftig sollen in Notsituationen auch nicht zugelassene Impfstoffe eingesetzt werden dürfen, wenn keine zugelassenen vorhanden sind.",
 			source: "Medienmitteilung des Bundesrates vom 05.06.2026",
 		},
 		{
-			name: "initiative, whether to pursue it: the demand alone", group: leave,
-			b:    summaryBusinessDTO{BusinessType: 4, SubmittedText: submitted, InitialSituation: implementedSituation},
-			kind: votes.SummaryInitiative, asked: "Der Bundesrat sei zu verpflichten, beim Erlass von Notrecht zu begründen, inwiefern der Rückgriff zulässig ist.",
-		},
-		{
-			// The first committee release, with the paragraph after an empty
-			// heading, and not the later consultation report or the Federal
-			// Council's opinion.
-			name: "initiative at its final vote: the demand and the draft", group: final,
-			b:      summaryBusinessDTO{BusinessType: 4, SubmittedText: submitted, InitialSituation: implementedSituation},
-			kind:   votes.SummaryImplemented,
-			asked:  "Der Bundesrat sei zu verpflichten, beim Erlass von Notrecht zu begründen, inwiefern der Rückgriff zulässig ist.",
-			change: "Die Kommission hat den im Rahmen der Initiative Caroni 23.439 ausgearbeiteten Gesetzesentwurf einstimmig gutgeheissen. Der Entwurf geht nun an den Bundesrat.",
-			source: "Medienmitteilung der Staatspolitischen Kommission des Ständerates vom 16.01.2026",
-		},
-		{
-			name: "initiative at its final vote without a committee release: the demand alone", group: final,
-			b:    summaryBusinessDTO{BusinessType: 4, SubmittedText: submitted},
+			// A committee's release on its draft is no answer, whatever the
+			// stage: the text the initiative was filed with is.
+			name: "parliamentary initiative: the submitted text, never the committee's release",
+			b:    summaryBusinessDTO{BusinessType: 4, SubmittedText: submitted, InitialSituation: committee},
 			kind: votes.SummaryInitiative, asked: "Der Bundesrat sei zu verpflichten, beim Erlass von Notrecht zu begründen, inwiefern der Rückgriff zulässig ist.",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			s := summaryOf(tt.b, tt.group)
+			s := summaryOf(tt.b)
 			if s == nil {
 				t.Fatal("no summary")
 			}
@@ -100,27 +79,68 @@ func TestSummaryOf_None(t *testing.T) {
 		"motion, no text":   {BusinessType: 5},
 		"bill, no release":  {BusinessType: 1, InitialSituation: "<p>Ausgangslage ohne Medienmitteilung.</p>"},
 		"bill, only a view": {BusinessType: 1, InitialSituation: `<h2>Stellungnahme des Bundesrates vom 25. Februar 2026</h2><p>Text.</p>`},
+		"bill, only procedure": {BusinessType: 1, InitialSituation: `<h2>Medienmitteilung des Bundesrates vom 20.08.2026</h2>` +
+			`<p><strong>Botschaft zum Voranschlag 2027</strong></p><p>Ab sofort ist das Budget auf der Webseite aufgeschaltet.</p>` +
+			`<p>An seiner Sitzung vom 19. August 2026 hat der Bundesrat die Botschaft verabschiedet.</p><p>Sie besteht aus zwei Bänden.</p><p>Band 1: Bericht.</p>`},
 	} {
-		if s := summaryOf(b, []votes.Vote{{}}); s != nil {
+		if s := summaryOf(b); s != nil {
 			t.Errorf("%s: got %+v, want none", name, *s)
 		}
 	}
 }
 
-// The French and Italian feeds head their releases in their own words.
-func TestPressRelease_Languages(t *testing.T) {
+// The French and Italian feeds head their releases in their own words, and a
+// committee's release before the Federal Council's is passed over.
+func TestGovernmentRelease_Languages(t *testing.T) {
 	for _, h := range []string{
 		`<h2>Communiqué de presse de la commission des institutions politiques du Conseil des Etats du 16.01.2026</h2><p>La commission a approuvé le projet.</p><h2>Communiqué de presse du Conseil fédéral du 13.03.2026</h2><p>Avis.</p>`,
 		`<h2>Comunicato stampa della commissione delle istituzioni politiche del Consiglio degli Stati del 16.01.2026</h2><p>La commissione ha approvato il progetto.</p><h2>Comunicato stampa del Consiglio federale del 13.03.2026</h2><p>Parere.</p>`,
 	} {
-		source, text := pressRelease(h, isCommitteeRelease)
-		if !strings.Contains(source, "16.01.2026") || !strings.Contains(text, "progetto") && !strings.Contains(text, "projet") {
-			t.Errorf("committee release: %q, %q", source, text)
+		source, section := governmentRelease(h)
+		if !strings.Contains(source, "13.03.2026") || strings.Contains(section, "commission") {
+			t.Errorf("governmentRelease = %q, %q", source, section)
 		}
-		source, _ = pressRelease(h, isGovernmentRelease)
-		if !strings.Contains(source, "13.03.2026") {
-			t.Errorf("government release: %q", source)
+	}
+}
+
+func TestLead(t *testing.T) {
+	tests := []struct{ name, section, want string }{
+		{
+			name:    "the title is skipped, a bold lead is not, and its procedure goes",
+			section: `<p><strong>Bundesrat will X</strong></p><p><strong>Der Bundesrat hat an seiner Sitzung vom 8. Oktober 2025 die Botschaft verabschiedet. Personen mit Schutzstatus S sollen leichteren Zugang zum Arbeitsmarkt erhalten, wenn sie eine Stelle finden.</strong></p>`,
+			want:    "Personen mit Schutzstatus S sollen leichteren Zugang zum Arbeitsmarkt erhalten, wenn sie eine Stelle finden.",
+		},
+		{
+			// "am 25. Februar" is no sentence end: split there, the date's
+			// first half would survive the filter on its own.
+			name:    "a date stays inside its sentence",
+			section: `<p><strong>T</strong></p><p>Der Bundesrat hat am 25. Februar 2026 die Botschaft zum Raumfahrtgesetz verabschiedet. Das Gesetz regelt erstmals die Anforderungen für den Betrieb von Schweizer Satelliten im Weltraum und ihre Aufsicht.</p>`,
+			want:    "Das Gesetz regelt erstmals die Anforderungen für den Betrieb von Schweizer Satelliten im Weltraum und ihre Aufsicht.",
+		},
+		{
+			name: "a lead of procedure and opinion gives way to the next paragraph",
+			section: `<p><strong>T</strong></p><p>Der Bundesrat hat die Botschaft zur Volksinitiative verabschiedet. Er beantragt, die Initiative abzulehnen. Sie geht aus Sicht des Bundesrates zu weit.</p>` +
+				`<p>Am 11. November 2024 wurde die Initiative eingereicht. Diese fordert ein umfassendes Verbot von Tierversuchen in der Schweiz sowie von Zucht, Haltung und Handel zu diesem Zweck.</p>`,
+			want: "Diese fordert ein umfassendes Verbot von Tierversuchen in der Schweiz sowie von Zucht, Haltung und Handel zu diesem Zweck.",
+		},
+		{
+			name:    "too little left: none",
+			section: `<p><strong>T</strong></p><p>Der Bundesrat hat die Botschaft verabschiedet. Sie ist kurz.</p>`,
+			want:    "",
+		},
+	}
+	for _, tt := range tests {
+		if got := lead(tt.section); got != tt.want {
+			t.Errorf("%s:\n got %q\nwant %q", tt.name, got, tt.want)
 		}
+	}
+}
+
+func TestSentences(t *testing.T) {
+	got := sentences("Gemäss Art. 33 ff. WFG gilt das, d.h. hybrider Schutz. Die 1. Säule bis 2027. Neu «sicher»? Ja, bzw. Nein.")
+	want := []string{"Gemäss Art. 33 ff. WFG gilt das, d.h. hybrider Schutz.", "Die 1. Säule bis 2027.", "Neu «sicher»?", "Ja, bzw. Nein."}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("sentences = %q, want %q", got, want)
 	}
 }
 

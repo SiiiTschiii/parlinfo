@@ -6,7 +6,6 @@ func TestSummaryValidate(t *testing.T) {
 	valid := []Summary{
 		{Kind: SummaryMotion, Asked: "Der Bundesrat wird beauftragt."},
 		{Kind: SummaryBill, Change: "Das Gesetz wird geändert.", Source: "Medienmitteilung des Bundesrates vom 05.06.2026"},
-		{Kind: SummaryImplemented, Asked: "a", Change: "b", Source: "Medienmitteilung der Kommission"},
 	}
 	for _, s := range valid {
 		if err := s.Validate(); err != nil {
@@ -16,7 +15,6 @@ func TestSummaryValidate(t *testing.T) {
 	invalid := []Summary{
 		{Kind: SummaryMotion},
 		{Kind: SummaryBill, Change: "Das Gesetz wird geändert."}, // no source
-		{Kind: SummaryImplemented, Asked: "a"},
 		{Asked: "no kind"},
 	}
 	for _, s := range invalid {

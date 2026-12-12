@@ -16,10 +16,10 @@ import (
 // postulate asks for, or what the bill changes.
 //
 // Every text in it is the source's own, quoted, never a paraphrase: the text a
-// member submitted, the government's or a committee's press release. The card
-// says which, and links to where it can be checked; a summary in our words
-// would be the one text on the card that is not the parliament's, and could
-// not be checked against it.
+// member submitted, or sentences from the government's press release. The
+// card says which, and links to where it can be checked; a summary in our
+// words would be the one text on the card that is not the parliament's, and
+// could not be checked against it.
 type Summary struct {
 	// Kind says which question the card answers, and so its heading.
 	Kind SummaryKind
@@ -29,8 +29,8 @@ type Summary struct {
 	// government submits with a message rather than a demand.
 	Asked string
 
-	// Change is what the bill or the drafted law changes, quoted from the
-	// press release published with it. Empty for a business that only asks.
+	// Change is what a bill is about, quoted from the press release published
+	// with it. Empty for a business that only asks.
 	Change string
 
 	// Source names the press release Change is quoted from, as the card's
@@ -47,18 +47,16 @@ const (
 	SummaryMotion SummaryKind = iota + 1
 	// SummaryPostulate: what the postulate asks for.
 	SummaryPostulate
-	// SummaryInitiative: what the parliamentary initiative asks for, at the
-	// stage where the chamber decides whether to pursue it.
+	// SummaryInitiative: what the parliamentary initiative asks for, at every
+	// stage. The committee's press release on its draft law reports on the
+	// committee's work more than on what the draft does, so the text the
+	// initiative was filed with is the better answer at the final vote too.
 	SummaryInitiative
 	// SummaryCantonal: what the canton asks for, in a Standesinitiative.
 	SummaryCantonal
-	// SummaryBill: what the bill changes, from the government's press release.
+	// SummaryBill: what the bill is about, from the government's press
+	// release.
 	SummaryBill
-	// SummaryImplemented: a parliamentary initiative a committee has turned
-	// into a draft law, at the vote on that draft. Both what it asked for and
-	// how the draft carries it out, because the draft is what was voted on and
-	// it is rarely the demand word for word.
-	SummaryImplemented
 )
 
 // Validate reports why s cannot be shown, or nil. The card needs text for its
@@ -75,11 +73,7 @@ func (s *Summary) Validate() error {
 		}
 	case SummaryBill:
 		if change == "" {
-			return errors.New("a bill needs what it changes")
-		}
-	case SummaryImplemented:
-		if asked == "" || change == "" {
-			return errors.New("an implemented initiative needs both what it asked for and what the draft changes")
+			return errors.New("a bill needs what it is about")
 		}
 	default:
 		return errors.New("unknown summary kind")
