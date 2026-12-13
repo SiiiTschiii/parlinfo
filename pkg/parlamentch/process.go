@@ -354,6 +354,7 @@ func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process,
 		council: councilNational, final: final, adopted: adopted, at: v.Date,
 		yes: deint(v.Yes), no: deint(v.No), billNumber: c.labels[v.SourceID].billNumber,
 		fromFederalCouncil: kind == typeFederalCouncil,
+		ownRules:           kind == typeParlIv || kind == typeStandesIv,
 	})
 }
 

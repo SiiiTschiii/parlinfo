@@ -446,7 +446,8 @@ func TestStaenderat_FiledCards(t *testing.T) {
 
 // What a bill's type decides, as parlament.ch's data since 2023 has it: a
 // Bundesbeschluss goes to the Schlussabstimmung (25.084), an einfacher
-// Bundesbeschluss both chambers agree on is done (24.040).
+// Bundesbeschluss both chambers agree on is done (24.040), and an
+// initiative's draft leaves the other chamber open.
 func TestBuildPath_BillTypes(t *testing.T) {
 	w, pw := pathWordsByLanguage[votes.German], processWordsByLanguage[votes.German]
 	nr := &reading{council: councilNational, day: "2026-03-09", code: resolutionChangedDraft}
@@ -461,6 +462,18 @@ func TestBuildPath_BillTypes(t *testing.T) {
 		}
 		if last := p.Steps[len(p.Steps)-1]; last.Label != w.finalsBoth || p.Next != pw.pendingFinal {
 			t.Errorf("last step %+v, next %q: want the Schlussabstimmungen", last, p.Next)
+		}
+	})
+	t.Run("initiative's draft, Erstrat", func(t *testing.T) {
+		// It may be on the council's own rules, which it decides alone: no
+		// step to come until the service records one.
+		d := pathData{bill: billDTO{BillNumber: 1, BillType: billTypeLaw}, abbr: [3]string{"", "SPK-N", "SPK-S"}}
+		p, err := buildPath(w, pw, d, pathVote{council: councilNational, adopted: true, at: swiss(2026, 9, 23, 10, 0), ownRules: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if last := p.Steps[len(p.Steps)-1]; last.State == votes.StepNext || p.Next != "" {
+			t.Errorf("card %s%q: want no step to come", stepLines(p.Steps), p.Next)
 		}
 	})
 	t.Run("einfacher Bundesbeschluss beside another bill", func(t *testing.T) {
