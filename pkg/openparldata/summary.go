@@ -100,7 +100,9 @@ func (c *Client) Summary(group []votes.Vote) (*votes.Summary, error) {
 // and returns its demand, or "".
 //
 // A business can carry its filed text more than once — the PDF as filed and a
-// corrected version of it — and the earliest is the one filed.
+// corrected version of it — and the earliest is the one filed. Only that one
+// is read: a later document that parses where it does not is a corrected
+// text or a debate's minutes, and the card would label it the filed text.
 func filedDemand(docs []docDTO, heading, number, title string) string {
 	head := headingPattern(heading)
 	nr := regexp.MustCompile(`KR-Nr\.\s*` + regexp.QuoteMeta(number))
@@ -117,12 +119,10 @@ func filedDemand(docs []docDTO, heading, number, title string) string {
 		}
 		return filed[i].URL < filed[j].URL
 	})
-	for _, d := range filed {
-		if s := demandOf(d.Text, head, title); s != "" {
-			return s
-		}
+	if len(filed) == 0 {
+		return ""
 	}
-	return ""
+	return demandOf(filed[0].Text, head, title)
 }
 
 var (

@@ -184,3 +184,18 @@ func TestTidy(t *testing.T) {
 		}
 	}
 }
+
+// Only the earliest filing is quoted. Where it cannot be read, a later
+// document that can — a corrected version, a debate's minutes — is no
+// stand-in: the card would call it the filed text.
+func TestFiledDemand_OnlyTheEarliest(t *testing.T) {
+	filed := "KR-Nr. 1/2026\n\nMotion von A (SP, Zürich)\n\nbetreffend Etwas\n\n%s\n\nBegründung:\nWeil.\n"
+	docs := []docDTO{
+		{Date: "2026-03-10T00:00:00", URL: "b/2/pdf", Text: strings.Replace(filed, "%s", "Der Regierungsrat wird beauftragt, mehr zu tun.", 1)},
+		// The filing, without the reasons it cannot be cut without.
+		{Date: "2026-03-09T00:00:00", URL: "b/1/pdf", Text: strings.Replace(filed, "%s\n\nBegründung:", "Der Regierungsrat wird beauftragt, etwas zu tun.", 1)},
+	}
+	if got := filedDemand(docs, "Motion", "1/2026", "Etwas"); got != "" {
+		t.Errorf("got %q, want none", got)
+	}
+}
