@@ -112,6 +112,9 @@ func TestSummary_None(t *testing.T) {
 		// The title the API gives is not the one the text was filed under:
 		// where the demand starts cannot be told, so there is no card.
 		{"title differs", voteOn("297067", "Motion", "87/2026", "Kantonale Sportbeiträge"), 1},
+		// A title cut short matches the start of the filed one; the rest of
+		// it must not be quoted as the demand.
+		{"title cut short", voteOn("297067", "Motion", "87/2026", "Kantonale"), 1},
 		// The heading names another kind: the text found is not this
 		// business's filing.
 		{"kind differs", voteOn("297067", "Postulat", "87/2026", "Kantonale J+S-Beiträge"), 1},

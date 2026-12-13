@@ -157,7 +157,14 @@ func demandOf(text string, head *regexp.Regexp, title string) string {
 	if end < 0 {
 		return ""
 	}
-	return tidy(reLead.ReplaceAllString(rest[end:], ""))
+	// The title ends its line, and the demand starts on a line of its own:
+	// a business title that is only the start of the filed one would
+	// otherwise leave the rest of the title at the head of the quote.
+	lead := reLead.FindString(rest[end:])
+	if !strings.Contains(lead, "\n") {
+		return ""
+	}
+	return tidy(rest[end+len(lead):])
 }
 
 // headingPattern matches the heading a filed text gives its kind of business,
