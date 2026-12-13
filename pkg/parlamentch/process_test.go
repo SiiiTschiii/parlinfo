@@ -632,22 +632,23 @@ func voranschlagVotes(c *Client, business string) []votes.Vote {
 // posted as one group: two bills rejected, two adopted. Every bill had come
 // the same way, so the card shows that path once, and this vote's step names
 // the votes rather than a verdict, and claims none: no tick, no cross. The
-// Ständerat had decided on none of them,
-// so it is next, for the rejected bills as for the adopted.
+// Ständerat had decided on none of them, so its committee and it are next,
+// for the rejected bills as for the adopted.
 func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
 	c := newProcessClient(t)
 	p, err := c.Process(voranschlagVotes(c, "20260041"))
 	if err != nil || p == nil || p.Validate() != nil {
 		t.Fatalf("Process = %+v, %v", p, err)
 	}
-	if step := p.Steps[len(p.Steps)-2]; step.Detail != "03.12.2026 · Gesamtabstimmungen über 4 Entwürfe" || step.State != votes.StepCurrent || step.Verdict != votes.VerdictNone {
+	if step := p.Steps[len(p.Steps)-3]; step.Detail != "03.12.2026 · Gesamtabstimmungen über 4 Entwürfe" || step.State != votes.StepCurrent || step.Verdict != votes.VerdictNone {
 		t.Errorf("this vote's step = %+v", step)
 	}
-	if next := p.Steps[len(p.Steps)-1]; next.Label != "Ständerat" || next.State != votes.StepNext {
-		t.Errorf("next step = %+v, want the Ständerat", next)
+	if committee, council := p.Steps[len(p.Steps)-2], p.Steps[len(p.Steps)-1]; committee.Label != "Kommission des Ständerats" || committee.Detail != "FK-S" ||
+		council.Label != "Ständerat" || council.Detail != "Zweitrat" || council.State != votes.StepNext {
+		t.Errorf("next steps = %+v, %+v, want the FK-S and the Ständerat", committee, council)
 	}
-	if p.StatusLabel != "" || p.Next != "Ständerat" {
-		t.Errorf("line = %q %q, want the Ständerat", p.StatusLabel, p.Next)
+	if p.StatusLabel != "" || p.Next != "Vorberatung in der Kommission des Ständerats (FK-S)" {
+		t.Errorf("line = %q %q, want the FK-S", p.StatusLabel, p.Next)
 	}
 	if p.Bill != "" {
 		t.Errorf("Bill = %q, want none for votes on four bills", p.Bill)

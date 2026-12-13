@@ -12,23 +12,35 @@ func status(id int, name string, at time.Time) businessStatusDTO {
 	return businessStatusDTO{BusinessStatusID: id, BusinessStatusName: name, BusinessStatusDate: fmt.Sprintf("/Date(%d)/", at.UnixMilli())}
 }
 
-// The status that counts is the last of the vote's day that names a next
-// step: not the day after, not bookkeeping, not the voting council's own
-// "geplant", but one stamped before the vote (26.059).
-func TestLastOfDay(t *testing.T) {
+// The status that counts is the first from the vote's day on that names a
+// next step: one stamped before the vote (26.059) or on a later day, as when
+// the card is drawn the day after; not bookkeeping, not the voting council's
+// own "geplant", and not one after the bill's next decision.
+func TestFirstAfter(t *testing.T) {
 	vote := swiss(2026, 9, 24, 10, 10)
 	ss := []businessStatusDTO{
+		status(206, "In Kommission des Ständerats", swiss(2026, 8, 3, 13, 0)),
 		status(207, "In Ständerat geplant", swiss(2026, 9, 24, 8, 0)),
 		status(208, "In Kommission des Nationalrats", swiss(2026, 9, 24, 9, 48)),
 		status(204, "Zugewiesen an die behandelnde Kommission", swiss(2026, 9, 24, 17, 0)),
-		status(229, "Erledigt", swiss(2026, 9, 25, 9, 0)),
+		status(205, "In Nationalrat geplant", swiss(2026, 11, 20, 9, 0)),
 	}
-	s, ok := lastOfDay(ss, councilStates, vote)
-	if !ok || s.BusinessStatusID != 208 {
-		t.Errorf("lastOfDay = %+v, %v, want 208", s, ok)
-	}
-	if _, ok := lastOfDay(ss[3:], councilStates, vote); ok {
-		t.Error("a status of the next day counts")
+	for _, tt := range []struct {
+		name  string
+		ss    []businessStatusDTO
+		until string
+		want  int
+	}{
+		{"stamped before the vote", ss, "", 208},
+		{"recorded the day after", append(ss[:2:2], status(208, "In Kommission des Nationalrats", swiss(2026, 9, 25, 9, 0)), ss[4]), "", 208},
+		{"only after the next decision", append(ss[:2:2], ss[4]), "2026-11-19", 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, ok := firstAfter(tt.ss, councilStates, vote, tt.until)
+			if got := map[bool]int{true: s.BusinessStatusID}[ok]; got != tt.want {
+				t.Errorf("firstAfter = %d, want %d", got, tt.want)
+			}
+		})
 	}
 }
 
@@ -71,7 +83,7 @@ func TestApplyRecorded(t *testing.T) {
 			next:  "In Kommission des Ständerats"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got := applyRecorded(w, pw, 1, tt.p, tt.s)
+			got := applyRecorded(w, pw, tt.p, tt.s)
 			if tt.same {
 				if got != tt.p {
 					t.Errorf("card changed:\n%s", stepLines(got.Steps))

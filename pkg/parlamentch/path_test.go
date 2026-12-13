@@ -1,6 +1,7 @@
 package parlamentch
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/siiitschiii/parlinfo/pkg/latency"
 	"github.com/siiitschiii/parlinfo/pkg/voteposting/testfixtures"
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
@@ -530,5 +532,36 @@ func TestFiledPath_TodaysDecision(t *testing.T) {
 				t.Errorf("steps =\n%s\nwant\n%s", got, tt.want)
 			}
 		})
+	}
+}
+
+// A status that differs from the rule's next step is logged, so that the rule
+// can be corrected; one that agrees is not.
+func TestWithRecorded_LogsWhereTheRuleDiffers(t *testing.T) {
+	var out bytes.Buffer
+	latency.Out = &out
+	t.Cleanup(func() { latency.Out = os.Stdout })
+	for _, tt := range []struct {
+		business string
+		council  int
+		at       time.Time
+		logged   bool
+	}{
+		// No rule follows the amendment; the Ständerat's committee does.
+		{"20254556", councilNational, swiss(2026, 9, 22, 9, 0), true},
+		// The Erstrat's adoption goes to the Nationalrat's committee, as
+		// the status says.
+		{"20243824", councilStates, swiss(2025, 3, 19, 9, 0), false},
+	} {
+		out.Reset()
+		c := newPathClient(t, "filed_today")
+		id, _ := strconv.ParseInt(tt.business, 10, 64)
+		v := votes.Vote{SourceID: "x", Date: tt.at, Affair: votes.Affair{ID: tt.business, Type: typeMotion}}
+		if _, err := c.filedPath(id, filedVote{council: tt.council, kind: typeMotion, adopted: true, v: v}); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(out.String(), "latency event=rule "); got != tt.logged {
+			t.Errorf("%s: logged %v, want %v:\n%s", tt.business, got, tt.logged, out.String())
+		}
 	}
 }

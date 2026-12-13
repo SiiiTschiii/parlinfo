@@ -119,3 +119,36 @@ func LogRecentBusiness(src votes.Source, client *Client, limit int, window time.
 
 // Client is the Ständerat's client, for LogRecentBusiness.
 func (s *Staenderat) Client() *Client { return s.c }
+
+// LogRecentRules draws the card of each business src's latest votes, of the
+// last window, were on, so that withRecorded compares its rule with the
+// status recorded since and logs where they differ (event=rule). The bot
+// draws a card when it posts, which can be before the status is in; this
+// draws it again once it may be. Nothing is posted.
+func LogRecentRules(src votes.Source, limit int, window time.Duration) error {
+	ps, ok := src.(votes.ProcessSource)
+	if !ok {
+		return nil
+	}
+	vs, err := src.FetchRecent(limit)
+	if err != nil {
+		return err
+	}
+	sinceDay := latency.Now().Add(-window).In(zurich).Format("2006-01-02")
+	var recent []votes.Vote
+	for _, v := range vs {
+		if v.Date.In(zurich).Format("2006-01-02") >= sinceDay {
+			recent = append(recent, v)
+		}
+	}
+	groups, err := src.GroupByAffair(recent)
+	if err != nil {
+		return err
+	}
+	for _, g := range groups {
+		// A vote without a card has nothing to compare; its reason is the
+		// bot's to log when it posts.
+		_, _ = ps.Process(g)
+	}
+	return nil
+}

@@ -3,6 +3,7 @@ package parlamentch
 import (
 	"errors"
 	"fmt"
+	"log"
 	"regexp"
 	"sort"
 	"strconv"
@@ -498,17 +499,28 @@ func takesFinals(billType int) bool {
 }
 
 // withRecordedNext ends an open process at this vote's step, with the next
-// step the rule knows: toStates names the Ständerat, which a Gesamtabstimmung
-// as first chamber leads to (see the rules at the top), and pending the
-// Schlussabstimmung still ahead. The status the service recorded on the
-// vote's day takes precedence (see withRecorded).
+// step the rule knows: toStates names the Ständerat's committee and the
+// Ständerat, which a Gesamtabstimmung as first chamber leads to (see the rules at the top), and pending the
+// Schlussabstimmung still ahead. The status the service has recorded since
+// the vote takes precedence (see withRecorded).
 func (c *Client) withRecordedNext(id int64, v votes.Vote, steps []votes.ProcessStep, step votes.ProcessStep, pending, toStates bool) *votes.Process {
 	w := c.processWords()
 	var p *votes.Process
 	switch {
 	case toStates:
-		steps = votes.TrimHistory(steps, votes.MaxProcessSteps-2)
-		p = &votes.Process{Steps: append(steps, step, votes.ProcessStep{Label: w.standerat, State: votes.StepNext}), Next: w.standerat}
+		// As billPath draws it: the Ständerat's committee, then the
+		// Ständerat, which is what the service records ("In Kommission des
+		// Ständerats", 26.041 and 26.042).
+		pw := c.pathWords()
+		abbr, err := c.committeeAbbreviations(id)
+		if err != nil {
+			log.Printf("⚠️  parlamentch: no committees for %d, the card names none: %v", id, err)
+		}
+		steps = votes.TrimHistory(steps, votes.MaxProcessSteps-3)
+		p = &votes.Process{Steps: append(steps, step,
+			votes.ProcessStep{Label: pw.committees[councilStates], Detail: abbr[councilStates], State: votes.StepNext},
+			votes.ProcessStep{Label: pw.councils[councilStates], Detail: pw.second, State: votes.StepNext}),
+			Next: withAbbr(pw.nextCommittee[councilStates], abbr[councilStates])}
 	default:
 		steps = votes.TrimHistory(steps, votes.MaxProcessSteps-1)
 		p = &votes.Process{Steps: append(steps, step)}
@@ -516,7 +528,7 @@ func (c *Client) withRecordedNext(id int64, v votes.Vote, steps []votes.ProcessS
 			p.StatusLabel, p.Next = w.pendingHeading, w.pendingFinal
 		}
 	}
-	return c.withRecorded(id, councilNational, v.Date, p)
+	return c.withRecorded(id, c.labels[v.SourceID].billNumber, councilNational, v.Date, p)
 }
 
 // statusDone is the service's BusinessStatusId for "Erledigt".

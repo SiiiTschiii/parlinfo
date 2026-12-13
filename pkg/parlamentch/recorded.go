@@ -5,22 +5,25 @@ import (
 	"strings"
 	"time"
 
+	"github.com/siiitschiii/parlinfo/pkg/latency"
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
 
 // A card's next step comes from the rules of the Parlamentsgesetz, so that
 // it is complete when the vote is posted, minutes after it. The service
-// records where the business went some hours later. Where it already has,
-// that record takes precedence: one that agrees with the rule leaves the
-// rule's steps, which name more (the committee's abbreviation, the Zweitrat,
-// the Schlussabstimmungen); one that differs replaces them, since the rule
-// then does not know the case.
+// records where the business went, usually some hours later. Where it has by
+// the time the card is drawn, that record takes precedence: one that agrees
+// with the rule leaves the rule's steps, which name more (the committee's
+// abbreviation, the Zweitrat, the Schlussabstimmungen); one that differs
+// replaces them, since the rule then does not know the case. That is logged
+// (event=rule), so that the rule can be corrected; the latency probe draws
+// the cards of the last days for it, once the statuses are in.
 //
-// Only a status of the vote's day counts. A later one would make a card drawn
-// later say more than was known when the vote was posted, and a status's
-// stamp cannot be compared with the vote's time: it is when the status was
-// entered, which can be before the vote it follows (26.059, 09:48 for a vote
-// at 10:10).
+// The status that counts is the first that names a next step from the vote's
+// day on, the step the vote led to, and before the bill's next decision,
+// whose statuses are that decision's. Its stamp is compared by day, not with
+// the vote's time: it is when the status was entered, which can be before the
+// vote it follows (26.059, 09:48 for a vote at 10:10).
 
 // nextKind is what a next step is, the rule's or the service's.
 type nextKind int
@@ -67,33 +70,55 @@ var statusNext = map[int]expectation{
 // the day it votes, the state before the vote, not after it.
 var plannedIn = [3]int{0, 205, 207}
 
-// recordedNext is the last status of the vote's day that says what comes
-// next, if the service has recorded one.
-func (c *Client) recordedNext(id int64, council int, at time.Time) (businessStatusDTO, bool) {
+// recordedNext is the status the vote led to, if the service has recorded it.
+func (c *Client) recordedNext(id, billNumber int64, council int, at time.Time) (businessStatusDTO, bool) {
 	ss, err := c.statuses(id)
 	if err != nil {
 		log.Printf("⚠️  parlamentch: no status history for %d, the card keeps the rule's next step: %v", id, err)
 		return businessStatusDTO{}, false
 	}
-	return lastOfDay(ss, council, at)
+	return firstAfter(ss, council, at, c.nextDecisionDay(id, billNumber, at))
 }
 
-// lastOfDay is the last of the statuses on at's day that says what comes
-// next, leaving out the council's own "geplant".
-func lastOfDay(ss []businessStatusDTO, council int, at time.Time) (businessStatusDTO, bool) {
+// firstAfter is the first of the statuses from at's day on, and before the
+// day until where it is given, that says what comes next, leaving out the
+// council's own "geplant".
+func firstAfter(ss []businessStatusDTO, council int, at time.Time, until string) (businessStatusDTO, bool) {
 	day := at.In(zurich).Format("2006-01-02")
-	var last businessStatusDTO
-	var lastAt time.Time
+	var first businessStatusDTO
+	var firstAt time.Time
 	for _, s := range ss {
 		t := odataInstant(s.BusinessStatusDate)
-		if _, ok := statusNext[s.BusinessStatusID]; !ok || s.BusinessStatusID == plannedIn[council] || t.In(zurich).Format("2006-01-02") != day {
+		d := t.In(zurich).Format("2006-01-02")
+		if _, ok := statusNext[s.BusinessStatusID]; !ok || s.BusinessStatusID == plannedIn[council] || d < day || until != "" && d >= until {
 			continue
 		}
-		if strings.TrimSpace(s.BusinessStatusName) != "" && (lastAt.IsZero() || !t.Before(lastAt)) {
-			last, lastAt = s, t
+		if strings.TrimSpace(s.BusinessStatusName) != "" && (firstAt.IsZero() || t.Before(firstAt)) {
+			first, firstAt = s, t
 		}
 	}
-	return last, !lastAt.IsZero()
+	return first, !firstAt.IsZero()
+}
+
+// nextDecisionDay is the day of the first decision on the bill after at's
+// day, by either council or a committee, or "" where there is none yet or it
+// cannot be read.
+func (c *Client) nextDecisionDay(id, billNumber int64, at time.Time) string {
+	bill, err := c.billOf(id, billNumber)
+	if err != nil {
+		return ""
+	}
+	rs, err := c.resolutions(bill)
+	if err != nil {
+		return ""
+	}
+	day := at.In(zurich).Format("2006-01-02")
+	for _, r := range rs {
+		if d := odataDay(r.ResolutionDate); d > day {
+			return d
+		}
+	}
+	return ""
 }
 
 // ruleNext reads what the rule drew as next from the card: its first step
@@ -144,27 +169,31 @@ func (e expectation) agrees(r expectation) bool {
 	return e.kind == r.kind && (e.council == 0 || r.council == 0 || e.council == r.council)
 }
 
-// withRecorded lets the status the service recorded on the vote's day take
+// withRecorded lets the status the service recorded since the vote take
 // precedence over the rule's next step, as the comment at the top says.
-func (c *Client) withRecorded(id int64, council int, at time.Time, p *votes.Process) *votes.Process {
+func (c *Client) withRecorded(id, billNumber int64, council int, at time.Time, p *votes.Process) *votes.Process {
 	if p == nil || c.ruleOnly || at.IsZero() {
 		return p
 	}
-	s, ok := c.recordedNext(id, council, at)
+	s, ok := c.recordedNext(id, billNumber, council, at)
 	if !ok {
 		return p
 	}
-	return applyRecorded(c.pathWords(), c.processWords(), id, p, s)
+	w, pw := c.pathWords(), c.processWords()
+	if rule := ruleNext(w, pw, p); !rule.agrees(statusNext[s.BusinessStatusID]) {
+		latency.Log("rule", "body", c.jurisdiction.Key, "business", id, "council", [3]string{"", "NR", "SR"}[council], "vote", at,
+			"rule", rule.String(), "code", s.BusinessStatusID, "name", strings.TrimSpace(s.BusinessStatusName), "at", odataInstant(s.BusinessStatusDate))
+	}
+	return applyRecorded(w, pw, p, s)
 }
 
 // applyRecorded is withRecorded once the status is known.
-func applyRecorded(w pathWords, pw processWords, id int64, p *votes.Process, s businessStatusDTO) *votes.Process {
+func applyRecorded(w pathWords, pw processWords, p *votes.Process, s businessStatusDTO) *votes.Process {
 	rule, rec := ruleNext(w, pw, p), statusNext[s.BusinessStatusID]
 	if rule.agrees(rec) {
 		return p
 	}
 	name := strings.TrimSpace(s.BusinessStatusName)
-	log.Printf("ℹ️  parlamentch: %d: the service recorded %q (%d) where the rule has %v; the card follows the service", id, name, s.BusinessStatusID, rule)
 
 	cur := -1
 	for i, st := range p.Steps {

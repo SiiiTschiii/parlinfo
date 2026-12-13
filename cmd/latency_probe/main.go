@@ -2,7 +2,9 @@
 // the last days, the statuses and resolutions parlament.ch holds for it, as
 // latency lines (see package latency). Run hourly beside the bot, the first
 // run whose log shows a business's next status is when it was published
-// (#201). It reads only; it posts and stores nothing.
+// (#201). It also draws each business's card, which logs where the status
+// recorded since the vote differs from the rule's next step (event=rule). It
+// reads only; it posts and stores nothing.
 //
 // Usage:
 //
@@ -42,6 +44,10 @@ func main() {
 		if err := parlamentch.LogRecentBusiness(j.NewSource(), client, *n, window); err != nil {
 			// One chamber's failure must not hide the other's lines.
 			log.Printf("⚠️  latency probe, %s: %v", key, err)
+			failed = true
+		}
+		if err := parlamentch.LogRecentRules(j.NewSource(), *n, window); err != nil {
+			log.Printf("⚠️  latency probe, %s rules: %v", key, err)
 			failed = true
 		}
 	}

@@ -255,7 +255,7 @@ func (c *Client) billPath(id int64, v pathVote) (*votes.Process, error) {
 		// take it for its own.
 		return p, err
 	}
-	return c.withRecorded(id, v.council, v.at, p), nil
+	return c.withRecorded(id, v.billNumber, v.council, v.at, p), nil
 }
 
 func (c *Client) pathData(id int64, v pathVote) (pathData, error) {

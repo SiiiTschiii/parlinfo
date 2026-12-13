@@ -129,7 +129,7 @@ func (c *Client) filedPath(id int64, f filedVote) (*votes.Process, error) {
 		// good, "Überwiesen an den Bundesrat" three days later.
 		return p, nil
 	}
-	return c.withRecorded(id, f.council, f.v.Date, p), nil
+	return c.withRecorded(id, c.labels[f.v.SourceID].billNumber, f.council, f.v.Date, p), nil
 }
 
 // filedOpening opens the card: when and where the business was filed, and
