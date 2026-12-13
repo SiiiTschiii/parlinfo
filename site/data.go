@@ -138,11 +138,11 @@ var Texts = map[string]Text{
 		Choose: "Parlamente",
 		BrandBodies: map[string]string{
 			"zh": "Gemeinderat Stadt Zürich und Kantonsrat Zürich",
-			"ch": "Nationalrat",
+			"ch": "Eidgenössisches Parlament: Nationalrat und Ständerat",
 		},
 		BrandLead: map[string]string{
 			"zh": "Abstimmungen im Gemeinderat der Stadt Zürich und im Kantonsrat Zürich – als Posts auf Social Media, mit den Politikerinnen und Politikern markiert, die den Vorstoss verantworten.",
-			"ch": "Abstimmungen im Nationalrat – als Posts auf Social Media, mit den Politikerinnen und Politikern markiert, die den Vorstoss verantworten.",
+			"ch": "Abstimmungen im eidgenössischen Parlament (Nationalrat und Ständerat) – als Posts auf Social Media, mit den Politikerinnen und Politikern markiert, die den Vorstoss verantworten.",
 		},
 		BrandNote: map[string]string{
 			"ch": "Die Beiträge erscheinen auf Deutsch, Französisch und Italienisch, je auf eigenen Accounts.",
@@ -169,11 +169,11 @@ var Texts = map[string]Text{
 		Choose: "Parlements",
 		BrandBodies: map[string]string{
 			"zh": "Gemeinderat Stadt Zürich (parlement de la ville) et Kantonsrat Zürich (parlement cantonal)",
-			"ch": "Conseil national",
+			"ch": "Parlement fédéral : Conseil national et Conseil des États",
 		},
 		BrandLead: map[string]string{
 			"zh": "Les votes du Gemeinderat de la ville de Zurich et du Kantonsrat zurichois – publiés sur les réseaux sociaux, en mentionnant les élu·e·s qui portent l’intervention.",
-			"ch": "Les votes du Conseil national – publiés sur les réseaux sociaux, en mentionnant les élu·e·s qui portent l’intervention.",
+			"ch": "Les votes du Parlement fédéral (Conseil national et Conseil des États) – publiés sur les réseaux sociaux, en mentionnant les élu·e·s qui portent l’intervention.",
 		},
 		BrandNote: map[string]string{
 			"ch": "Les publications paraissent en allemand, en français et en italien, chaque langue sur ses propres comptes.",
@@ -200,11 +200,11 @@ var Texts = map[string]Text{
 		Choose: "Parlamenti",
 		BrandBodies: map[string]string{
 			"zh": "Gemeinderat Stadt Zürich (parlamento cittadino) e Kantonsrat Zürich (parlamento cantonale)",
-			"ch": "Consiglio nazionale",
+			"ch": "Parlamento federale: Consiglio nazionale e Consiglio degli Stati",
 		},
 		BrandLead: map[string]string{
 			"zh": "Le votazioni del Gemeinderat della città di Zurigo e del Kantonsrat zurighese – pubblicate sui social media, menzionando le e i politici che firmano l’atto parlamentare.",
-			"ch": "Le votazioni del Consiglio nazionale – pubblicate sui social media, menzionando le e i politici che firmano l’atto parlamentare.",
+			"ch": "Le votazioni del Parlamento federale (Consiglio nazionale e Consiglio degli Stati) – pubblicate sui social media, menzionando le e i politici che firmano l’atto parlamentare.",
 		},
 		BrandNote: map[string]string{
 			"ch": "I post sono pubblicati in tedesco, francese e italiano, ogni lingua sui propri account.",
