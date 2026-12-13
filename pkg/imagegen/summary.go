@@ -1,6 +1,7 @@
 package imagegen
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -185,7 +186,7 @@ func layoutSummaryCard(img *image.RGBA, cur *layoutCursor, inset int, group []vo
 	}
 	l := group[0].Language
 	heading, text, source := summaryContent(s, l)
-	sl, err := fitSummary(heading, text, source, voteformat.W(l).FullText, imgHeight-inset-2*padding, fonts)
+	sl, err := fitSummary(heading, text, source, fmt.Sprintf(voteformat.W(l).FullText, s.Site), imgHeight-inset-2*padding, fonts)
 	if err != nil {
 		return err
 	}

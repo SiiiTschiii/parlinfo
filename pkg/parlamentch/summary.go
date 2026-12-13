@@ -25,6 +25,9 @@ type summaryBusinessDTO struct {
 // businessTypeBill is the BusinessType code of a Geschäft des Bundesrates.
 const businessTypeBill = 1
 
+// site is where a card's reader finds the whole text of a business.
+const site = "parlament.ch"
+
 // Summary implements votes.SummarySource: what the group's business asks for
 // or changes, quoted from its parlament.ch record in the post's language.
 //
@@ -81,6 +84,7 @@ func summaryOf(b summaryBusinessDTO) *votes.Summary {
 	default:
 		return nil
 	}
+	s.Site = site
 	if s.Validate() != nil {
 		return nil
 	}

@@ -4,8 +4,8 @@ import "testing"
 
 func TestSummaryValidate(t *testing.T) {
 	valid := []Summary{
-		{Kind: SummaryMotion, Asked: "Der Bundesrat wird beauftragt."},
-		{Kind: SummaryBill, Change: "Das Gesetz wird geändert.", Source: "Medienmitteilung des Bundesrates vom 05.06.2026"},
+		{Kind: SummaryMotion, Asked: "Der Bundesrat wird beauftragt.", Site: "parlament.ch"},
+		{Kind: SummaryBill, Change: "Das Gesetz wird geändert.", Source: "Medienmitteilung des Bundesrates vom 05.06.2026", Site: "parlament.ch"},
 	}
 	for _, s := range valid {
 		if err := s.Validate(); err != nil {
@@ -13,9 +13,10 @@ func TestSummaryValidate(t *testing.T) {
 		}
 	}
 	invalid := []Summary{
-		{Kind: SummaryMotion},
-		{Kind: SummaryBill, Change: "Das Gesetz wird geändert."}, // no source
-		{Asked: "no kind"},
+		{Kind: SummaryMotion, Site: "parlament.ch"},
+		{Kind: SummaryBill, Change: "Das Gesetz wird geändert.", Site: "parlament.ch"}, // no source
+		{Asked: "no kind", Site: "parlament.ch"},
+		{Kind: SummaryMotion, Asked: "Der Bundesrat wird beauftragt."}, // no site
 	}
 	for _, s := range invalid {
 		if err := s.Validate(); err == nil {
@@ -26,9 +27,9 @@ func TestSummaryValidate(t *testing.T) {
 
 // Votes of one group that disagree about their business show no summary.
 func TestGroupSummary(t *testing.T) {
-	a := &Summary{Kind: SummaryMotion, Asked: "A."}
-	b := &Summary{Kind: SummaryMotion, Asked: "B."}
-	same := []Vote{{Affair: Affair{Summary: a}}, {Affair: Affair{Summary: &Summary{Kind: SummaryMotion, Asked: "A."}}}}
+	a := &Summary{Kind: SummaryMotion, Asked: "A.", Site: "parlament.ch"}
+	b := &Summary{Kind: SummaryMotion, Asked: "B.", Site: "parlament.ch"}
+	same := []Vote{{Affair: Affair{Summary: a}}, {Affair: Affair{Summary: &Summary{Kind: SummaryMotion, Asked: "A.", Site: "parlament.ch"}}}}
 	if GroupSummary(same) == nil {
 		t.Error("equal summaries: none reported")
 	}

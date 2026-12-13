@@ -25,7 +25,7 @@ func TestCarouselCards_SummarySecond(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	motion := votes.Summary{Kind: votes.SummaryMotion, Asked: "Der Bundesrat wird beauftragt, etwas zu tun."}
+	motion := votes.Summary{Kind: votes.SummaryMotion, Asked: "Der Bundesrat wird beauftragt, etwas zu tun.", Site: "parlament.ch"}
 
 	lone := withSummary(testfixtures.SingleVoteAngenommen(), motion)
 	cards := carouselCards(lone, SelectColor(lone[0].Jurisdiction, lone[0].Affair.Number), fonts)
@@ -59,7 +59,7 @@ func TestStatusCardIndex(t *testing.T) {
 	if got := StatusCardIndex(group); got != 1 {
 		t.Fatalf("without a summary: StatusCardIndex = %d, want 1", got)
 	}
-	group = withSummary(group, votes.Summary{Kind: votes.SummaryPostulate, Asked: "Der Bundesrat wird beauftragt, zu prüfen."})
+	group = withSummary(group, votes.Summary{Kind: votes.SummaryPostulate, Asked: "Der Bundesrat wird beauftragt, zu prüfen.", Site: "parlament.ch"})
 	i := StatusCardIndex(group)
 	cards := carouselCards(group, SelectColor(group[0].Jurisdiction, group[0].Affair.Number), fonts)
 	if i != 2 || cards[i].name != "status card" {
@@ -183,6 +183,7 @@ func TestSummaryAlt_KeepsTheSource(t *testing.T) {
 		Kind:   votes.SummaryBill,
 		Change: strings.Repeat("Sehr langer Lead. ", 100),
 		Source: "Medienmitteilung des Bundesrates vom 05.06.2026",
+		Site:   "parlament.ch",
 	})
 	alt := summaryAlt(group)
 	if n := len([]rune(alt)); n > maxAltRunes {

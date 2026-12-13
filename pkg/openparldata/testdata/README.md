@@ -33,6 +33,15 @@ sits in Bern and is still active as a person.
     /v1/groups/<id>/memberships?limit=500                     -> zh_group_memberships_<id>.json
     /v1/persons/?body_key=ZH&limit=500                        -> zh_persons.json
 
+The summary fixtures are six Vorstösse whose filed texts are laid out each of
+the ways `summary.go` has to read — spaced and plain headings, a committee's
+filing, a title wrapping over a blank line, a mistyped KR-Nr., a footnote, a
+parliamentary initiative over three pages — with every other document of the
+business left beside them, so the tests also show which document is chosen.
+Each document is cut to the fields `docDTO` reads:
+
+    /v1/affairs/<id>/docs?limit=100                           -> zh_docs_<id>.json
+
 Records are written one per line. These are captured API responses rather than
 hand-maintained files, so per-field line breaks cost a reviewable diff and buy
 nothing.

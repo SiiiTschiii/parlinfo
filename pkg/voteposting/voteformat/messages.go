@@ -65,7 +65,7 @@ type Words struct {
 	AsksCanton     string // heading, a Standesinitiative
 	About          string // heading, a bill: what it is about
 	SubmittedText  string // source line: the text a business was filed with, as parlament.ch names it
-	FullText       string // footer: where the whole text is
+	FullText       string // fmt verb: the footer, where the whole text is (votes.Summary.Site)
 	VoteOfTotal    string // fmt verbs: a result card's place among the group's votes
 }
 
@@ -131,7 +131,7 @@ var (
 		AsksCanton:     "Was verlangt der Kanton?",
 		About:          "Worum geht es?",
 		SubmittedText:  "Eingereichter Text",
-		FullText:       "Ganzer Text auf parlament.ch",
+		FullText:       "Ganzer Text auf %s",
 		VoteOfTotal:    "Abstimmung %d von %d",
 	}
 	french = Words{
@@ -188,7 +188,7 @@ var (
 		AsksCanton:     "Que demande le canton ?",
 		About:          "De quoi s’agit-il ?",
 		SubmittedText:  "Texte déposé",
-		FullText:       "Texte intégral sur parlament.ch",
+		FullText:       "Texte intégral sur %s",
 		VoteOfTotal:    "Vote %d sur %d",
 	}
 	italian = Words{
@@ -245,7 +245,7 @@ var (
 		AsksCanton:     "Cosa chiede il Cantone?",
 		About:          "Di cosa si tratta?",
 		SubmittedText:  "Testo depositato",
-		FullText:       "Testo integrale su parlament.ch",
+		FullText:       "Testo integrale su %s",
 		VoteOfTotal:    "Votazione %d di %d",
 	}
 )
