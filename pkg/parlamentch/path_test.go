@@ -639,7 +639,7 @@ func TestStaenderat_BillProcesses(t *testing.T) {
 			t.Errorf("invalid: %v", err)
 		}
 	}
-	if got, want := stepLines(ps[0].Steps), "Nationalrat | Erstrat · 03.12.2026 · Nichteintreten"; !strings.Contains(got, want) {
+	if got, want := stepLines(ps[0].Steps), "Nationalrat | Erstrat · 03.12.2026 · Ablehnung in der Gesamtabstimmung"; !strings.Contains(got, want) {
 		t.Errorf("Entwurf 1 steps =\n%s\nwant a line %q", got, want)
 	}
 	if want := "Differenzbereinigung, zuerst in der Kommission des Nationalrats (FK-N)"; ps[0].Next != want {
