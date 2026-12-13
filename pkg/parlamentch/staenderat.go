@@ -48,9 +48,10 @@ type Staenderat struct {
 }
 
 var (
-	_ votes.Source        = (*Staenderat)(nil)
-	_ votes.SummarySource = (*Staenderat)(nil)
-	_ votes.ProcessSource = (*Staenderat)(nil)
+	_ votes.Source            = (*Staenderat)(nil)
+	_ votes.SummarySource     = (*Staenderat)(nil)
+	_ votes.ProcessSource     = (*Staenderat)(nil)
+	_ votes.BillProcessSource = (*Staenderat)(nil)
 )
 
 // DefaultSRProtocolBase is the path the Ständerat's protocols are served
@@ -463,6 +464,41 @@ func (s *Staenderat) Process(group []votes.Vote) (*votes.Process, error) {
 		}
 	}
 	return p, err
+}
+
+// BillProcesses is each vote's own card where the Ständerat voted on several
+// bills of one business in a day: one Gesamtabstimmung or Schlussabstimmung
+// per bill, each drawn as Process draws a lone one. Process answers such a
+// group with NoProcess; the Nationalrat's BillProcesses does the same for its
+// groups that share no process.
+func (s *Staenderat) BillProcesses(group []votes.Vote) ([]*votes.Process, error) {
+	seen := map[int64]bool{}
+	for _, v := range group {
+		l := s.c.labels[v.SourceID]
+		if l.subject != "Gesamtabstimmung" && l.subject != "Schlussabstimmung" {
+			return nil, none("nicht jede Abstimmung eine Schluss- oder Gesamtabstimmung: kein Prozess je Entwurf")
+		}
+		if l.billNumber > 0 && seen[l.billNumber] {
+			return nil, none("zwei Abstimmungen über denselben Entwurf: kein Prozess je Entwurf")
+		}
+		seen[l.billNumber] = true
+	}
+	out := make([]*votes.Process, len(group))
+	for i, v := range group {
+		if s.c.labels[v.SourceID].billNumber <= 0 {
+			continue
+		}
+		p, err := s.Process([]votes.Vote{v})
+		var no votes.NoProcess
+		if errors.As(err, &no) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out[i] = p
+	}
+	return out, nil
 }
 
 // applyTally sets what every posted protocol says the same way: the time, the

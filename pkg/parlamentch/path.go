@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -133,6 +134,9 @@ func stagesOf(rs []resolutionDTO, v pathVote) (st billStages, today *reading, er
 			continue
 		}
 		code := r.ResolutionID
+		if code == 0 && overallNoText.MatchString(r.ResolutionText) {
+			code = resolutionOverallNo
+		}
 		if code == resolutionFinalYes || code == resolutionFinalNo {
 			continue // read off the votes; see finalOf
 		}
@@ -173,6 +177,12 @@ func stagesOf(rs []resolutionDTO, v pathVote) (st billStages, today *reading, er
 	}
 	return st, today, nil
 }
+
+// overallNoText is an Ablehnung in der Gesamtabstimmung the service left
+// uncoded: 26.041's first two bills, rejected by the Nationalrat as Erstrat on
+// 03.12.2026, carry the text alone, without the "(= Nichteintreten)" of the
+// coded 63.
+var overallNoText = regexp.MustCompile(`(?i)^\s*(ablehnung in der gesamtabstimmung|rejet au vote sur l['’]ensemble|reiezione nella votazione sul complesso)\b`)
 
 // firstWord and secondWord say what each chamber's first reading did to the
 // bill. The service has coded the Erstrat's reading 37 and 3 as well (26.046,
