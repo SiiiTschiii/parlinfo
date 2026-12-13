@@ -86,10 +86,11 @@ func TestOverview_FitsEveryFixture(t *testing.T) {
 		if bottom := centredStart(inset, dry.contentHeight()) + dry.contentHeight(); bottom > imgHeight-padding {
 			t.Errorf("%s: overview ends at %d, below the margin at %d", name, bottom, imgHeight-padding)
 		}
-		_, lines, ol, err := fitOverview(group, inset, imgWidth-2*padding, fonts)
+		tb, ol, err := fitOverview(group, inset, imgWidth-2*padding, fonts)
 		if err != nil {
 			t.Fatal(err)
 		}
+		lines := tb.text()
 		if strings.Contains(strings.Join(lines, " "), "…") {
 			t.Errorf("%s: title was cut: %q", name, lines)
 		}
@@ -110,7 +111,7 @@ func TestFitOverview_ShrinksRowsBeforeCuttingLabels(t *testing.T) {
 	for i := range group {
 		group[i].Subtitle = "Änderungsantrag zu Art. 12 Abs. 2 der Bau- und Zonenordnung, Gewerbezonen"
 	}
-	_, _, ol, err := fitOverview(group, bandInset(group[0]), imgWidth-2*padding, fonts)
+	_, ol, err := fitOverview(group, bandInset(group[0]), imgWidth-2*padding, fonts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,11 +150,12 @@ func TestFitOverview_TooManyVotesEndsInSummaryRow(t *testing.T) {
 	}
 	group := longGroup(24, "")
 	inset := bandInset(group[0]) + dateCorner(group[0]).height(fonts)
-	face, lines, ol, err := fitOverview(group, inset, imgWidth-2*padding, fonts)
+	tb, ol, err := fitOverview(group, inset, imgWidth-2*padding, fonts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !overviewFits(face, lines, ol, inset, fonts) {
+	face, lines := tb.face, tb.text()
+	if !overviewFits(tb, ol, inset, fonts) {
 		t.Fatal("overview overruns the card")
 	}
 	// The title wins over the list: it stays whole and larger than the rows.
@@ -208,11 +210,11 @@ func TestFitOverview_ShortGroupIsSetLarger(t *testing.T) {
 	short := testfixtures.MultiVoteGroup()
 	long := testfixtures.KantonsratMultiVote()
 	fit := func(g []votes.Vote) (font.Face, overviewLayout) {
-		face, _, ol, err := fitOverview(g, bandInset(g[0]), imgWidth-2*padding, fonts)
+		tb, ol, err := fitOverview(g, bandInset(g[0]), imgWidth-2*padding, fonts)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return face, ol
+		return tb.face, ol
 	}
 	sFace, sRows := fit(short)
 	_, lRows := fit(long)

@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/siiitschiii/parlinfo/pkg/latency"
 	"github.com/siiitschiii/parlinfo/pkg/votelog"
 	"github.com/siiitschiii/parlinfo/pkg/voteposting/platforms"
 	"github.com/siiitschiii/parlinfo/pkg/voteposting/voteformat"
@@ -78,12 +79,44 @@ func PrepareVoteGroups(
 
 // PrepareGroups readies grouped votes for rendering, in place, the way every
 // post is readied: a member list that does not account for the totals is
-// dropped, and each group gets its process where the source has one. A tool
+// dropped, and each group gets its process and its summary where the source
+// has them. A tool
 // that renders the cards of votes it grouped itself, such as the LinkedIn
 // digest, calls it so its cards match the ones that were posted.
 func PrepareGroups(src votes.Source, groups [][]votes.Vote) {
 	applyCompletenessGate(groups)
 	attachProcesses(src, groups)
+	attachSummaries(src, groups)
+}
+
+// attachSummaries sets each group's summary where the source can say one: what
+// its business asks for or changes, for the card that says so.
+//
+// Like a process, a summary can never hold a post back. A source without the
+// capability, a business it has no text for and a source it cannot reach all
+// leave the group without the card; the last is logged.
+func attachSummaries(src votes.Source, groups [][]votes.Vote) {
+	ss, ok := src.(votes.SummarySource)
+	if !ok {
+		return
+	}
+	for _, group := range groups {
+		if len(group) == 0 || votes.IsWahlgeschaeftGroup(group) {
+			continue
+		}
+		s, err := ss.Summary(group)
+		if err != nil {
+			log.Printf("⚠️  no summary for %s %s (%s): %v",
+				group[0].Jurisdiction, group[0].Affair.Number, group[0].DateString(), err)
+			continue
+		}
+		if s == nil {
+			continue
+		}
+		for i := range group {
+			group[i].Affair.Summary = s
+		}
+	}
 }
 
 // attachProcesses sets each group's process where the source can say one.
@@ -106,6 +139,7 @@ func attachProcesses(src votes.Source, groups [][]votes.Vote) {
 		p, err := ps.Process(group)
 		var none votes.NoProcess
 		if errors.As(err, &none) {
+			attachBillProcesses(src, group)
 			continue
 		}
 		if err != nil {
@@ -113,18 +147,57 @@ func attachProcesses(src votes.Source, groups [][]votes.Vote) {
 				group[0].Jurisdiction, group[0].Affair.Number, group[0].DateString(), err)
 			continue
 		}
-		if p == nil {
-			continue
-		}
-		if err := p.Validate(); err != nil {
-			log.Printf("⚠️  dropping invalid process for %s %s (%s): %v",
-				group[0].Jurisdiction, group[0].Affair.Number, group[0].DateString(), err)
+		if !attachable(p, group[0]) {
 			continue
 		}
 		for i := range group {
 			group[i].Affair.Process = p
 		}
 	}
+}
+
+// attachBillProcesses gives each vote of a group on several bills its own
+// process, where the group has none it shares and the source can say one per
+// bill (see votes.BillProcessSource). A lone vote has nothing to split.
+func attachBillProcesses(src votes.Source, group []votes.Vote) {
+	bs, ok := src.(votes.BillProcessSource)
+	if !ok || len(group) < 2 {
+		return
+	}
+	ps, err := bs.BillProcesses(group)
+	var none votes.NoProcess
+	if errors.As(err, &none) {
+		return
+	}
+	if err != nil {
+		log.Printf("⚠️  no process per bill for %s %s (%s): %v",
+			group[0].Jurisdiction, group[0].Affair.Number, group[0].DateString(), err)
+		return
+	}
+	if len(ps) != len(group) {
+		log.Printf("⚠️  dropping processes per bill for %s %s (%s): %d for %d votes",
+			group[0].Jurisdiction, group[0].Affair.Number, group[0].DateString(), len(ps), len(group))
+		return
+	}
+	for i, p := range ps {
+		if attachable(p, group[i]) {
+			group[i].Affair.Process = p
+		}
+	}
+}
+
+// attachable reports whether p is a process to attach, logging one that
+// fails votes.Validate.
+func attachable(p *votes.Process, v votes.Vote) bool {
+	if p == nil {
+		return false
+	}
+	if err := p.Validate(); err != nil {
+		log.Printf("⚠️  dropping invalid process for %s %s (%s): %v",
+			v.Jurisdiction, v.Affair.Number, v.DateString(), err)
+		return false
+	}
+	return true
 }
 
 // withoutPostedVotes drops votes the log already has from grouped output.
@@ -370,6 +443,10 @@ func PostToPlatform(
 			// absent from this slice, so it is retried rather than buried.
 			for _, v := range group {
 				voteLog.MarkAsPosted(v.SourceID, post)
+				// How long after the vote its post went out (#201).
+				latency.Log("posted", "body", v.Jurisdiction, "platform", string(voteLog.Platform),
+					"vote", v.SourceID, "business", v.Affair.Number,
+					"voted", v.Date, "lag", latency.Now().Sub(v.Date))
 			}
 
 			// Save vote log after each successful post

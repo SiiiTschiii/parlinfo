@@ -5,7 +5,7 @@ This package implements a Go client for posting images to Instagram using the [I
 ## Packages
 
 - **`igapi.Client`** — Instagram Graph API client for carousel publishing (create containers, publish, poll status, look up the permalink)
-- **`igapi.ImageHoster`** — GitHub Pages image hosting via the GitHub Contents API (upload/cleanup JPEG files on `gh-pages` branch)
+- **`igapi.ImageHoster`** — GitHub Pages image hosting via the GitHub Git Data API (upload/cleanup JPEG files on `gh-pages` branch, one commit per carousel)
 
 ## Setup
 
@@ -258,7 +258,7 @@ Publishing a carousel is a multi-step process:
 
 #### Step 1 — Upload images to GitHub Pages
 
-Images are committed to the `gh-pages` branch under `ig-images/` using the GitHub Contents API. After a short delay for GitHub Pages deployment, the images become publicly accessible.
+Images are committed to the `gh-pages` branch under `ig-images/` using the GitHub Git Data API: one blob per image, then a single tree and commit for the whole carousel, and a non-forced update of the branch. Every channel's bot and the site deploy commit to that branch side by side; when another writer moves it first, GitHub refuses the update as not a fast-forward, and the commit is rebuilt on the new head and tried again (the blobs are not re-sent). A carousel is therefore either hosted whole or not at all. After a short delay for GitHub Pages deployment, the images become publicly accessible.
 
 #### Step 2 — Create carousel item containers
 
@@ -317,7 +317,7 @@ Possible values: `EXPIRED`, `ERROR`, `FINISHED`, `IN_PROGRESS`, `PUBLISHED`
 
 #### Step 6 — Clean up hosted images
 
-After successful publishing, the hosted images are removed from the `gh-pages` branch.
+After successful publishing, the hosted images are removed from the `gh-pages` branch, again in one commit.
 
 ### Mentions and first comments
 

@@ -41,6 +41,20 @@ var bodyAccents = map[string]color.RGBA{
 	"nationalrat":    {0xDC, 0x00, 0x18, 0xFF},
 	"nationalrat-fr": {0xDC, 0x00, 0x18, 0xFF},
 	"nationalrat-it": {0xDC, 0x00, 0x18, 0xFF},
+	// The Ständerat posts to the Nationalrat's accounts, so its band is the
+	// same red turned inside out: white, lettered in red (bandLabels). The two
+	// chambers read as one family and are still told apart at a glance.
+	"staenderat":    {0xFF, 0xFF, 0xFF, 0xFF},
+	"staenderat-fr": {0xFF, 0xFF, 0xFF, 0xFF},
+	"staenderat-it": {0xFF, 0xFF, 0xFF, 0xFF},
+}
+
+// bandLabels is the label colour of a band that is not lettered in white,
+// keyed like bodyAccents.
+var bandLabels = map[string]color.RGBA{
+	"staenderat":    {0xDC, 0x00, 0x18, 0xFF},
+	"staenderat-fr": {0xDC, 0x00, 0x18, 0xFF},
+	"staenderat-it": {0xDC, 0x00, 0x18, 0xFF},
 }
 
 // fallbackAccent is the band colour for a body with no assigned colour.
@@ -52,6 +66,14 @@ func bandAccent(jurisdiction string) color.RGBA {
 		return c
 	}
 	return fallbackAccent
+}
+
+// bandLabel returns the colour a jurisdiction's band is lettered in.
+func bandLabel(jurisdiction string) color.RGBA {
+	if c, ok := bandLabels[jurisdiction]; ok {
+		return c
+	}
+	return color.RGBA{0xFF, 0xFF, 0xFF, 0xFF}
 }
 
 // bandInset is the vertical space the band takes on this card, and so the Y the
@@ -80,7 +102,7 @@ func drawBodyBand(img *image.RGBA, face font.Face, v votes.Vote) {
 	m := face.Metrics()
 	baseline := (bandHeight-m.Ascent.Ceil()-m.Descent.Ceil())/2 + m.Ascent.Ceil()
 	x := (imgWidth - measureTracked(face, label, bandTracking)) / 2
-	drawTrackedText(img, face, x, baseline, label, bandTracking, color.White)
+	drawTrackedText(img, face, x, baseline, label, bandTracking, bandLabel(v.Jurisdiction))
 }
 
 // measureTracked returns the width of s drawn with extra spacing between

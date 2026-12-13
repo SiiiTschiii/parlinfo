@@ -48,6 +48,7 @@ type Words struct {
 	LinkVote       string
 	ThreadHint     string
 	CaptionCut     string // Instagram, when the caption had to drop votes
+	CarouselCut    string // fmt verbs: Instagram's image cap, images shown and made
 	CardOverview   string // fmt verb: how many votes the card lists
 	OverviewMore   string // fmt verb: how many rows the card dropped
 	NextStep       string // opens the line on what happens to a business next
@@ -56,6 +57,16 @@ type Words struct {
 	StepDone       string // alt text: a step taken before this vote
 	StepThisVote   string // alt text: the step this vote took
 	StepOpen       string // alt text: the step still to come
+
+	// The summary card: what a business asks for or changes (votes.Summary).
+	AsksMotion     string // heading, a motion
+	AsksPostulate  string // heading, a postulate
+	AsksInitiative string // heading, a parliamentary initiative
+	AsksCanton     string // heading, a Standesinitiative
+	About          string // heading, a bill: what it is about
+	SubmittedText  string // source line: the text a business was filed with, as parlament.ch names it
+	FullText       string // footer: where the whole text is
+	VoteOfTotal    string // fmt verbs: a result card's place among the group's votes
 }
 
 // german is the reference: it is what every post said before there were other
@@ -105,6 +116,7 @@ var (
 		LinkVote:       "Abstimmung",
 		ThreadHint:     "Details im Thread",
 		CaptionCut:     "Gekürzt – weitere Teilabstimmungen im Link.",
+		CarouselCut:    "Unvollständig – Instagram zeigt höchstens %d Bilder, hier %d von %d; alle Abstimmungen im Link.",
 		CardOverview:   "%d Abstimmungen",
 		OverviewMore:   "… und %d weitere Abstimmungen",
 		NextStep:       "Nächster Schritt:",
@@ -113,6 +125,14 @@ var (
 		StepDone:       "Erledigt",
 		StepThisVote:   "Diese Abstimmung",
 		StepOpen:       "Noch offen",
+		AsksMotion:     "Was verlangt die Motion?",
+		AsksPostulate:  "Was verlangt das Postulat?",
+		AsksInitiative: "Was verlangt die Initiative?",
+		AsksCanton:     "Was verlangt der Kanton?",
+		About:          "Worum geht es?",
+		SubmittedText:  "Eingereichter Text",
+		FullText:       "Ganzer Text auf parlament.ch",
+		VoteOfTotal:    "Abstimmung %d von %d",
 	}
 	french = Words{
 		Accepted:       "Accepté",
@@ -153,6 +173,7 @@ var (
 		LinkVote:       "Vote",
 		ThreadHint:     "Détails dans le fil",
 		CaptionCut:     "Abrégé – autres votes dans le lien.",
+		CarouselCut:    "Incomplet – Instagram affiche au plus %d images, ici %d sur %d ; tous les votes dans le lien.",
 		CardOverview:   "%d votes",
 		OverviewMore:   "… et %d autres votes",
 		NextStep:       "Prochaine étape :",
@@ -161,6 +182,14 @@ var (
 		StepDone:       "Fait",
 		StepThisVote:   "Ce vote",
 		StepOpen:       "À venir",
+		AsksMotion:     "Que demande la motion ?",
+		AsksPostulate:  "Que demande le postulat ?",
+		AsksInitiative: "Que demande l’initiative ?",
+		AsksCanton:     "Que demande le canton ?",
+		About:          "De quoi s’agit-il ?",
+		SubmittedText:  "Texte déposé",
+		FullText:       "Texte intégral sur parlament.ch",
+		VoteOfTotal:    "Vote %d sur %d",
 	}
 	italian = Words{
 		Accepted:       "Accettato",
@@ -200,7 +229,8 @@ var (
 		LinkBulletin:   "Bollettino",
 		LinkVote:       "Votazione",
 		ThreadHint:     "Dettagli nel thread",
-		CaptionCut:     "Abbreviato – altre votazioni nel link.", //nolint:misspell // Italian
+		CaptionCut:     "Abbreviato – altre votazioni nel link.",                                                           //nolint:misspell // Italian
+		CarouselCut:    "Incompleto – Instagram mostra al massimo %d immagini, qui %d su %d; tutte le votazioni nel link.", //nolint:misspell // Italian
 		CardOverview:   "%d votazioni",
 		OverviewMore:   "… e altre %d votazioni",
 		NextStep:       "Prossima tappa:",
@@ -209,6 +239,14 @@ var (
 		StepDone:       "Svolto",
 		StepThisVote:   "Questa votazione",
 		StepOpen:       "Da svolgere",
+		AsksMotion:     "Cosa chiede la mozione?",
+		AsksPostulate:  "Cosa chiede il postulato?",
+		AsksInitiative: "Cosa chiede l’iniziativa?",
+		AsksCanton:     "Cosa chiede il Cantone?",
+		About:          "Di cosa si tratta?",
+		SubmittedText:  "Testo depositato",
+		FullText:       "Testo integrale su parlament.ch",
+		VoteOfTotal:    "Votazione %d di %d",
 	}
 )
 

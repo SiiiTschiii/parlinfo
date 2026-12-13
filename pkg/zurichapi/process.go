@@ -184,7 +184,7 @@ func processFor(v votes.Vote, g processGeschaeft) (*votes.Process, string) {
 		}
 		steps = votes.TrimHistory(steps, votes.MaxProcessSteps-2)
 		steps = append(steps,
-			votes.ProcessStep{Label: "Gemeinderat", Detail: detail, State: votes.StepCurrent},
+			votes.ProcessStep{Label: "Gemeinderat", Detail: detail, State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
 			votes.ProcessStep{Label: "Stadtrat, Weisung", Detail: "Frist 24 Monate", State: votes.StepNext})
 		return &votes.Process{Steps: steps, Next: "Stadtrat, Weisung, Frist 24 Monate", Kind: g.Art, About: typeAbout[g.Art]}, ""
 	}

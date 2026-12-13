@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/siiitschiii/parlinfo/pkg/voteposting"
+	"github.com/siiitschiii/parlinfo/pkg/voteposting/voteformat"
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
 
@@ -48,6 +49,31 @@ func newTestClient(t *testing.T) (*Client, *[]string) {
 		switch r.URL.Path {
 		case "/Vote":
 			name = "votes.json"
+			switch f := r.URL.Query().Get("$filter"); {
+			case strings.Contains(f, "BusinessNumber eq 1 "):
+				// The day's Ordnungsanträge on 00.000: Marti's, to repeat
+				// a vote on 25.059, adopted (see /Voting/$count).
+				_, _ = w.Write([]byte(`{"d":{"results":[{"ID":38738,"Subject":"Motion d'ordre Marti Samira (répéter le vote sur l'objet 25. 059)","VoteEnd":"/Date(1790933598040)/"}]}}`))
+				return
+			case strings.Contains(f, "VoteEnd ge datetime") && strings.Contains(r.URL.Query().Get("$select"), "BillNumber"):
+				// The day's votes on a business, read back as context for a
+				// repetition: the recorded listing, as above.
+			case strings.Contains(f, "VoteEnd ge datetime"):
+				// None filed on the business itself.
+				_, _ = w.Write([]byte(`{"d":{"results":[]}}`))
+				return
+			}
+		case "/Voting/$count":
+			// Marti's Ordnungsantrag, 38738, carried 196:0.
+			n := "0"
+			if f := r.URL.Query().Get("$filter"); strings.Contains(f, "IdVote eq 38738 ") {
+				n = "0"
+				if strings.Contains(f, "Decision eq 1") {
+					n = "196"
+				}
+			}
+			_, _ = w.Write([]byte(n))
+			return
 		case "/Vote/$count":
 			// Only the Pelzinitiative's business has a second bill. Asked for
 			// all its votes, it has 31; 26.033 has only the one fetched.
@@ -272,12 +298,14 @@ func TestGroupByAffair_LabelsBillsAndUnusualMeanings(t *testing.T) {
 	want := map[string]string{
 		// Each vote names its own bill. The first adopts the recommendation
 		// to reject the initiative, so its Ja is spelled out.
-		"38953": "Vote final: Bundesbeschluss über die Volksinitiative «Ja zum Importverbot für tierquälerisch erzeugte Pelzprodukte (Pelz-Initiative)» (Ja: Adopter le projet (recommandation de rejeter l'initiative))", //nolint:misspell // French, as the service serves it
-		"38954": "Vote final: Tierschutzgesetz (TSchG)",
-		// The service gives this one no bill.
-		"38971": "Vote final",
+		"38953": "Schlussabstimmung: Bundesbeschluss über die Volksinitiative «Ja zum Importverbot für tierquälerisch erzeugte Pelzprodukte (Pelz-Initiative)» (Ja: Adopter le projet (recommandation de rejeter l'initiative))", //nolint:misspell // French, as the service serves it
+		"38954": "Schlussabstimmung: Tierschutzgesetz (TSchG)",
+		// The service gives this one no bill. It is the decree's vote,
+		// repeated after Marti's Ordnungsantrag on 00.000, and takes the
+		// decree's bill from it.
+		"38971": "Schlussabstimmung: Bundesbeschluss über die Volksinitiative «Ja zum Importverbot für tierquälerisch erzeugte Pelzprodukte (Pelz-Initiative)» (Wiederholung)",
 		// A single-bill business does not repeat its title as a bill.
-		"38963": "Vote final",
+		"38963": "Schlussabstimmung",
 	}
 	for id, w := range want {
 		if subtitles[id] != w {
@@ -333,7 +361,7 @@ func TestGroupByAffair_LabelDoesNotDependOnSiblings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := groups[0][0].Subtitle; got != "Vote final: Tierschutzgesetz (TSchG)" {
+	if got := groups[0][0].Subtitle; got != "Schlussabstimmung: Tierschutzgesetz (TSchG)" {
 		t.Errorf("lone subtitle = %q, want the bill named", got)
 	}
 }
@@ -362,7 +390,7 @@ func TestLabel_UncountableBillsAreNamed(t *testing.T) {
 	c.labels["1"] = voteLabel{bill: "Tierschutzgesetz (TSchG)"}
 	group := []votes.Vote{{SourceID: "1", Subtitle: "Vote final", Affair: votes.Affair{ID: "20250059", Title: "Pelzinitiative"}}}
 	c.label(group)
-	if got := group[0].Subtitle; got != "Vote final: Tierschutzgesetz (TSchG)" {
+	if got := group[0].Subtitle; got != "Schlussabstimmung: Tierschutzgesetz (TSchG)" {
 		t.Errorf("subtitle = %q", got)
 	}
 }
@@ -372,7 +400,7 @@ func TestLabel_BillRepeatingTheTitleIsLeftOut(t *testing.T) {
 	c.labels["1"] = voteLabel{bill: "Raumfahrtgesetz", meaningYes: "Adopter le projet"}
 	group := []votes.Vote{{SourceID: "1", Subtitle: "Vote sur l'ensemble", Affair: votes.Affair{Title: "Raumfahrtgesetz"}}}
 	c.label(group)
-	if got := group[0].Subtitle; got != "Vote sur l'ensemble" {
+	if got := group[0].Subtitle; got != "Gesamtabstimmung" {
 		t.Errorf("subtitle = %q", got)
 	}
 }
@@ -505,10 +533,11 @@ func TestFetchRecent_AsksForTheJurisdictionsLanguage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The search for a repeated vote reads the German wording on purpose;
-		// see Client.markRepeats.
+		// The search for a repeated vote, and the count of the Ordnungsantrag
+		// it finds, read the German wording on purpose; see
+		// Client.repeatOrders.
 		f := q.Get("$filter")
-		if strings.Contains(f, "substringof('wiederhol'") {
+		if strings.Contains(f, "VoteEnd ge datetime") || strings.Contains(f, "IdVote eq 38738 ") {
 			continue
 		}
 		if f != "" && !strings.Contains(f, "Language eq 'IT'") {
@@ -565,8 +594,10 @@ func TestSubjectLabel(t *testing.T) {
 		{votes.Italian, "Vote sur l'ensemble", "Votazione sul complesso"},
 		{votes.French, "Gesamtabstimmung", "Vote sur l'ensemble"},
 		{votes.French, "Vote final", "Vote final"},
-		// The German account publishes the subject as served.
-		{votes.German, "Vote final", "Vote final"},
+		// The German feed serves them in French.
+		{votes.German, "Vote final", "Schlussabstimmung"},
+		{votes.German, "Vote sur l’ensemble", "Gesamtabstimmung"},
+		{votes.German, "Gesamtabstimmung", "Gesamtabstimmung"},
 		// A hand-typed variant is printed as served, not half translated.
 		{votes.Italian, "Gesamtabstimmung zur Vorlage 2", "Gesamtabstimmung zur Vorlage 2"},
 	}
@@ -690,6 +721,80 @@ func TestFetchMembers_AsksForItsCouncil(t *testing.T) {
 		filter := firstQueryValue(t, (*requests)[len(*requests)-1], "$filter")
 		if !strings.HasSuffix(filter, tc.want) {
 			t.Errorf("council %d: filter = %q, want it to end in %q", tc.council, filter, tc.want)
+		}
+	}
+}
+
+// A repetition recorded without a bill, posted in a later run than the vote
+// it repeated, is still recognised: its group holds it alone, and the day's
+// earlier votes are read back to pair it, without being posted again.
+func TestGroupByAffair_RepetitionAfterItsOriginalWasPosted(t *testing.T) {
+	c, _ := newTestClient(t)
+	vs, err := c.FetchRecent(10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var alone []votes.Vote
+	for _, v := range vs {
+		if v.SourceID == "38971" {
+			alone = append(alone, v)
+		}
+	}
+	groups, err := c.GroupByAffair(alone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(groups) != 1 || len(groups[0]) != 1 {
+		t.Fatalf("groups = %v, want the repetition alone", groups)
+	}
+	want := "Schlussabstimmung: Bundesbeschluss über die Volksinitiative «Ja zum Importverbot für tierquälerisch erzeugte Pelzprodukte (Pelz-Initiative)» (Wiederholung)"
+	if got := groups[0][0].Subtitle; got != want {
+		t.Errorf("subtitle = %q, want %q", got, want)
+	}
+}
+
+// Vote 39162, the Gesamtabstimmung on the Voranschlag 2027 (26.041), put the
+// majority's rejection of the draft to Ja, and Ja won 113 to 65. The card
+// printed ✅ beside "Ja: Antrag der Mehrheit (Ablehnung der Vorlage)": its
+// verdict must say the bill failed, while Decision still says Ja carried.
+func TestLabel_JaRejectingTheBill(t *testing.T) {
+	c := New(testJurisdiction)
+	c.labels["39162"] = voteLabel{
+		meaningYes: "Antrag der Mehrheit (Ablehnung der Vorlage)",
+		meaningNo:  "Antrag der Minderheit Kaufmann (Annahme der Vorlage)",
+	}
+	c.labels["22541"] = voteLabel{
+		meaningYes: "Proposta della maggioranza = respingere il progetto",
+		meaningNo:  "Proposta della minoranza Bregy = accogliere il progetto",
+	}
+	c.labels["1"] = voteLabel{meaningYes: "Annahme der Vorlage (Empfehlung auf Ablehnung der Volksinitiative)", meaningNo: "Ablehnung der Vorlage"}
+	c.labels["2"] = voteLabel{meaningYes: "Proposition de la majorité", meaningNo: "Proposition de la minorité"}
+	c.labels["3"] = voteLabel{meaningYes: "Antrag der Mehrheit (Ablehnung der Vorlage)"}
+	group := []votes.Vote{
+		{SourceID: "39162", Subtitle: "Gesamtabstimmung", Decision: "angenommen", Affair: votes.Affair{Title: "Voranschlag 2027"}},
+		{SourceID: "22541", Subtitle: "Votazione sul complesso", Decision: "abgelehnt"},
+		{SourceID: "1", Subtitle: "Schlussabstimmung", Decision: "angenommen"},
+		{SourceID: "2", Subtitle: "Vote sur l'ensemble", Decision: "angenommen"},
+		{SourceID: "3", Subtitle: "Gesamtabstimmung", Decision: "angenommen"},
+	}
+	c.label(group)
+
+	g := group[0]
+	if g.Outcome != outcomeFailed || g.Decision != "angenommen" {
+		t.Errorf("39162: Outcome %q, Decision %q", g.Outcome, g.Decision)
+	}
+	if got := voteformat.GetVoteResultEmoji(voteformat.Verdict(g)); got != "❌" {
+		t.Errorf("39162: mark %s, want ❌", got)
+	}
+	if g.Subtitle != "Gesamtabstimmung (Ja: Antrag der Mehrheit (Ablehnung der Vorlage))" {
+		t.Errorf("39162: subtitle %q", g.Subtitle)
+	}
+	if group[1].Outcome != outcomeAdopted {
+		t.Errorf("Nein to rejecting: Outcome %q, want %q", group[1].Outcome, outcomeAdopted)
+	}
+	for _, v := range group[2:] {
+		if v.Outcome != "" {
+			t.Errorf("%s: Outcome %q, want none", v.SourceID, v.Outcome)
 		}
 	}
 }

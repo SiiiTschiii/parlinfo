@@ -240,8 +240,14 @@ type Affair struct {
 
 	// Process is where the business stands as of this vote, and what comes
 	// next. Nil when the source adapter cannot say, which posts as if the
-	// feature did not exist. Read it through GroupProcess, never directly.
+	// feature did not exist. Read it through GroupProcess or VoteProcess, never
+	// directly.
 	Process *Process
+
+	// Summary is what the business asks for or changes, quoted from the
+	// source. Nil when the source has no such text, which posts without the
+	// card that shows it. Read it through GroupSummary.
+	Summary *Summary
 }
 
 // Author is a member who signed a business matter into the chamber: the

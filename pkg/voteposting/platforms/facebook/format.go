@@ -93,7 +93,8 @@ func FormatPost(group []votes.Vote) (*FacebookContent, error) {
 
 	default:
 		// The title card comes first, then the status card where there is one,
-		// then one card per vote, in order. Votes the cap left without a card
+		// then one card per vote, in order, each followed by its bill's status
+		// card where the bills stand apart. Votes the cap left without a card
 		// have nowhere to caption, so their text goes in the post rather than
 		// being lost.
 		var uncovered strings.Builder
@@ -101,6 +102,11 @@ func FormatPost(group []votes.Vote) (*FacebookContent, error) {
 			block := voteBlock(group, i)
 			if card := imagegen.ResultCardIndex(group, i); card < len(images) {
 				captions[card] = block
+				// A bill's own status card says its next step, which the
+				// post, about the business as a whole, cannot.
+				if imagegen.HasVoteStatusCard(group, i) && card+1 < len(images) {
+					captions[card+1] = voteformat.NextStepLine(group[i : i+1])
+				}
 				continue
 			}
 			uncovered.WriteString("\n\n" + block)

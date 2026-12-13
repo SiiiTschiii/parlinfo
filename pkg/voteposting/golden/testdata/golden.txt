@@ -1560,14 +1560,10 @@ FDP 18/2/0/2
 GLP 20/0/0/2
 Grüne 15/0/3/1
 Die Mitte 10/5/0/1
-SVP 0/7/0/1
-AL 0/3/0/1
-
-✅ Angenommen: Ziffer J
-📊 89 Ja | 21 Nein | 5 Enthaltung | 10 Abwesend
-
-🏛️ Frakti…
+SVP …
 ℹ️ Gekürzt – weitere Teilabstimmungen im Link.
+ℹ️ Unvollständig – Instagram zeigt höchstens 10 Bilder, hier 10 von 11; alle Abstimmungen im Link.
+
 🔗 https://www.gemeinderat-zuerich.ch/sitzungen/sitzung/?gid=sitzung-stress#trakt-stress
 Daten: Open Data Zürich
 
@@ -4564,6 +4560,555 @@ AL 0/8/0/1
 
 🔗 Abstimmung: https://www.gemeinderat-zuerich.ch/abstimmungen/detail.php?aid=objguid-multi-2
 
+################ FIXTURE lsva-1-nationalrat-gesamt ################
+
+---- X (limit 280) ----
+[post 0]
+🗳️  Nationalrat | Abstimmung Nr. 31958 vom 09.03.2026 (21:37)
+
+Geschäft des Bundesrates 25.058 · Gesamtabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+➡️ Nächster Schritt: Vorberatung in der Kommission des Ständerats (KVF-S)
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_31958.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+📊 131 Ja | 60 Nein | 0 Enthaltung | 7 Abwesend
+
+[post 2]
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 63/0/0/2
+SP 0/38/0/3
+Mitte-EVP 31/0/0/0
+FDP 26/0/0/1
+Grüne 0/22/0/1
+GLP 11/0/0/0
+
+---- X (limit 2000) ----
+[post 0]
+🗳️  Nationalrat | Abstimmung Nr. 31958 vom 09.03.2026 (21:37)
+
+Geschäft des Bundesrates 25.058 · Gesamtabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+➡️ Nächster Schritt: Vorberatung in der Kommission des Ständerats (KVF-S)
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_31958.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+📊 131 Ja | 60 Nein | 0 Enthaltung | 7 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 63/0/0/2
+SP 0/38/0/3
+Mitte-EVP 31/0/0/0
+FDP 26/0/0/1
+Grüne 0/22/0/1
+GLP 11/0/0/0
+
+---- Bluesky ----
+[post 0]
+🗳️ Nationalrat | Abstimmung Nr. 31958 vom 09.03.2026 (21:37)
+
+Geschäft des Bundesrates 25.058 · Gesamtabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+➡️ Nächster Schritt: Vorberatung in der Kommission des Ständerats (KVF-S)
+
+[post 2]
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_31958.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+📊 131 Ja | 60 Nein | 0 Enth. | 7 Abw.
+[facet] {Index:{ByteStart:16 ByteEnd:101} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058 DID: Tag:}]}
+[facet] {Index:{ByteStart:118 ByteEnd:183} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_31958.pdf DID: Tag:}]}
+
+[post 3]
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 63/0/0/2
+SP 0/38/0/3
+Mitte-EVP 31/0/0/0
+FDP 26/0/0/1
+Grüne 0/22/0/1
+GLP 11/0/0/0
+
+---- Instagram ----
+[images] 2
+[caption]
+🗳️ Nationalrat | Abstimmung Nr. 31958 vom 09.03.2026 (21:37)
+
+Geschäft des Bundesrates 25.058 · Gesamtabstimmung
+Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+✅ Angenommen
+📊 131 Ja | 60 Nein | 0 Enthaltung | 7 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 63/0/0/2
+SP 0/38/0/3
+Mitte-EVP 31/0/0/0
+FDP 26/0/0/1
+Grüne 0/22/0/1
+GLP 11/0/0/0
+
+➡️ Nächster Schritt: Vorberatung in der Kommission des Ständerats (KVF-S)
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_31958.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+---- Facebook ----
+[images] 2
+[message]
+🗳️ Nationalrat | Abstimmung Nr. 31958 vom 09.03.2026 (21:37)
+
+Geschäft des Bundesrates 25.058 · Gesamtabstimmung
+Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+✅ Angenommen
+📊 131 Ja | 60 Nein | 0 Enthaltung | 7 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 63/0/0/2
+SP 0/38/0/3
+Mitte-EVP 31/0/0/0
+FDP 26/0/0/1
+Grüne 0/22/0/1
+GLP 11/0/0/0
+
+➡️ Nächster Schritt: Vorberatung in der Kommission des Ständerats (KVF-S)
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_31958.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+################ FIXTURE lsva-2-staenderat-gesamt ################
+
+---- X (limit 280) ----
+[post 0]
+🗳️  Ständerat | Abstimmung Nr. 8253 vom 03.06.2026 (10:00)
+
+Geschäft des Bundesrates 25.058 · Gesamtabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+➡️ Nächster Schritt: Differenzbereinigung, zuerst in der Kommission des Nationalrats (KVF-N)
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8253.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+📊 35 Ja | 8 Nein | 0 Enthaltung | 2 Abwesend
+
+[post 2]
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+Mitte-EVP 14/0/0/0
+FDP 10/0/0/2
+SP 0/7/0/0
+SVP 7/0/0/0
+Grüne 2/1/0/0
+Fraktionslos 1/0/0/0
+GLP 1/0/0/0
+
+---- X (limit 2000) ----
+[post 0]
+🗳️  Ständerat | Abstimmung Nr. 8253 vom 03.06.2026 (10:00)
+
+Geschäft des Bundesrates 25.058 · Gesamtabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+➡️ Nächster Schritt: Differenzbereinigung, zuerst in der Kommission des Nationalrats (KVF-N)
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8253.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+📊 35 Ja | 8 Nein | 0 Enthaltung | 2 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+Mitte-EVP 14/0/0/0
+FDP 10/0/0/2
+SP 0/7/0/0
+SVP 7/0/0/0
+Grüne 2/1/0/0
+Fraktionslos 1/0/0/0
+GLP 1/0/0/0
+
+---- Bluesky ----
+[post 0]
+🗳️ Ständerat | Abstimmung Nr. 8253 vom 03.06.2026 (10:00)
+
+Geschäft des Bundesrates 25.058 · Gesamtabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+➡️ Nächster Schritt: Differenzbereinigung, zuerst in der Kommission des Nationalrats (KVF-N)
+
+[post 2]
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8253.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+📊 35 Ja | 8 Nein | 0 Enth. | 2 Abw.
+[facet] {Index:{ByteStart:16 ByteEnd:101} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058 DID: Tag:}]}
+[facet] {Index:{ByteStart:118 ByteEnd:190} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8253.pdf DID: Tag:}]}
+
+[post 3]
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+Mitte-EVP 14/0/0/0
+FDP 10/0/0/2
+SP 0/7/0/0
+SVP 7/0/0/0
+Grüne 2/1/0/0
+Fraktionslos 1/0/0/0
+GLP 1/0/0/0
+
+---- Instagram ----
+[images] 2
+[caption]
+🗳️ Ständerat | Abstimmung Nr. 8253 vom 03.06.2026 (10:00)
+
+Geschäft des Bundesrates 25.058 · Gesamtabstimmung
+Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+✅ Angenommen
+📊 35 Ja | 8 Nein | 0 Enthaltung | 2 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+Mitte-EVP 14/0/0/0
+FDP 10/0/0/2
+SP 0/7/0/0
+SVP 7/0/0/0
+Grüne 2/1/0/0
+Fraktionslos 1/0/0/0
+GLP 1/0/0/0
+
+➡️ Nächster Schritt: Differenzbereinigung, zuerst in der Kommission des Nationalrats (KVF-N)
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8253.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+---- Facebook ----
+[images] 2
+[message]
+🗳️ Ständerat | Abstimmung Nr. 8253 vom 03.06.2026 (10:00)
+
+Geschäft des Bundesrates 25.058 · Gesamtabstimmung
+Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+✅ Angenommen
+📊 35 Ja | 8 Nein | 0 Enthaltung | 2 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+Mitte-EVP 14/0/0/0
+FDP 10/0/0/2
+SP 0/7/0/0
+SVP 7/0/0/0
+Grüne 2/1/0/0
+Fraktionslos 1/0/0/0
+GLP 1/0/0/0
+
+➡️ Nächster Schritt: Differenzbereinigung, zuerst in der Kommission des Nationalrats (KVF-N)
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8253.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+################ FIXTURE lsva-3-staenderat-schluss ################
+
+---- X (limit 280) ----
+[post 0]
+🗳️  Ständerat | Abstimmung Nr. 8618 vom 02.10.2026 (08:21)
+
+Geschäft des Bundesrates 25.058 · Schlussabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+➡️ Nächster Schritt: Schlussabstimmung im Nationalrat
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8618.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+📊 37 Ja | 0 Nein | 8 Enthaltung | 0 Abwesend
+
+[post 2]
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+Mitte-EVP 14/0/0/0
+FDP 12/0/0/0
+SP 1/0/6/0
+SVP 7/0/0/0
+Grüne 1/0/2/0
+Fraktionslos 1/0/0/0
+GLP 1/0/0/0
+
+---- X (limit 2000) ----
+[post 0]
+🗳️  Ständerat | Abstimmung Nr. 8618 vom 02.10.2026 (08:21)
+
+Geschäft des Bundesrates 25.058 · Schlussabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+➡️ Nächster Schritt: Schlussabstimmung im Nationalrat
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8618.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+📊 37 Ja | 0 Nein | 8 Enthaltung | 0 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+Mitte-EVP 14/0/0/0
+FDP 12/0/0/0
+SP 1/0/6/0
+SVP 7/0/0/0
+Grüne 1/0/2/0
+Fraktionslos 1/0/0/0
+GLP 1/0/0/0
+
+---- Bluesky ----
+[post 0]
+🗳️ Ständerat | Abstimmung Nr. 8618 vom 02.10.2026 (08:21)
+
+Geschäft des Bundesrates 25.058 · Schlussabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+➡️ Nächster Schritt: Schlussabstimmung im Nationalrat
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8618.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+[facet] {Index:{ByteStart:76 ByteEnd:161} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058 DID: Tag:}]}
+[facet] {Index:{ByteStart:178 ByteEnd:250} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8618.pdf DID: Tag:}]}
+
+[post 2]
+📊 37 Ja | 0 Nein | 8 Enth. | 0 Abw.
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+Mitte-EVP 14/0/0/0
+FDP 12/0/0/0
+SP 1/0/6/0
+SVP 7/0/0/0
+Grüne 1/0/2/0
+Fraktionslos 1/0/0/0
+GLP 1/0/0/0
+
+---- Instagram ----
+[images] 2
+[caption]
+🗳️ Ständerat | Abstimmung Nr. 8618 vom 02.10.2026 (08:21)
+
+Geschäft des Bundesrates 25.058 · Schlussabstimmung
+Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+✅ Angenommen
+📊 37 Ja | 0 Nein | 8 Enthaltung | 0 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+Mitte-EVP 14/0/0/0
+FDP 12/0/0/0
+SP 1/0/6/0
+SVP 7/0/0/0
+Grüne 1/0/2/0
+Fraktionslos 1/0/0/0
+GLP 1/0/0/0
+
+➡️ Nächster Schritt: Schlussabstimmung im Nationalrat
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8618.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+---- Facebook ----
+[images] 2
+[message]
+🗳️ Ständerat | Abstimmung Nr. 8618 vom 02.10.2026 (08:21)
+
+Geschäft des Bundesrates 25.058 · Schlussabstimmung
+Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+✅ Angenommen
+📊 37 Ja | 0 Nein | 8 Enthaltung | 0 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+Mitte-EVP 14/0/0/0
+FDP 12/0/0/0
+SP 1/0/6/0
+SVP 7/0/0/0
+Grüne 1/0/2/0
+Fraktionslos 1/0/0/0
+GLP 1/0/0/0
+
+➡️ Nächster Schritt: Schlussabstimmung im Nationalrat
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/AbstimmungSR/52/out/Abstimmung_52_8618.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+################ FIXTURE lsva-4-nationalrat-schluss ################
+
+---- X (limit 280) ----
+[post 0]
+🗳️  Nationalrat | Abstimmung Nr. 33214 vom 02.10.2026 (09:28)
+
+Geschäft des Bundesrates 25.058 · Schlussabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+🏁 Stand der Beratungen: Vom Parlament angenommen. Nächster Schritt: Referendumsfrist, 100 Tage ab Veröffentlichung im Bundesblatt
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33214.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+[post 2]
+📊 133 Ja | 24 Nein | 39 Enthaltung | 3 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 66/0/0/0
+SP 0/2/39/0
+Mitte-EVP 30/0/0/1
+FDP 27/0/0/0
+Grüne 0/22/0/1
+GLP 10/0/0/1
+
+---- X (limit 2000) ----
+[post 0]
+🗳️  Nationalrat | Abstimmung Nr. 33214 vom 02.10.2026 (09:28)
+
+Geschäft des Bundesrates 25.058 · Schlussabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+🏁 Stand der Beratungen: Vom Parlament angenommen. Nächster Schritt: Referendumsfrist, 100 Tage ab Veröffentlichung im Bundesblatt
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33214.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+📊 133 Ja | 24 Nein | 39 Enthaltung | 3 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 66/0/0/0
+SP 0/2/39/0
+Mitte-EVP 30/0/0/1
+FDP 27/0/0/0
+Grüne 0/22/0/1
+GLP 10/0/0/1
+
+---- Bluesky ----
+[post 0]
+🗳️ Nationalrat | Abstimmung Nr. 33214 vom 02.10.2026 (09:28)
+
+Geschäft des Bundesrates 25.058 · Schlussabstimmung
+✅ Angenommen: Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+👇 Details im Thread
+
+[post 1]
+🏁 Stand der Beratungen: Vom Parlament angenommen. Nächster Schritt: Referendumsfrist, 100 Tage ab Veröffentlichung im Bundesblatt
+
+[post 2]
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33214.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+📊 133 Ja | 24 Nein | 39 Enth. | 3 Abw.
+[facet] {Index:{ByteStart:16 ByteEnd:101} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058 DID: Tag:}]}
+[facet] {Index:{ByteStart:118 ByteEnd:183} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33214.pdf DID: Tag:}]}
+
+[post 3]
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 66/0/0/0
+SP 0/2/39/0
+Mitte-EVP 30/0/0/1
+FDP 27/0/0/0
+Grüne 0/22/0/1
+GLP 10/0/0/1
+
+---- Instagram ----
+[images] 2
+[caption]
+🗳️ Nationalrat | Abstimmung Nr. 33214 vom 02.10.2026 (09:28)
+
+Geschäft des Bundesrates 25.058 · Schlussabstimmung
+Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+✅ Angenommen
+📊 133 Ja | 24 Nein | 39 Enthaltung | 3 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 66/0/0/0
+SP 0/2/39/0
+Mitte-EVP 30/0/0/1
+FDP 27/0/0/0
+Grüne 0/22/0/1
+GLP 10/0/0/1
+
+🏁 Stand der Beratungen: Vom Parlament angenommen. Nächster Schritt: Referendumsfrist, 100 Tage ab Veröffentlichung im Bundesblatt
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33214.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
+---- Facebook ----
+[images] 2
+[message]
+🗳️ Nationalrat | Abstimmung Nr. 33214 vom 02.10.2026 (09:28)
+
+Geschäft des Bundesrates 25.058 · Schlussabstimmung
+Leistungsabhängige Schwerverkehrsabgabe LSVA. Weiterentwicklung. Teilrevision SVAG
+
+✅ Angenommen
+📊 133 Ja | 24 Nein | 39 Enthaltung | 3 Abwesend
+
+🏛️ Fraktionen (Ja/Nein/Enth/Abw):
+SVP 66/0/0/0
+SP 0/2/39/0
+Mitte-EVP 30/0/0/1
+FDP 27/0/0/0
+Grüne 0/22/0/1
+GLP 10/0/0/1
+
+🏁 Stand der Beratungen: Vom Parlament angenommen. Nächster Schritt: Referendumsfrist, 100 Tage ab Veröffentlichung im Bundesblatt
+
+🔗 Geschäft: https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId=20250058
+📋 Protokoll: https://www.parlament.ch/poly/Abstimmung/52/out/vote_52_33214.pdf
+Daten: Parlamentsdienste der Bundesversammlung, Bern
+
 ################ FIXTURE instagram-long-multi-vote-truncation ################
 
 ---- X (limit 280) ----
@@ -5028,8 +5573,10 @@ AL 0/3/0/1
 [caption]
 🗳️ Gemeinderat ZH | Abstimmung vom 15.06.2025
 
-Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Tra…
+Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr langes Traktandum Sehr la…
 ℹ️ Gekürzt – weitere Teilabstimmungen im Link.
+ℹ️ Unvollständig – Instagram zeigt höchstens 10 Bilder, hier 10 von 11; alle Abstimmungen im Link.
+
 🔗 https://www.gemeinderat-zuerich.ch/sitzungen/sitzung/?gid=sitzung-stress#trakt-stress
 Daten: Open Data Zürich
 

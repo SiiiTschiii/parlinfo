@@ -3,6 +3,7 @@ package parlamentch
 import (
 	"fmt"
 	"log"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -25,8 +26,9 @@ type voteDTO struct {
 	IdLegislativePeriod int64   `json:"IdLegislativePeriod"`
 	IdSession           int64   `json:"IdSession"`
 	// Subject, MeaningYes and MeaningNo are served in French in every
-	// language's feed since the Wintersession 2025. The German posts publish
-	// them as served; see subjectLabels for the others. Subject is null on about a third of votes; none of those
+	// language's feed since the Wintersession 2025. The final and overall
+	// votes' Subjects are renamed into the post's language (subjectLabels);
+	// the German posts publish the meanings as served. Subject is null on about a third of votes; none of those
 	// is a final or overall vote.
 	Subject    *string `json:"Subject"`
 	MeaningYes *string `json:"MeaningYes"`
@@ -74,7 +76,17 @@ func (c *Client) FetchRecent(limit int) ([]votes.Vote, error) {
 
 	out := make([]votes.Vote, 0, len(rows))
 	for _, r := range rows {
-		v := c.toVote(r)
+		out = append(out, c.remember(r))
+	}
+	return out, nil
+}
+
+// remember is the vote a listing row describes, with what the row says
+// beyond it kept as its label (see voteLabel). A label already kept, which
+// markRepeats may have added to, is not overwritten.
+func (c *Client) remember(r voteDTO) votes.Vote {
+	v := c.toVote(r)
+	if _, ok := c.labels[v.SourceID]; !ok {
 		c.labels[v.SourceID] = voteLabel{
 			bill:       strings.TrimSpace(deref(r.BillTitle)),
 			billNumber: r.BillNumber,
@@ -82,9 +94,8 @@ func (c *Client) FetchRecent(limit int) ([]votes.Vote, error) {
 			meaningYes: strings.TrimSpace(deref(r.MeaningYes)),
 			meaningNo:  strings.TrimSpace(deref(r.MeaningNo)),
 		}
-		out = append(out, v)
 	}
-	return out, nil
+	return v
 }
 
 // voteFilter builds the $filter for FetchRecent.
@@ -173,6 +184,41 @@ var plainMeanings = map[string]bool{
 	"annahme des entwurfs": true,
 }
 
+var (
+	// What a meaning says about the bill itself, in the three languages the
+	// field has been served in. Only the bill's own noun counts: "Empfehlung
+	// auf Ablehnung der Volksinitiative" is a bill adopted, not one rejected.
+	reRejectsBill = regexp.MustCompile(`ablehnung (?:der vorlage|des entwurfs)|rejeter le projet|respingere il progetto`)
+	reAdoptsBill  = regexp.MustCompile(`annahme (?:der vorlage|des entwurfs)|zustimmung zur vorlage|adopter le projet|approuver le projet|accogliere il progetto|accettare il progetto`)
+)
+
+// billOutcome returns what a vote on a bill did to it where its Ja stood for
+// rejecting the bill, or "" for every other vote, nearly all of which put the
+// bill itself to Ja.
+//
+// On 26.041, the Voranschlag 2027, the majority proposed to reject the draft
+// in the Gesamtabstimmung: Ja won 113 to 65, the budget failed, and the card
+// put ✅ beside it. Of the 4,172 Gesamt- and Schlussabstimmungen the service
+// held in December 2026, six were put that way — "Antrag der Mehrheit
+// (Ablehnung der Vorlage)" five times, "Proposta della maggioranza =
+// respingere il progetto" once — and each put the minority's adoption to
+// Nein. Both sides must be read, as in outcomeOf: a bare "Proposition de la
+// majorité" says nothing, and its vote keeps the Ja result.
+func billOutcome(meaningYes, meaningNo, decision string) string {
+	yes, no := strings.ToLower(meaningYes), strings.ToLower(meaningNo)
+	if !reRejectsBill.MatchString(yes) || reAdoptsBill.MatchString(yes) ||
+		!reAdoptsBill.MatchString(no) || reRejectsBill.MatchString(no) {
+		return ""
+	}
+	switch decision {
+	case outcomeAdopted:
+		return outcomeFailed
+	case outcomeFailed:
+		return outcomeAdopted
+	}
+	return ""
+}
+
 // label sets each vote's Subtitle to its Subject plus whatever a reader needs
 // to tell it apart and to read its Ja correctly.
 //
@@ -235,6 +281,9 @@ func (c *Client) label(group []votes.Vote) {
 		if l.meaningYes != "" && !plainMeanings[strings.ToLower(l.meaningYes)] {
 			sub += " (" + yesLabels[c.language()] + ": " + l.meaningYes + ")"
 		}
+		// The meaning in brackets says what Ja stood for; the verdict says
+		// what became of the bill, so the two agree at a glance.
+		group[i].Outcome = billOutcome(l.meaningYes, l.meaningNo, group[i].Decision)
 		group[i].Subtitle = strings.TrimSpace(sub)
 		// Selected by its Subject, so it is one of the few votes of its
 		// business that are posted, and the post says how many are not.

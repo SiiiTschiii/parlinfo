@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/siiitschiii/parlinfo/pkg/latency"
 	"github.com/siiitschiii/parlinfo/pkg/votelog"
 	"github.com/siiitschiii/parlinfo/pkg/voteposting/platforms"
 	"github.com/siiitschiii/parlinfo/pkg/voteposting/testfixtures"
@@ -948,5 +950,33 @@ func TestValidateVoteEmptyNormalVoteIsRoutine(t *testing.T) {
 	absentOnly.Absent = &five
 	if err := validateVote(absentOnly); !errors.Is(err, ErrUnsupportedVoteType) {
 		t.Errorf("absent-only: validateVote() = %v, want ErrUnsupportedVoteType", err)
+	}
+}
+
+// Every vote that goes out writes a latency line with its time and how long
+// after it the post went out (#201); a dry run writes none.
+func TestPostToPlatform_WritesALatencyLinePerPostedVote(t *testing.T) {
+	defer setupTempDir(t)()
+	var out strings.Builder
+	latency.Out = &out
+	latency.Now = func() time.Time { return time.Date(2025, 11, 19, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { latency.Out, latency.Now = os.Stdout, time.Now })
+
+	v := createVote("vote1", "2025/369", "2025-11-19")
+	v.Date = time.Date(2025, 11, 19, 10, 30, 0, 0, time.UTC)
+	groups := [][]votes.Vote{{v}}
+	if _, err := PostToPlatform(groups, &MockPlatform{maxPosts: 10}, SingleLog(testJurisdiction, votelog.NewEmpty(testJurisdiction, votelog.PlatformX)), true); err != nil {
+		t.Fatal(err)
+	}
+	if out.Len() != 0 {
+		t.Errorf("dry run wrote %q", out.String())
+	}
+	if _, err := PostToPlatform(groups, &MockPlatform{maxPosts: 10}, SingleLog(testJurisdiction, votelog.NewEmpty(testJurisdiction, votelog.PlatformX)), false); err != nil {
+		t.Fatal(err)
+	}
+	want := "latency event=posted body=" + v.Jurisdiction + " platform=x vote=vote1 business=" + v.Affair.Number +
+		" voted=2025-11-19T10:30:00Z lag=90m seen=2025-11-19T12:00:00Z\n"
+	if out.String() != want {
+		t.Errorf("wrote %q, want %q", out.String(), want)
 	}
 }

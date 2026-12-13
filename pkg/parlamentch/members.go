@@ -26,8 +26,7 @@ const (
 // jurisdiction can be wired in one expression.
 //
 // It changes FetchMembers and SittingNames only. The vote feed serves the
-// Nationalrat alone — the Ständerat's votes are not in the service — so a
-// Ständerat client has a roster and nothing to post.
+// Nationalrat alone; the Ständerat's votes are posted by Staenderat.
 func (c *Client) WithCouncil(council int) *Client {
 	c.council = council
 	return c

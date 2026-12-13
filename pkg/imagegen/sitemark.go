@@ -1,6 +1,7 @@
 package imagegen
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 
@@ -37,4 +38,20 @@ func drawSiteMark(img *image.RGBA, face font.Face, bg color.RGBA) {
 	baseline := imgHeight - padding + (padding-ascent-descent)/2 + ascent
 	x := (imgWidth - measureTracked(face, siteMark, siteMarkTracking)) / 2
 	drawTrackedText(img, face, x, baseline, siteMark, siteMarkTracking, blend(bg, siteMarkAlpha))
+}
+
+// drawPageNumber prints the card's place in the carousel, "2/3", at the right
+// end of the bottom margin, on the site mark's baseline and in its style: a
+// reader swiping through knows how much is left, and the two marks read as
+// one quiet line along the edge. A carousel of one card prints nothing.
+func drawPageNumber(img *image.RGBA, face font.Face, page, pages int, bg color.RGBA) {
+	if img == nil || pages < 2 || page < 1 || page > pages {
+		return
+	}
+	m := face.Metrics()
+	ascent, descent := m.Ascent.Ceil(), m.Descent.Ceil()
+	baseline := imgHeight - padding + (padding-ascent-descent)/2 + ascent
+	label := fmt.Sprintf("%d/%d", page, pages)
+	x := imgWidth - padding - measureTracked(face, label, siteMarkTracking)
+	drawTrackedText(img, face, x, baseline, label, siteMarkTracking, blend(bg, siteMarkAlpha))
 }

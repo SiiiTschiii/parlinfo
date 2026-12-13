@@ -1,0 +1,328 @@
+{
+ "d": {
+  "results": [
+   {
+    "FirstName": "Pierre-Yves",
+    "LastName": "Maillard",
+    "CantonAbbreviation": "VD",
+    "ParlGroupAbbreviation": "S",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Maya",
+    "LastName": "Graf",
+    "CantonAbbreviation": "BL",
+    "ParlGroupAbbreviation": "G",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Hannes",
+    "LastName": "Germann",
+    "CantonAbbreviation": "SH",
+    "ParlGroupAbbreviation": "V",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Brigitte",
+    "LastName": "Häberli-Koller",
+    "CantonAbbreviation": "TG",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Carlo",
+    "LastName": "Sommaruga",
+    "CantonAbbreviation": "GE",
+    "ParlGroupAbbreviation": "S",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Pirmin",
+    "LastName": "Schwander",
+    "CantonAbbreviation": "SZ",
+    "ParlGroupAbbreviation": "V",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Pirmin",
+    "LastName": "Bischof",
+    "CantonAbbreviation": "SO",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Daniel",
+    "LastName": "Jositsch",
+    "CantonAbbreviation": "ZH",
+    "ParlGroupAbbreviation": "FRAKTIONSLOS",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Tiana Angelina",
+    "LastName": "Moser",
+    "CantonAbbreviation": "ZH",
+    "ParlGroupAbbreviation": "GL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Stefan",
+    "LastName": "Engler",
+    "CantonAbbreviation": "GR",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Daniel",
+    "LastName": "Fässler",
+    "CantonAbbreviation": "AI",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Fabio",
+    "LastName": "Regazzi",
+    "CantonAbbreviation": "TI",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Andrea",
+    "LastName": "Caroni",
+    "CantonAbbreviation": "AR",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Martin",
+    "LastName": "Schmid",
+    "CantonAbbreviation": "GR",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Petra",
+    "LastName": "Gössi",
+    "CantonAbbreviation": "SZ",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Josef",
+    "LastName": "Dittli",
+    "CantonAbbreviation": "UR",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Hans",
+    "LastName": "Wicki",
+    "CantonAbbreviation": "NW",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Peter",
+    "LastName": "Hegglin",
+    "CantonAbbreviation": "ZG",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Marco",
+    "LastName": "Chiesa",
+    "CantonAbbreviation": "TI",
+    "ParlGroupAbbreviation": "V",
+    "DateLeaving": "/Date(1796774400000)/"
+   },
+   {
+    "FirstName": "Werner",
+    "LastName": "Salzmann",
+    "CantonAbbreviation": "BE",
+    "ParlGroupAbbreviation": "V",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Andrea",
+    "LastName": "Gmür-Schönenberger",
+    "CantonAbbreviation": "LU",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Thierry",
+    "LastName": "Burkart",
+    "CantonAbbreviation": "AG",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Beat",
+    "LastName": "Rieder",
+    "CantonAbbreviation": "VS",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Erich",
+    "LastName": "Ettlin",
+    "CantonAbbreviation": "OW",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Damian",
+    "LastName": "Müller",
+    "CantonAbbreviation": "LU",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Flavia",
+    "LastName": "Wasserfallen",
+    "CantonAbbreviation": "BE",
+    "ParlGroupAbbreviation": "S",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Benedikt",
+    "LastName": "Würth",
+    "CantonAbbreviation": "SG",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Eva",
+    "LastName": "Herzog",
+    "CantonAbbreviation": "BS",
+    "ParlGroupAbbreviation": "S",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Charles",
+    "LastName": "Juillard",
+    "CantonAbbreviation": "JU",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Jakob",
+    "LastName": "Stark",
+    "CantonAbbreviation": "TG",
+    "ParlGroupAbbreviation": "V",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Heidi",
+    "LastName": "Z'graggen",
+    "CantonAbbreviation": "UR",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Mathias",
+    "LastName": "Zopfi",
+    "CantonAbbreviation": "GL",
+    "ParlGroupAbbreviation": "G",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Marianne",
+    "LastName": "Binder-Keller",
+    "CantonAbbreviation": "AG",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Fabien",
+    "LastName": "Fivaz",
+    "CantonAbbreviation": "NE",
+    "ParlGroupAbbreviation": "G",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Esther",
+    "LastName": "Friedli",
+    "CantonAbbreviation": "SG",
+    "ParlGroupAbbreviation": "V",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Baptiste",
+    "LastName": "Hurni",
+    "CantonAbbreviation": "NE",
+    "ParlGroupAbbreviation": "S",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Franziska",
+    "LastName": "Roth",
+    "CantonAbbreviation": "SO",
+    "ParlGroupAbbreviation": "S",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Marianne",
+    "LastName": "Maret",
+    "CantonAbbreviation": "VS",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Johanna",
+    "LastName": "Gapany",
+    "CantonAbbreviation": "FR",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Matthias",
+    "LastName": "Michel",
+    "CantonAbbreviation": "ZG",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Isabelle",
+    "LastName": "Chassot",
+    "CantonAbbreviation": "FR",
+    "ParlGroupAbbreviation": "M-E",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Mathilde",
+    "LastName": "Crevoisier Crelier",
+    "CantonAbbreviation": "JU",
+    "ParlGroupAbbreviation": "S",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Benjamin",
+    "LastName": "Mühlemann",
+    "CantonAbbreviation": "GL",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Pascal",
+    "LastName": "Broulis",
+    "CantonAbbreviation": "VD",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Mauro",
+    "LastName": "Poggia",
+    "CantonAbbreviation": "GE",
+    "ParlGroupAbbreviation": "V",
+    "DateLeaving": null
+   },
+   {
+    "FirstName": "Severin",
+    "LastName": "Brüngger",
+    "CantonAbbreviation": "SH",
+    "ParlGroupAbbreviation": "RL",
+    "DateLeaving": null
+   }
+  ]
+ }
+}

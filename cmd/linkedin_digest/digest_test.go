@@ -15,6 +15,7 @@ import (
 	"github.com/siiitschiii/parlinfo/pkg/imagegen"
 	"github.com/siiitschiii/parlinfo/pkg/votelog"
 	"github.com/siiitschiii/parlinfo/pkg/voteposting/testfixtures"
+	"github.com/siiitschiii/parlinfo/pkg/voteposting/voteformat"
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
 
@@ -199,13 +200,68 @@ func TestRenderPostsEachSittingOnItsOwn(t *testing.T) {
 
 	got, _ := render(sections, nil, options{})
 
-	// Each post numbers from 1 and has its own first comment.
-	want := "══════ Beitrag 1 von 2 ══════\n\n━━━ Post ━━━\n🗳️ Gemeinderat Stadt Zürich | Sitzung vom 15.06.2025\n\n1. ✅ Angenommen" +
-		"(.|\n)*━━━ First comment ━━━\n1. " +
-		"(.|\n)*══════ Beitrag 2 von 2 ══════\n\n━━━ Post ━━━\n🗳️ Gemeinderat Stadt Zürich | Sitzung vom 22.06.2025\n\n1. ❌ Abgelehnt" +
-		"(.|\n)*━━━ First comment ━━━\n1. "
+	// Each post has its own first comment.
+	want := "══════ Beitrag 1 von 2 ══════\n\n━━━ Post ━━━\n🗳️ Gemeinderat Stadt Zürich \\| Sitzung vom 15.06.2025\n\n1 Geschäft" +
+		"(.|\n)*✅ Angenommen(.|\n)*━━━ First comment ━━━\n🔗 " +
+		"(.|\n)*══════ Beitrag 2 von 2 ══════\n\n━━━ Post ━━━\n🗳️ Gemeinderat Stadt Zürich \\| Sitzung vom 22.06.2025\n\n1 Geschäft" +
+		"(.|\n)*❌ Abgelehnt(.|\n)*━━━ First comment ━━━\n🔗 "
 	if !regexp.MustCompile(want).MatchString(got) {
 		t.Errorf("render() did not give each sitting a post of its own, in date order:\n%s", got)
+	}
+}
+
+func TestRenderPostsALoneVoteAsItsOwnPost(t *testing.T) {
+	group := testfixtures.VoteWithMentions()
+	mapper, err := contacts.LoadContactFiles("testdata/contacts.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := options{Site: "https://parlinfo.ch/de/zh/"}
+
+	got, _ := render([]section{{Name: "Gemeinderat Stadt Zürich", Groups: [][]votes.Vote{group}}}, mapper, o)
+
+	post, rest, _ := strings.Cut(strings.TrimPrefix(got, "━━━ Post ━━━\n"), "\n━━━ First comment ━━━\n")
+	comment, tags, _ := strings.Cut(rest, "\n━━━ Tag by hand ━━━\n")
+	// The sitting's heading and count, so the post reads as the whole day,
+	// then the vote as Facebook carries it, without its own headline or links.
+	body := strings.TrimPrefix(voteformat.LongFormBody(group, voteformat.Tags{}), "🗳️ "+voteformat.PostHeadline(group)+"\n\n")
+	want := "🗳️ Gemeinderat Stadt Zürich | Sitzung vom 15.06.2025\n\n1 Geschäft: 1 angenommen, 0 abgelehnt.\n\n" + strings.TrimRight(body, "\n")
+	if !strings.HasPrefix(post, want) {
+		t.Errorf("post = %q\nwant it to start with %q", post, want)
+	}
+	if strings.Contains(post, "Abstimmung vom") || strings.Contains(post, "http") {
+		t.Errorf("post repeats the vote's headline or carries a link:\n%s", post)
+	}
+	for _, l := range voteformat.GroupLinks(group) {
+		if !strings.Contains(comment, l.URL) {
+			t.Errorf("first comment lacks the source link %s:\n%s", l.URL, comment)
+		}
+	}
+	if !strings.Contains(comment, "Alle Abstimmungen einzeln: https://parlinfo.ch/de/zh/\n") {
+		t.Errorf("first comment lacks the parlinfo.ch page:\n%s", comment)
+	}
+	if want := "Anna Graff: https://www.linkedin.com/in/anna-graff\n"; tags != want {
+		t.Errorf("tagging list = %q, want %q", tags, want)
+	}
+}
+
+func TestRenderSittingFallsBackToADigestWhenALoneVoteDoesNotFit(t *testing.T) {
+	group := testfixtures.SingleVoteAngenommen()
+	group[0].Title = strings.Repeat("Sehr langer Titel ", 30)
+	s := sitting{Body: "Gemeinderat Stadt Zürich", Date: group[0].Date, Groups: [][]votes.Vote{group}}
+	full, _, _ := loneVoteBlocks(s, nil, options{})
+	// Too short for the vote's own post, and for the title uncut.
+	limit := 400
+	if chars(full) <= limit {
+		t.Fatalf("the lone-vote post is %d characters, which fits %d", chars(full), limit)
+	}
+
+	got, cut := renderSitting(s, nil, options{}, limit)
+
+	post, _, _ := strings.Cut(strings.TrimPrefix(got, "━━━ Post ━━━\n"), "\n━━━ First comment ━━━\n")
+	if !strings.Contains(post, "1. ✅ Angenommen") || cut != 1 || chars(post) > limit {
+		t.Errorf("a lone vote over the limit should become a one-entry digest with its title cut to fit %d, got %d characters, %d cut:\n%s",
+			limit, chars(post), cut, post)
 	}
 }
 
@@ -358,10 +414,12 @@ func TestPostHighlightsALargeSittingAndListsASmallOne(t *testing.T) {
 	want := "7 Geschäfte: 6 angenommen, 1 abgelehnt.\n\n" +
 		"Am knappsten angenommen:\n1. ✅ 61 Ja, 59 Nein · Postulat g2\n\n" +
 		"Einzige Ablehnung:\n2. ❌ 20 Ja, 95 Nein · Postulat g3\n\n" +
-		"Am klarsten angenommen:\n3. ✅ 100 Ja, 0 Nein · Postulat g5\n\n" +
-		"Alle 7 Geschäfte einzeln, auf dem Social-Media-Kanal nach Wahl: Link im ersten Kommentar.\n"
+		"Am klarsten angenommen:\n3. ✅ 100 Ja, 0 Nein · Postulat g5\n"
 	if !strings.Contains(post, want) {
 		t.Errorf("post = %s\nwant it to contain:\n%s", post, want)
+	}
+	if strings.Contains(post, "einzeln") {
+		t.Errorf("post points to the first comment, which a reader finds anyway:\n%s", post)
 	}
 	// With a parlinfo.ch page, that page is the comment's only link, beside
 	// the credit the source's terms require.
@@ -372,7 +430,7 @@ func TestPostHighlightsALargeSittingAndListsASmallOne(t *testing.T) {
 	small, _ := render([]section{{Name: "Gemeinderat Stadt Zürich", Groups: large[:3]}}, nil, o)
 
 	if strings.Contains(small, "Am knappsten") || !strings.Contains(small, "3. ❌ Abgelehnt (20 Ja, 95 Nein) · Postulat g3") ||
-		!strings.Contains(small, "Jede Abstimmung einzeln") {
+		strings.Contains(small, "Jede Abstimmung einzeln") {
 		t.Errorf("a sitting of three should be listed whole:\n%s", small)
 	}
 }

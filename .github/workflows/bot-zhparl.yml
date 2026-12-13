@@ -2,7 +2,10 @@ name: ZH Parl Info Bot
 
 on:
   schedule:
-    - cron: "36 * * * *"
+    # Hourly on Tuesdays and Wednesdays only (UTC). The Gemeinderat sits on
+    # Wednesdays; Kantonsrat votes from a Monday sitting are picked up from
+    # Tuesday 00:36 UTC, well inside MAX_VOTE_AGE_DAYS_ZURICH_CANTON.
+    - cron: "36 * * * 2,3"
 
   # Allow manual trigger from GitHub UI
   workflow_dispatch:

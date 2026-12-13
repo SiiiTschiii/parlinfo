@@ -1,0 +1,46 @@
+{
+ "d": {
+  "results": [
+   {
+    "BusinessStatusId": 205,
+    "BusinessStatusName": "In Nationalrat geplant",
+    "BusinessStatusDate": "/Date(1789033493653)/"
+   },
+   {
+    "BusinessStatusId": 231,
+    "BusinessStatusName": "Beratung in Kommission des Nationalrates abgeschlossen",
+    "BusinessStatusDate": "/Date(1779471563000)/"
+   },
+   {
+    "BusinessStatusId": 202,
+    "BusinessStatusName": "Eingereicht",
+    "BusinessStatusDate": "/Date(1769182839000)/"
+   },
+   {
+    "BusinessStatusId": 201,
+    "BusinessStatusName": "Angemeldet",
+    "BusinessStatusDate": "/Date(1769083200000)/"
+   },
+   {
+    "BusinessStatusId": 225,
+    "BusinessStatusName": "Vorprüfung - in Kommission des Ständerates",
+    "BusinessStatusDate": "/Date(1790191205000)/"
+   },
+   {
+    "BusinessStatusId": 204,
+    "BusinessStatusName": "Zugewiesen an die behandelnde Kommission",
+    "BusinessStatusDate": "/Date(1769185966166)/"
+   },
+   {
+    "BusinessStatusId": 225,
+    "BusinessStatusName": "Vorprüfung - in Kommission des Ständerates",
+    "BusinessStatusDate": "/Date(1769267111000)/"
+   },
+   {
+    "BusinessStatusId": 223,
+    "BusinessStatusName": "Vorprüfung - in Kommission des Nationalrates",
+    "BusinessStatusDate": "/Date(1778089149000)/"
+   }
+  ]
+ }
+}

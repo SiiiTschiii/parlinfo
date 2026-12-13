@@ -72,7 +72,7 @@ contacts:
       - url: https://x.com/AngelicaEichen1
         verified: true
   - name: Anjushka Früh
-    searched: "2026-10-11"
+    searched: "2026-12-01"
   - name: Anna Graff
     bluesky:
       - url: https://bsky.app/profile/annagraff.bsky.social
@@ -144,7 +144,7 @@ contacts:
       - url: https://www.linkedin.com/in/brendamaeder/
         verified: true
   - name: Brigitte Fürer
-    searched: "2026-10-11"
+    searched: "2026-12-01"
   - name: Camille Roseau
     bluesky:
       - url: https://bsky.app/profile/camillero.bsky.social
@@ -158,6 +158,8 @@ contacts:
     tiktok:
       - url: https://www.tiktok.com/@camilleroseau1
         verified: true
+  - name: Carolin Hürlimann
+    searched: "2026-12-01"
   - name: Catalina Gajardo Hofmann
     facebook:
       - url: https://www.facebook.com/catalina.gajardohofmann
@@ -920,6 +922,11 @@ contacts:
     x:
       - url: https://x.com/BalsigerSVP
         verified: true
+  - name: Sandro Gähler
+    searched: "2026-12-01"
+    linkedin:
+      - url: https://www.linkedin.com/in/sandro-g%C3%A4hler-432695150/
+        verified: true
   - name: Sarah Dähler
     instagram:
       - url: https://www.instagram.com/sarah__daehler/
@@ -1074,6 +1081,7 @@ contacts:
       - url: https://www.instagram.com/stephanebraune/
         verified: true
   - name: Susan Wiget
+    searched: "2026-12-01"
   - name: Sven Sobernheim
     bluesky:
       - url: https://bsky.app/profile/svenzurich.bsky.social

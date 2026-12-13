@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/siiitschiii/parlinfo/pkg/contacts"
+	"github.com/siiitschiii/parlinfo/pkg/parlamentch"
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
 
@@ -318,11 +319,26 @@ func TestParseDate(t *testing.T) {
 // A body without a vote source is a contacts file, not something to post:
 // asking it for votes is an error, never a nil function call.
 func TestSourceOfABodyWithoutVotes(t *testing.T) {
+	j := Jurisdiction{Jurisdiction: votes.Jurisdiction{Key: "roster-only"}}
+	if _, err := j.Source(); err == nil {
+		t.Error("a body without NewSource has no vote source, want an error")
+	}
+}
+
+// The Ständerat is served by its own adapter, not the Nationalrat's vote feed.
+func TestStaenderatHasAVoteSource(t *testing.T) {
 	j, err := LookupJurisdiction(StaenderatKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := j.Source(); err == nil {
-		t.Error("the Ständerat has no vote source, want an error")
+	src, err := j.Source()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := src.(*parlamentch.Staenderat); !ok {
+		t.Errorf("source is %T, want *parlamentch.Staenderat", src)
+	}
+	if j.Enabled {
+		t.Error("the Ständerat posts by default, want it off until enabled")
 	}
 }

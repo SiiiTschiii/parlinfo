@@ -246,6 +246,41 @@ var staenderat = votes.Jurisdiction{
 	ShortName: "Ständerat",
 }
 
+// StaenderatFrenchKey and StaenderatItalianKey identify the Ständerat posted
+// in French and in Italian, for the reason the Nationalrat's languages are
+// jurisdictions of their own: each owns a vote log.
+const (
+	StaenderatFrenchKey  = "staenderat-fr"
+	StaenderatItalianKey = "staenderat-it"
+)
+
+var staenderatFrench = votes.Jurisdiction{
+	Key:       StaenderatFrenchKey,
+	Name:      "Conseil des Etats",
+	ShortName: "Conseil des Etats",
+	Language:  votes.French,
+}
+
+var staenderatItalian = votes.Jurisdiction{
+	Key:       StaenderatItalianKey,
+	Name:      "Consiglio degli Stati",
+	ShortName: "Consiglio degli Stati",
+	Language:  votes.Italian,
+}
+
+// staenderatIn registers the Ständerat in a language other than German, with
+// the German registration's roster and age guard; see nationalratIn.
+func staenderatIn(j votes.Jurisdiction) Jurisdiction {
+	return Jurisdiction{
+		Jurisdiction: j,
+		RosterOf:     StaenderatKey,
+		MaxAgeDays:   nationalratMaxAgeDays,
+		NewSource: func() votes.Source {
+			return parlamentch.NewStaenderat(j)
+		},
+	}
+}
+
 // jurisdictions is the registry, keyed by Jurisdiction.Key.
 var jurisdictions = map[string]Jurisdiction{
 	zurichapi.JurisdictionKey: {
@@ -282,16 +317,20 @@ var jurisdictions = map[string]Jurisdiction{
 	},
 	NationalratFrenchKey:  nationalratIn(nationalratFrench),
 	NationalratItalianKey: nationalratIn(nationalratItalian),
-	// A roster and no votes. parlament.ch serves the Nationalrat's votes only,
-	// so nothing can post the Ständerat yet; it is registered so its contacts
-	// are kept with the same tools as every other body's, and so prune can tell
-	// a Nationalrat who moved to the Ständerat from one who left.
+	// Its votes come from the Bulletin and the Abstimmungsprotokolle rather
+	// than a vote feed; see parlamentch.Staenderat.
 	StaenderatKey: {
 		Jurisdiction: staenderat,
+		MaxAgeDays:   nationalratMaxAgeDays,
+		NewSource: func() votes.Source {
+			return parlamentch.NewStaenderat(staenderat)
+		},
 		NewMemberSource: func() votes.MemberSource {
 			return parlamentch.New(staenderat).WithCouncil(parlamentch.CouncilStaenderat)
 		},
 	},
+	StaenderatFrenchKey:  staenderatIn(staenderatFrench),
+	StaenderatItalianKey: staenderatIn(staenderatItalian),
 }
 
 // LookupJurisdiction returns a registered jurisdiction, with MaxAgeDays

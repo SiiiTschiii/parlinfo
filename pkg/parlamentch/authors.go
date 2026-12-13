@@ -194,7 +194,8 @@ func (c *Client) authorshipOf(businessNumber int64) authorship {
 }
 
 // businessAuthors asks who filed a business, who took it over and who
-// co-signed it, then looks their names and parties up in one request.
+// co-signed it, then looks their names and parties up, a batch of members
+// per request (see authorBatch).
 //
 // Most business the Nationalrat takes a final vote on comes from the Federal
 // Council or a committee, and has no member in either role: in the year to
@@ -220,20 +221,43 @@ func (c *Client) businessAuthors(businessNumber int64) (authorship, error) {
 		return a, nil
 	}
 
-	clauses := make([]string, len(held))
-	for i, h := range held {
-		clauses[i] = fmt.Sprintf("ID eq %d", h.id)
-	}
-	var members []authorDTO
-	err = c.get("/MemberCouncil", query{
-		"$filter": "Language eq '" + c.odataLanguage() + "' and (" + strings.Join(clauses, " or ") + ")",
-		"$select": "ID,FirstName,LastName,PartyAbbreviation",
-	}, &members)
+	members, err := c.membersByID(held)
 	if err != nil {
 		return authorship{}, err
 	}
 	a.authors = namedAuthors(c.language(), held, members)
 	return a, nil
+}
+
+// authorBatch is how many members one MemberCouncil request names. The service
+// takes the IDs as an "ID eq … or ID eq …" filter in the URL, and past roughly
+// a hundred clauses — 25.4910 has that many co-signers — it answers 404 with
+// an HTML page instead of the rows. Twenty-five keeps a request near 1,000
+// characters, and a business with a filer and twenty co-signers in one.
+const authorBatch = 25
+
+// membersByID looks up the members of held, authorBatch at a time. One failed
+// batch fails the lookup: naming some of the co-signers would read as the
+// whole list.
+func (c *Client) membersByID(held []heldRole) ([]authorDTO, error) {
+	var members []authorDTO
+	for start := 0; start < len(held); start += authorBatch {
+		batch := held[start:min(start+authorBatch, len(held))]
+		clauses := make([]string, len(batch))
+		for i, h := range batch {
+			clauses[i] = fmt.Sprintf("ID eq %d", h.id)
+		}
+		var page []authorDTO
+		err := c.get("/MemberCouncil", query{
+			"$filter": "Language eq '" + c.odataLanguage() + "' and (" + strings.Join(clauses, " or ") + ")",
+			"$select": "ID,FirstName,LastName,PartyAbbreviation",
+		}, &page)
+		if err != nil {
+			return nil, err
+		}
+		members = append(members, page...)
+	}
+	return members, nil
 }
 
 // filingCanton returns the name of the canton that filed a business, a

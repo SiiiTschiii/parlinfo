@@ -1105,6 +1105,10 @@ var FixtureNames = []string{
 	"process-gemeinderat-postulat",
 	"process-gemeinderat-abgelehnt",
 	"process-multi-vote",
+	"lsva-1-nationalrat-gesamt",
+	"lsva-2-staenderat-gesamt",
+	"lsva-3-staenderat-schluss",
+	"lsva-4-nationalrat-schluss",
 }
 
 // AllFixtures returns all fixtures keyed by kebab-case name.
@@ -1137,6 +1141,10 @@ func AllFixtures() map[string][]votes.Vote {
 		"process-gemeinderat-postulat":        ProcessGemeinderatPostulat(),
 		"process-gemeinderat-abgelehnt":       ProcessGemeinderatAbgelehnt(),
 		"process-multi-vote":                  ProcessMultiVote(),
+		"lsva-1-nationalrat-gesamt":           LSVANationalratGesamt(),
+		"lsva-2-staenderat-gesamt":            LSVAStaenderatGesamt(),
+		"lsva-3-staenderat-schluss":           LSVAStaenderatSchluss(),
+		"lsva-4-nationalrat-schluss":          LSVANationalratSchluss(),
 	}
 }
 

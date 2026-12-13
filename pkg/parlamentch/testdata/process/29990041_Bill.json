@@ -1,0 +1,36 @@
+{
+ "d": {
+  "results": [
+   {
+    "ID": "9923f23d-3635-4140-81d6-1020cdc6b964",
+    "BillNumber": 2,
+    "BillType": 9
+   },
+   {
+    "ID": "994b147c-ae05-4073-8e4f-107822d85278",
+    "BillNumber": 4,
+    "BillType": 9
+   },
+   {
+    "ID": "99806f55-f9eb-433a-9c34-83014e961029",
+    "BillNumber": 1,
+    "BillType": 9
+   },
+   {
+    "ID": "99075e31-8da2-47e6-9101-91d5b06f8fad",
+    "BillNumber": 0,
+    "BillType": null
+   },
+   {
+    "ID": "99504eee-bf12-48e2-a31a-99bb150518f5",
+    "BillNumber": 5,
+    "BillType": 9
+   },
+   {
+    "ID": "9911f1c1-8364-42e7-bc66-de8961cc10bc",
+    "BillNumber": 3,
+    "BillType": 9
+   }
+  ]
+ }
+}

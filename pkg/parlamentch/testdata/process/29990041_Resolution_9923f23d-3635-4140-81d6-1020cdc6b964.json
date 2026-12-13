@@ -1,0 +1,24 @@
+{
+ "d": {
+  "results": [
+   {
+    "ResolutionDate": "/Date(1796083200000)/",
+    "ResolutionId": 91,
+    "ResolutionText": "Beginn der Debatte",
+    "Council": 1,
+    "CouncilName": "Nationalrat",
+    "CommitteeName": null,
+    "CommitteeAbbreviation1": null
+   },
+   {
+    "ResolutionDate": "/Date(1764547200000)/",
+    "ResolutionId": 62,
+    "Council": 2,
+    "ResolutionText": "Beschluss gemäss Entwurf",
+    "CouncilName": "Ständerat",
+    "CommitteeName": null,
+    "CommitteeAbbreviation1": null
+   }
+  ]
+ }
+}

@@ -265,7 +265,7 @@ func nationalratMotionProcess(l votes.Language) []votes.Vote {
 			Steps: []votes.ProcessStep{
 				{Label: "Eingereicht", Detail: "18.01.2024", State: votes.StepDone},
 				{Label: "Antrag des Bundesrates", Detail: "21.02.2024 · Ablehnung", State: votes.StepDone},
-				{Label: "Nationalrat", Detail: "07.03.2024 · Annahme", State: votes.StepCurrent},
+				{Label: "Nationalrat", Detail: "07.03.2024 · Annahme", State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
 				{Label: "In Kommission des Ständerats", Detail: "Kommission für soziale Sicherheit und Gesundheit Ständerat (SGK-S)", State: votes.StepNext},
 			},
 			Next:  "In Kommission des Ständerats (SGK-S)",
@@ -275,7 +275,7 @@ func nationalratMotionProcess(l votes.Language) []votes.Vote {
 			Steps: []votes.ProcessStep{
 				{Label: "Déposé", Detail: "18.01.2024", State: votes.StepDone},
 				{Label: "Proposition du Conseil fédéral", Detail: "21.02.2024 · Rejet", State: votes.StepDone},
-				{Label: "Conseil national", Detail: "07.03.2024 · Adoption", State: votes.StepCurrent},
+				{Label: "Conseil national", Detail: "07.03.2024 · Adoption", State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
 				{Label: "En commission du Conseil des Etats", Detail: "Commission de la sécurité sociale et de la santé publique Conseil des États (CSSS-E)", State: votes.StepNext},
 			},
 			Next:  "En commission du Conseil des Etats (CSSS-E)",
@@ -285,7 +285,7 @@ func nationalratMotionProcess(l votes.Language) []votes.Vote {
 			Steps: []votes.ProcessStep{
 				{Label: "Depositato", Detail: "18.01.2024", State: votes.StepDone},
 				{Label: "Proposta del Consiglio federale", Detail: "21.02.2024 · Respingere", State: votes.StepDone},
-				{Label: "Consiglio nazionale", Detail: "07.03.2024 · Adozione", State: votes.StepCurrent},
+				{Label: "Consiglio nazionale", Detail: "07.03.2024 · Adozione", State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
 				{Label: "Nella Commissione del Consiglio degli Stati", Detail: "Commissione della sicurezza sociale e della sanità Consiglio degli Stati (CSSS-S)", State: votes.StepNext},
 			},
 			Next:  "Nella Commissione del Consiglio degli Stati (CSSS-S)",

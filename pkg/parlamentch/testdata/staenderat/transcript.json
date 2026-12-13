@@ -1,0 +1,42 @@
+{
+ "d": {
+  "results": [
+   {
+    "ID": "425987",
+    "VoteId": "8761",
+    "MeetingDate": "20261210",
+    "IdSession": "5216",
+    "VoteBusinessNumber": 20260059,
+    "VoteBusinessShortNumber": "26.059",
+    "VoteBusinessTitle": "Abkommen zwischen der Schweiz\nund der Europäischen Union über den\nautomatischen Informationsaustausch\nüber Finanzkonten.\nÄnderung"
+   },
+   {
+    "ID": "425387",
+    "VoteId": "8707",
+    "MeetingDate": "20261208",
+    "IdSession": "5216",
+    "VoteBusinessNumber": 20260041,
+    "VoteBusinessShortNumber": "26.041",
+    "VoteBusinessTitle": "Voranschlag der Eidgenossenschaft 2027\nmit integriertem Aufgaben- und\nFinanzplan 2028-2030"
+   },
+   {
+    "ID": "423280",
+    "VoteId": "8618",
+    "MeetingDate": "20261002",
+    "IdSession": "5215",
+    "VoteBusinessNumber": 20250058,
+    "VoteBusinessShortNumber": "25.058",
+    "VoteBusinessTitle": "Leistungsabhängige\nSchwerverkehrsabgabe LSVA.\nWeiterentwicklung.\nTeilrevision des SVAG"
+   },
+   {
+    "ID": "374947",
+    "VoteId": "8253",
+    "MeetingDate": "20260603",
+    "IdSession": "5214",
+    "VoteBusinessNumber": 20250058,
+    "VoteBusinessShortNumber": "25.058",
+    "VoteBusinessTitle": "Leistungsabhängige\nSchwerverkehrsabgabe LSVA.\nWeiterentwicklung.\nTeilrevision des SVAG"
+   }
+  ]
+ }
+}

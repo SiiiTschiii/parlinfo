@@ -23,21 +23,12 @@
   <strong>🌐 <a href="https://parlinfo.ch">parlinfo.ch</a></strong>: every account in one place, in German, French and Italian
 </p>
 
-A civic tech bot that brings parliamentary decisions to social media and tags the politicians involved, using a curated mapping of their accounts. It is built to grow: more parliaments, more platforms.
+A civic tech bot that brings parliamentary decisions to social media and tags the politicians involved, using a curated mapping of their accounts.
 
 We built it because a healthy democracy rests on two things that are easy to lose sight of:
 
 - **Participation**: following along without sitting in the public gallery or digging through the parliament's website: the decisions come to the people, not the other way round.
 - **Accountability**: what parliament spends its time on: which motions, postulates and petitions get filed and what becomes of them, visible right where people already are. More of them is not the same as better work.
-
-**🇨🇭 Auf Deutsch**
-
-Ein Civic-Tech-Bot, der parlamentarische Entscheide auf Social Media bringt und die beteiligten Politikerinnen und Politiker markiert, anhand einer manuell gepflegten Zuordnung ihrer Accounts. Das Projekt ist auf Wachstum angelegt: mehr Parlamente, mehr Plattformen.
-
-Wir haben das Projekt ins Leben gerufen, weil eine gesunde Demokratie auf zwei Dingen beruht, die leicht aus dem Blick geraten:
-
-- **Partizipation**: mitverfolgen, ohne auf der Zuschauertribüne zu sitzen oder die Parlamentswebsite zu durchsuchen: Die Entscheide kommen zu den Bürgerinnen und Bürgern, nicht umgekehrt.
-- **Rechenschaft**: worauf das Parlament seine Zeit verwendet: welche Motionen, Postulate und Petitionen eingereicht werden und was aus ihnen wird, sichtbar dort, wo die Menschen ohnehin schon sind. Denn mehr Vorstösse heisst noch nicht bessere Arbeit.
 
 ## Covered Bodies
 
@@ -46,10 +37,11 @@ Wir haben das Projekt ins Leben gerufen, weil eine gesunde Demokratie auf zwei D
 | **Gemeinderat Stadt Zürich** | [PARIS API](https://opendatazurich.github.io/paris-api/), City of Zurich | ✅ Live |
 | **Kantonsrat Zürich**        | [OpenParlData](https://api.openparldata.ch/documentation)                | ✅ Live |
 | **Nationalrat**              | [parlament.ch OData](https://ws.parlament.ch/odata.svc/), Parlamentsdienste | ✅ Live |
+| **Ständerat**                | [parlament.ch OData](https://ws.parlament.ch/odata.svc/) and Abstimmungsprotokolle, Parlamentsdienste | 🚧 From 18.12.2026 |
 
 ## Supported Platforms
 
-| Platform    | Status    | Gemeinderat Stadt Zürich, Kantonsrat Zürich                                          | Nationalrat                                                                                                                                                                                                                         |
+| Platform    | Status    | Gemeinderat Stadt Zürich, Kantonsrat Zürich                                          | Nationalrat, Ständerat                                                                                                                                                                                                                    |
 | ----------- | --------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Instagram   | ✅ Active  | [@zueriratsinfo](https://www.instagram.com/zueriratsinfo)                            | [@chparlinfo](https://www.instagram.com/chparlinfo) (DE)<br>[@chparlinfo_fr](https://www.instagram.com/chparlinfo_fr) (FR)<br>[@chparlinfo_it](https://www.instagram.com/chparlinfo_it) (IT)                                        |
 | Facebook    | ✅ Active  | [ZueriRatsinfo](https://www.facebook.com/people/ZueriRatsinfo/1063164230212573/)     | [CH Parl Info](https://www.facebook.com/profile.php?id=61595771216866) (DE)<br>[CHparlinfo - Français](https://www.facebook.com/share/1Jcks2Kb85/) (FR)<br>[CHparlinfo - Italiano](https://www.facebook.com/share/19ubfSSmN2/) (IT) |
@@ -61,7 +53,7 @@ Wir haben das Projekt ins Leben gerufen, weil eine gesunde Demokratie auf zwei D
 | TikTok      | ❌ Planned | -                                                                                    | -                                                                                                                                                                                                                                   |
 | YouTube     | ❌ Planned | -                                                                                    | -                                                                                                                                                                                                                                   |
 
-_Politicians the bot can tag per platform, from the curated mapping in [data/](data/): LinkedIn 276, Facebook 272, Instagram 259, X 209, Bluesky 40, TikTok 30. Tagging is not available for every body yet._
+_Politicians the bot can tag per platform, from the curated mapping in [data/](data/): LinkedIn 284, Facebook 278, Instagram 262, X 215, Bluesky 44, TikTok 30. Tagging is not available for every body yet._
 
 ## What It Does
 
@@ -75,7 +67,7 @@ _Politicians the bot can tag per platform, from the curated mapping in [data/](d
 - Go
 - Zurich Council PARIS API, see [pkg/zurichapi/README.md](pkg/zurichapi/README.md)
 - OpenParlData API for the Kantonsrat, see [pkg/openparldata](pkg/openparldata)
-- parlament.ch OData for the Nationalrat, see [pkg/parlamentch](pkg/parlamentch)
+- parlament.ch OData for the Nationalrat, and the Bulletin and the Abstimmungsprotokolle (PDF) for the Ständerat, see [pkg/parlamentch](pkg/parlamentch)
 - X API v2 with OAuth 1.0a, see [pkg/xapi/README.md](pkg/xapi/README.md)
 - Bluesky AT Protocol (app.bsky), see [pkg/voteposting/platforms/bluesky](pkg/voteposting/platforms/bluesky)
 - Instagram Graph API with image carousel publishing, see [pkg/igapi/README.md](pkg/igapi/README.md)
