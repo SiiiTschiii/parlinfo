@@ -3,6 +3,7 @@ package openparldata
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
@@ -78,6 +79,53 @@ func TestSummary_Credit(t *testing.T) {
 			}
 			if s.Change != tc.want {
 				t.Errorf("Change =\n%q\nwant\n%q", s.Change, tc.want)
+			}
+		})
+	}
+}
+
+// A vote is quoted the motion it was on: the latest filed by its day, never
+// one filed after. Before the committee doubled the amount, the card says
+// what the government asked for; before any motion granted money, nothing.
+func TestSummary_CreditAsOfTheVote(t *testing.T) {
+	const title = "Objektkredit für die Umsetzung der kantonalen Volksinitiative für eine psychisch gesunde Jugend"
+	on := func(day string) []votes.Vote {
+		d, err := time.Parse(time.DateOnly, day)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := voteOn("182215", "Vorlage", "5920", title)
+		g[0].Date = d
+		return g
+	}
+	cases := []struct {
+		day, source, amount string
+	}{
+		{"2024-10-29", "Antrag der Kommission für soziale Sicherheit und Gesundheit vom 29. Oktober 2024", "Fr. 10 670 000"},
+		{"2024-10-28", "Antrag des Regierungsrates vom 29. Mai 2024", "Fr. 5 670 000"},
+		// The government's first motion is on the popular initiative, and
+		// grants nothing.
+		{"2024-05-28", "", ""},
+		{"2023-06-20", "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.day, func(t *testing.T) {
+			c, _ := newTestClient(t)
+			s, err := c.Summary(on(tc.day))
+			if err != nil {
+				t.Fatalf("Summary: %v", err)
+			}
+			if tc.source == "" {
+				if s != nil {
+					t.Errorf("summary = %+v, want none", *s)
+				}
+				return
+			}
+			if s == nil {
+				t.Fatal("no summary")
+			}
+			if s.Source != tc.source || !strings.Contains(s.Change, tc.amount) {
+				t.Errorf("summary = %q from %q, want %s from %q", s.Change, s.Source, tc.amount, tc.source)
 			}
 		})
 	}

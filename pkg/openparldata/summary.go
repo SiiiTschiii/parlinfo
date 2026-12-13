@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/siiitschiii/parlinfo/pkg/votes"
@@ -94,13 +95,24 @@ func (c *Client) Summary(group []votes.Vote) (*votes.Summary, error) {
 		return nil, err
 	}
 	if !ok {
-		return creditSummary(docs, a.Number), nil
+		return creditSummary(docs, a.Number, latestDate(group)), nil
 	}
 	asked := filedDemand(docs, k.heading, a.Number, a.Title)
 	if asked == "" {
 		return nil, nil
 	}
 	return &votes.Summary{Kind: k.kind, Asked: asked, Site: kantonsratSite}, nil
+}
+
+// latestDate is the day of the group's last vote, or zero when none has one.
+func latestDate(group []votes.Vote) time.Time {
+	var last time.Time
+	for _, v := range group {
+		if v.Date.After(last) {
+			last = v.Date
+		}
+	}
+	return last
 }
 
 // docs fetches every document of a Geschäft, with the text of its PDF.

@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
@@ -31,7 +32,8 @@ import (
 // publication and who is notified. A minority's own clauses count as going
 // on: the mark is then one too many, never one too few. The latest of the two motions is quoted: the
 // committee can change the amount, and the Kantonsrat votes on the
-// committee's text.
+// committee's text. Latest as of the vote: a motion filed after it was not
+// what the vote was on, and a card for an older vote never quotes one.
 //
 // Other Vorlagen get no card. A law's clause I is the law's text, which runs
 // to pages; a report's or an election's says only that it "wird genehmigt",
@@ -88,8 +90,10 @@ var (
 	reDateSpace  = regexp.MustCompile(`[\s\x{a0}\x{2006}\x{2009}\x{202f}]+`)
 )
 
-// creditSummary is the card for a Vorlage that grants money, or nil.
-func creditSummary(docs []docDTO, number string) *votes.Summary {
+// creditSummary is the card for a Vorlage that grants money, or nil. Only
+// motions dated on or before asOf count; a zero asOf counts all.
+func creditSummary(docs []docDTO, number string, asOf time.Time) *votes.Summary {
+	until := asOf.Format(time.DateOnly)
 	nr := regexp.MustCompile(`(?m)^[ \t]*` + regexp.QuoteMeta(number) + `[ \t\x{2009}\x{202f}]*[a-z]?[ \t]*$`)
 	type motion struct {
 		doc  docDTO
@@ -99,6 +103,9 @@ func creditSummary(docs []docDTO, number string) *votes.Summary {
 	for _, d := range docs {
 		h := reMotionHead.FindStringSubmatch(d.Text)
 		if h == nil || !nr.MatchString(runePrefix(d.Text, 700)) {
+			continue
+		}
+		if !asOf.IsZero() && runePrefix(d.Date, len(time.DateOnly)) > until {
 			continue
 		}
 		motions = append(motions, motion{d, h})
