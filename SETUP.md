@@ -303,9 +303,9 @@ go run ./cmd/compare_sources -n 40
 
 It exits non-zero if any totals, decisions or titles disagree.
 
-## The CH Parl Info bot (Nationalrat)
+## The CH Parl Info bot (Nationalrat and Ständerat)
 
-The Nationalrat posts to accounts of its own (CH Parl Info, `@chparlinfo`) from a
+The federal parliament posts to accounts of its own (CH Parl Info, `@chparlinfo`) from a
 workflow of its own, [bot-chparl.yml](.github/workflows/bot-chparl.yml). It is
 the `chparl` channel: every setting is the zurich one with a `CHPARL_` prefix,
 and the vote log lives on a branch of its own, `state-log-chparl`.
@@ -443,7 +443,7 @@ gh variable set JURISDICTION_NATIONALRAT_ENABLED --body false
 
 ## The French and Italian accounts
 
-The Nationalrat's votes in French and Italian post from the same workflow as
+The federal votes in French and Italian post from the same workflow as
 the German ones, [bot-chparl.yml](.github/workflows/bot-chparl.yml), one job per
 language, all three side by side. The channels are `chparl-fr` and `chparl-it`:
 every setting is the `chparl` one with a `CHPARL_FR_` or `CHPARL_IT_` prefix, the jurisdictions are

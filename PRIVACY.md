@@ -24,6 +24,7 @@ The only data published by this bot is publicly available council vote records, 
 - **Gemeinderat Stadt Zürich** — the [City of Zurich PARIS API](https://opendatazurich.github.io/paris-api/)
 - **Kantonsrat Zürich** — [OpenParlData](https://api.openparldata.ch), published under CC BY 4.0
 - **Nationalrat** — the [Parlamentsdienste's open data web services](https://www.parlament.ch/de/über-das-parlament/fakten-und-zahlen/open-data-web-services)
+- **Ständerat** — the same open data web services, plus the Bulletin and the Abstimmungsprotokolle the Parlamentsdienste publish
 
 Every post names its source on a "Daten: …" line: Open Data Zürich, OpenParlData.ch, or Parlamentsdienste der Bundesversammlung, Bern. OpenParlData's licence and the Parlamentsdienste's terms require that credit.
 
