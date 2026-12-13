@@ -53,6 +53,12 @@ type pathVote struct {
 	billNumber int64
 	// fromFederalCouncil opens the path with the Bundesrat's message.
 	fromFederalCouncil bool
+	// ownRules marks an initiative's bill, which a council may decide alone
+	// where it is on its own rules or committees, and which the service
+	// tells apart from no other bill (see the rules in process.go): as
+	// Erstrat, the other chamber is not certain to follow, and the card
+	// shows no step to come until the service records one (withRecorded).
+	ownRules bool
 }
 
 // The service's ResolutionIds the path reads, beyond those in process.go.
@@ -240,6 +246,7 @@ type pathData struct {
 	statuses  []businessStatusDTO
 	abbr      [3]string // each council's committee, as Preconsultation abbreviates it
 	other     *finalVote
+	bills     int // the business's numbered bills
 }
 
 func (c *Client) billPath(id int64, v pathVote) (*votes.Process, error) {
@@ -247,7 +254,14 @@ func (c *Client) billPath(id int64, v pathVote) (*votes.Process, error) {
 	if err != nil {
 		return nil, err
 	}
-	return buildPath(c.pathWords(), c.processWords(), d, v)
+	p, err := buildPath(c.pathWords(), c.processWords(), d, v)
+	if err != nil || v.final {
+		// Both Schlussabstimmungen are on one day, and the status after
+		// the second is recorded that day too: the first's card would
+		// take it for its own.
+		return p, err
+	}
+	return c.withRecorded(id, v.billNumber, v.council, v.at, d.bills > 1, p), nil
 }
 
 func (c *Client) pathData(id int64, v pathVote) (pathData, error) {
@@ -268,7 +282,7 @@ func (c *Client) pathData(id int64, v pathVote) (pathData, error) {
 	if err != nil {
 		return d, err
 	}
-	d.bill = bill
+	d.bill, d.bills = bill, c.billCounts[id]
 	rs, err := c.resolutions(bill)
 	if err != nil {
 		return d, err
@@ -377,7 +391,7 @@ func (pb *pathBuilder) insertOthers() {
 // finals reports whether the bill is certain to see a Schlussabstimmung once
 // adopted: a federal law or an ordinance (see the rules in process.go).
 func (pb *pathBuilder) finals() bool {
-	return pb.d.bill.BillType == billTypeLaw || pb.d.bill.BillType == billTypeOrdinance
+	return takesFinals(pb.d.bill.BillType)
 }
 
 func (pb *pathBuilder) committee(council int) votes.ProcessStep {
@@ -420,6 +434,7 @@ func (pb *pathBuilder) overallVote() error {
 	pb.p.VoteAbout = pb.pw.overallAbout
 
 	switch {
+	case role == w.first && v.ownRules:
 	case role == w.first:
 		// The other chamber deliberates the bill, adopted or rejected: a
 		// rejection counts as Nichteintreten, on which it decides too.
@@ -442,6 +457,13 @@ func (pb *pathBuilder) overallVote() error {
 			if pb.p.Next == "" {
 				pb.p.StatusLabel, pb.p.Next = pb.pw.pendingHeading, pb.pw.pendingFinal
 			}
+		}
+		// An einfacher Bundesbeschluss both chambers agree on is done: it
+		// takes no Schlussabstimmung. The business is, where it is its only
+		// bill; another goes on (23.073, a Bundesgesetz beside it).
+		if agreed && d.bill.BillType == billTypeSimpleDecree && d.bills <= 1 {
+			pb.cur.State = votes.StepCompleted
+			pb.p.StatusLabel, pb.p.Next = pb.pw.statusHeading, pb.pw.done
 		}
 	}
 	return nil

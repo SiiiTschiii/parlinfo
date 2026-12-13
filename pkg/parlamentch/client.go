@@ -65,6 +65,11 @@ type Client struct {
 	// tells a motion from a postulate in any language. See filedKinds.
 	businessCodes map[int64]int
 
+	// ruleOnly leaves out the statuses the service recorded on the vote's
+	// day, so that a card shows the rule's next step alone: for comparing
+	// the rule with what the service recorded. See withRecorded.
+	ruleOnly bool
+
 	// multiBill caches whether a business holds more than one bill, by
 	// BusinessNumber. See Client.hasSeveralBills.
 	multiBill map[int64]bool

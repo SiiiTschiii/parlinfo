@@ -115,12 +115,13 @@ func TestProcess_RealBusinesses(t *testing.T) {
 				"Antrag der Mehrheit (Annahme der Motion)", "Antrag der Minderheit Weichelt und des Bundesrates (Ablehnung der Motion)",
 				swiss(2024, 3, 7, 12, 51)),
 			steps: []votes.ProcessStep{
-				{Label: "Eingereicht", Detail: "18.01.2024", State: votes.StepDone},
-				{Label: "Antrag des Bundesrates", Detail: "21.02.2024 · Ablehnung", State: votes.StepDone},
-				{Label: "Nationalrat", Detail: "07.03.2024 · Annahme", State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
-				{Label: "In Kommission des Ständerats", Detail: "Kommission für soziale Sicherheit und Gesundheit Ständerat (SGK-S)", State: votes.StepNext},
+				{Label: "Nationalrat", Detail: "18.01.2024 · eingereicht", State: votes.StepDone},
+				{Label: "Bundesrat", Detail: "21.02.2024 · Antrag: Ablehnung", State: votes.StepDone},
+				{Label: "Nationalrat", Detail: "Erstrat · 07.03.2024 · angenommen", State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
+				{Label: "Kommission des Ständerats", Detail: "SGK-S", State: votes.StepNext},
+				{Label: "Ständerat", Detail: "Zweitrat", State: votes.StepNext},
 			},
-			next: "In Kommission des Ständerats (SGK-S)",
+			next: "Vorberatung in der Kommission des Ständerats (SGK-S)",
 		},
 		{
 			name: "motion adopted as second chamber",
@@ -280,40 +281,51 @@ func TestProcess_FrenchAndItalian(t *testing.T) {
 	}{
 		{votes.French, "20243004", "", want{
 			steps: []string{
-				"0 Déposé | 18.01.2024",
-				"0 Proposition du Conseil fédéral | 21.02.2024 · Rejet",
-				"1 Conseil national | 07.03.2024 · Adoption",
-				"3 En commission du Conseil des Etats | Commission de la sécurité sociale et de la santé publique Conseil des États (CSSS-E)",
+				"0 Conseil national | 18.01.2024 · dépôt",
+				"0 Conseil fédéral | 21.02.2024 · Proposition: Rejet",
+				"1 Conseil national | Premier conseil · 07.03.2024 · adoptée",
+				"3 Commission du Conseil des Etats | CSSS-E",
+				"3 Conseil des Etats | Second conseil",
 			},
-			next:  "En commission du Conseil des Etats (CSSS-E)",
+			next:  "Examen préalable par la commission du Conseil des Etats (CSSS-E)",
 			about: "La motion charge le Conseil fédéral de déposer un projet d’acte de l’Assemblée fédérale ou de prendre une mesure.",
 		}},
 		{votes.Italian, "20243004", "", want{
 			steps: []string{
-				"0 Depositato | 18.01.2024",
-				"0 Proposta del Consiglio federale | 21.02.2024 · Respingere",
-				"1 Consiglio nazionale | 07.03.2024 · Adozione",
-				"3 Nella Commissione del Consiglio degli Stati | Commissione della sicurezza sociale e della sanità Consiglio degli Stati (CSSS-S)",
+				"0 Consiglio nazionale | 18.01.2024 · deposito",
+				"0 Consiglio federale | 21.02.2024 · Proposta: Respingere",
+				"1 Consiglio nazionale | Camera prioritaria · 07.03.2024 · accolta",
+				"3 Commissione del Consiglio degli Stati | CSSS-S",
+				"3 Consiglio degli Stati | Seconda Camera",
 			},
-			next:  "Nella Commissione del Consiglio degli Stati (CSSS-S)",
+			next:  "Esame preliminare nella commissione del Consiglio degli Stati (CSSS-S)",
 			about: "La mozione incarica il Consiglio federale di presentare un disegno di atto legislativo dell’Assemblea federale o di prendere un provvedimento.", //nolint:misspell // Italian, as parlament.ch words it
 		}},
 		{votes.French, "20254179", "", want{next: "Transmis au Conseil fédéral"}},
 		{votes.Italian, "20254179", "", want{next: "Trasmesso al Consiglio federale"}},
 		{votes.French, "20200454", "", want{
 			steps: []string{
-				"0 Déposé | 19.06.2020",
-				"0 Commission CSEC-N | 01.07.2021 · Donner suite (conseil prioritaire)",
-				"0 Commission CSEC-E | 16.11.2021 · Ne pas donner suite",
-				"2 Conseil national | 27.02.2023 · Refusé de donner suite",
+				"0 Conseil national | 19.06.2020 · dépôt",
+				"0 Commission du Conseil national | CSEC-N · 01.07.2021 · donné suite",
+				"0 Commission du Conseil des Etats | CSEC-E · 16.11.2021 · pas donné suite",
+				"2 Conseil national | 27.02.2023 · pas donné suite",
 			},
 			next: "Liquidé", status: "Etat des délibérations:",
+		}},
+		{votes.Italian, "20200454", "", want{
+			steps: []string{
+				"0 Consiglio nazionale | 19.06.2020 · deposito",
+				"0 Commissione del Consiglio nazionale | CSEC-N · 01.07.2021 · dato seguito",
+				"0 Commissione del Consiglio degli Stati | CSEC-S · 16.11.2021 · non dato seguito",
+				"2 Consiglio nazionale | 27.02.2023 · non dato seguito",
+			},
+			next: "Liquidato", status: "Stato delle deliberazioni:",
 		}},
 		{votes.Italian, "20250301", "", want{
 			steps: []string{
 				"0 Depositato | 28.01.2025",
-				"0 Consiglio degli Stati | 16.06.2025 · Non è dato seguito",
-				"2 Consiglio nazionale | 28.04.2026 · Non è dato seguito",
+				"0 Consiglio degli Stati | 16.06.2025 · non dato seguito",
+				"2 Consiglio nazionale | 28.04.2026 · non dato seguito",
 			},
 			next: "Liquidato", status: "Stato delle deliberazioni:",
 			about: "Ogni Cantone può proporre mediante un’iniziativa che una commissione elabori un progetto di atto legislativo dell'Assemblea federale.", //nolint:misspell // Italian, as parlament.ch words it
@@ -419,7 +431,7 @@ func TestProcess_RecordedOutcome(t *testing.T) {
 		t.Fatalf("Process = %+v, %v", p, err)
 	}
 	last := p.Steps[len(p.Steps)-1]
-	want := votes.ProcessStep{Label: "Nationalrat", Detail: "28.04.2026 · Keine Folge gegeben", State: votes.StepEnded}
+	want := votes.ProcessStep{Label: "Nationalrat", Detail: "28.04.2026 · keine Folge gegeben", State: votes.StepEnded}
 	if last != want {
 		t.Errorf("this vote's step = %+v, want %+v", last, want)
 	}
@@ -446,10 +458,10 @@ func TestProcess_CommitteeDecisions(t *testing.T) {
 		got = append(got, s.Label+" | "+s.Detail)
 	}
 	want := []string{
-		"Eingereicht | 19.06.2020",
-		"Kommission WBK-N | 01.07.2021 · Folge geben (Erstrat)",
-		"Kommission WBK-S | 16.11.2021 · Keine Zustimmung",
-		"Nationalrat | 27.02.2023 · Keine Folge gegeben",
+		"Nationalrat | 19.06.2020 · eingereicht",
+		"Kommission des Nationalrats | WBK-N · 01.07.2021 · Folge gegeben",
+		"Kommission des Ständerats | WBK-S · 16.11.2021 · keine Folge gegeben",
+		"Nationalrat | 27.02.2023 · keine Folge gegeben",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("steps =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -482,13 +494,12 @@ func TestProcess_OpenEnded(t *testing.T) {
 		{
 			// Keine Abgangsentschädigungen ans Topkader: its Schlussabstimmung
 			// followed the next day, and is history the card must not show.
-			// Its recorded status history leaves out "Geplant für die
-			// Schlussabstimmung", so the first status after this vote is the
-			// "Erledigt" of the Schlussabstimmung, which must not close it.
+			// The Nationalrat agreed as Zweitrat; the Schlussabstimmungen are
+			// certain to come, whatever is recorded later.
 			name: "law adopted in the Gesamtabstimmung",
 			vote: bill(processVote(c, "38927", "20230432", typeParlIv, "Vote sur l'ensemble", "angenommen", "",
 				"Adopter le projet", "Rejeter le projet", at(1790853286360)), 1),
-			step: "01.10.2026 · Annahme in der Gesamtabstimmung", label: "Noch nicht endgültig:", next: "Schlussabstimmung beider Räte steht aus",
+			step: "Zweitrat · 01.10.2026 · Gesamtabstimmung: angenommen, ohne Abweichungen", label: "Noch nicht endgültig:", next: "Schlussabstimmung beider Räte steht aus",
 			voteAbout: "Die Erstberatung eines Erlassentwurfes endet mit der Gesamtabstimmung.",
 			verdict:   votes.VerdictAdopted,
 		},
@@ -512,10 +523,12 @@ func TestProcess_OpenEnded(t *testing.T) {
 			if err := p.Validate(); err != nil {
 				t.Fatalf("invalid process %+v: %v", p, err)
 			}
-			if !p.Open() {
+			last := p.Steps[len(p.Steps)-1]
+			if last.State == votes.StepNext {
+				last = p.Steps[len(p.Steps)-2]
+			} else if !p.Open() {
 				t.Errorf("process is not open: %+v", p.Steps)
 			}
-			last := p.Steps[len(p.Steps)-1]
 			if last.Label != "Nationalrat" || last.Detail != tt.step || last.State != votes.StepCurrent {
 				t.Errorf("last step = %+v, want Nationalrat %q, this vote's", last, tt.step)
 			}
@@ -530,7 +543,10 @@ func TestProcess_OpenEnded(t *testing.T) {
 			if p.VoteAbout != tt.voteAbout {
 				t.Errorf("VoteAbout = %q, want %q", p.VoteAbout, tt.voteAbout)
 			}
-			for _, s := range p.Steps[:len(p.Steps)-1] {
+			for _, s := range p.Steps {
+				if s.State == votes.StepCurrent || s.State == votes.StepNext {
+					break
+				}
 				if s.State != votes.StepDone && s.State != votes.StepSkipped {
 					t.Errorf("history step %+v is not a step taken", s)
 				}
@@ -565,8 +581,8 @@ func TestProcess_OpenEndedInFrenchAndItalian(t *testing.T) {
 		lang                        votes.Language
 		subtitle, step, label, next string
 	}{
-		{votes.French, "Vote sur l'ensemble", "01.10.2026 · Adoption (vote sur l’ensemble)", "Pas encore définitif:", "vote final des deux conseils encore à venir"},
-		{votes.Italian, "Votazione sul complesso", "01.10.2026 · Adozione nella votazione sul complesso", "Non ancora definitivo:", "votazione finale delle due Camere ancora da svolgere"}, //nolint:misspell // Italian
+		{votes.French, "Vote sur l'ensemble", "Second conseil · 01.10.2026 · Vote sur l’ensemble: adopté, sans divergences", "Pas encore définitif:", "vote final des deux conseils encore à venir"},
+		{votes.Italian, "Votazione sul complesso", "Seconda Camera · 01.10.2026 · Votazione sul complesso: approvato, senza divergenze", "Non ancora definitivo:", "votazione finale delle due Camere ancora da svolgere"}, //nolint:misspell // Italian
 	} {
 		t.Run(string(tt.lang), func(t *testing.T) {
 			c := newProcessClient(t)
@@ -578,13 +594,13 @@ func TestProcess_OpenEndedInFrenchAndItalian(t *testing.T) {
 			if err != nil || p == nil || p.Validate() != nil {
 				t.Fatalf("Process = %+v, %v", p, err)
 			}
-			if last := p.Steps[len(p.Steps)-1]; last.Detail != tt.step {
+			if last := p.Steps[len(p.Steps)-2]; last.Detail != tt.step {
 				t.Errorf("this vote's step = %q, want %q", last.Detail, tt.step)
 			}
 			if p.StatusLabel != tt.label || p.Next != tt.next {
 				t.Errorf("line = %q %q, want %q %q", p.StatusLabel, p.Next, tt.label, tt.next)
 			}
-			if germanWords.MatchString(p.StatusLabel + p.Next + p.VoteAbout + p.Steps[len(p.Steps)-1].Detail) {
+			if germanWords.MatchString(p.StatusLabel + p.Next + p.VoteAbout + p.Steps[len(p.Steps)-2].Detail + p.Steps[len(p.Steps)-1].Label) {
 				t.Errorf("German in %+v", p)
 			}
 		})
@@ -616,22 +632,23 @@ func voranschlagVotes(c *Client, business string) []votes.Vote {
 // posted as one group: two bills rejected, two adopted. Every bill had come
 // the same way, so the card shows that path once, and this vote's step names
 // the votes rather than a verdict, and claims none: no tick, no cross. The
-// Ständerat had decided on none of them,
-// so it is next, for the rejected bills as for the adopted.
+// Ständerat had decided on none of them, so its committee and it are next,
+// for the rejected bills as for the adopted.
 func TestProcess_GesamtabstimmungenOnSeveralBills(t *testing.T) {
 	c := newProcessClient(t)
 	p, err := c.Process(voranschlagVotes(c, "20260041"))
 	if err != nil || p == nil || p.Validate() != nil {
 		t.Fatalf("Process = %+v, %v", p, err)
 	}
-	if step := p.Steps[len(p.Steps)-2]; step.Detail != "03.12.2026 · Gesamtabstimmungen über 4 Entwürfe" || step.State != votes.StepCurrent || step.Verdict != votes.VerdictNone {
+	if step := p.Steps[len(p.Steps)-3]; step.Detail != "03.12.2026 · Gesamtabstimmungen über 4 Entwürfe" || step.State != votes.StepCurrent || step.Verdict != votes.VerdictNone {
 		t.Errorf("this vote's step = %+v", step)
 	}
-	if next := p.Steps[len(p.Steps)-1]; next.Label != "Ständerat" || next.State != votes.StepNext {
-		t.Errorf("next step = %+v, want the Ständerat", next)
+	if committee, council := p.Steps[len(p.Steps)-2], p.Steps[len(p.Steps)-1]; committee.Label != "Kommission des Ständerats" || committee.Detail != "FK-S" ||
+		council.Label != "Ständerat" || council.Detail != "Zweitrat" || council.State != votes.StepNext {
+		t.Errorf("next steps = %+v, %+v, want the FK-S and the Ständerat", committee, council)
 	}
-	if p.StatusLabel != "" || p.Next != "Ständerat" {
-		t.Errorf("line = %q %q, want the Ständerat", p.StatusLabel, p.Next)
+	if p.StatusLabel != "" || p.Next != "Vorberatung in der Kommission des Ständerats (FK-S)" {
+		t.Errorf("line = %q %q, want the FK-S", p.StatusLabel, p.Next)
 	}
 	if p.Bill != "" {
 		t.Errorf("Bill = %q, want none for votes on four bills", p.Bill)
@@ -731,8 +748,13 @@ func TestProcess_OpenEndedNamesTheRecordedNextStep(t *testing.T) {
 		next   string
 		status string
 		closed votes.StepState
+		// lastLabel is the last step's label where it is not next's.
+		lastLabel string
 	}{
-		{name: "initiative given leave", next: "Vorprüfung - in Kommission des Ständerates",
+		// The Ständerat's committee had refused leave; the Nationalrat gave
+		// it, and the committee examines it again before the Ständerat
+		// decides, as the status recorded since says.
+		{name: "initiative given leave", next: "Vorprüfung in der Kommission des Ständerats (WBK-S)", lastLabel: "Ständerat",
 			vote: processVote(c, "38787", "20260404", typeParlIv, "", "angenommen", outcomeLeave,
 				"Proposition de la majorité (donner suite)", "Proposition de la minorité (ne pas donner suite)", at(1790189649837))},
 		{name: "motion adopted as amended", next: "Überwiesen an den Bundesrat",
@@ -753,7 +775,7 @@ func TestProcess_OpenEndedNamesTheRecordedNextStep(t *testing.T) {
 				if last.State != tt.closed || !p.Ended() {
 					t.Errorf("last step %+v, want this vote's, closing the business", last)
 				}
-			} else if last.State != votes.StepNext || last.Label != tt.next {
+			} else if want := map[bool]string{true: tt.lastLabel, false: tt.next}[tt.lastLabel != ""]; last.State != votes.StepNext || last.Label != want {
 				t.Errorf("last step %+v, want the recorded status to come", last)
 			}
 		})
