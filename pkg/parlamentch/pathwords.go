@@ -36,6 +36,10 @@ type pathWords struct {
 	withDiffs       string // ResolutionId 37, as the Zweitrat's first reading
 	agreed          string // ResolutionId 3, as the Zweitrat's first reading
 	notEntered      string // ResolutionId 67 and 63
+	// overallNo is the text the service records, uncoded, for a rejection in
+	// the Gesamtabstimmung (resolutionOverallNoText): without the coded 63's
+	// "(= Nichteintreten)", which a rejected Voranschlag is not.
+	overallNo       string
 	diffs           string
 	firstIn         string // "zuerst", before the committee the Differenzbereinigung starts in
 	resolved        string
@@ -146,6 +150,7 @@ var pathWordsByLanguage = map[votes.Language]pathWords{
 		withDiffs:       "angenommen, mit Abweichungen",
 		agreed:          "angenommen, ohne Abweichungen",
 		notEntered:      "Nichteintreten",
+		overallNo:       "Ablehnung in der Gesamtabstimmung",
 		diffs:           "Differenzbereinigung",
 		firstIn:         "zuerst",
 		resolved:        "bereinigt",
@@ -188,6 +193,7 @@ var pathWordsByLanguage = map[votes.Language]pathWords{
 		withDiffs:       "adopté, avec divergences",
 		agreed:          "adopté, sans divergences",
 		notEntered:      "Non-entrée en matière",
+		overallNo:       "Rejet au vote sur l’ensemble",
 		diffs:           "Elimination des divergences",
 		firstIn:         "d’abord",
 		resolved:        "éliminées",
@@ -230,6 +236,7 @@ var pathWordsByLanguage = map[votes.Language]pathWords{
 		withDiffs:       "approvato, con divergenze",
 		agreed:          "approvato, senza divergenze",
 		notEntered:      "Non entrata in materia",
+		overallNo:       "Reiezione nella votazione sul complesso",
 		diffs:           "Appianamento delle divergenze",
 		firstIn:         "prima",
 		resolved:        "appianate",

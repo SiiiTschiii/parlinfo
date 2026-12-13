@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -67,11 +68,15 @@ const (
 	resolutionChangedDraft = 52
 	resolutionNotEntered   = 67
 	resolutionOverallNo    = 63 // Ablehnung in der Gesamtabstimmung (= Nichteintreten)
-	resolutionAgreed       = 3
-	resolutionDeviation    = 37
-	resolutionConference   = 47
-	resolutionFinalYes     = 36
-	resolutionFinalNo      = 56
+	// resolutionOverallNoText is ours: overallNoText, a rejection in the
+	// Gesamtabstimmung the service left uncoded. It is a first reading as 63
+	// is, worded as the service words it.
+	resolutionOverallNoText = -63
+	resolutionAgreed        = 3
+	resolutionDeviation     = 37
+	resolutionConference    = 47
+	resolutionFinalYes      = 36
+	resolutionFinalNo       = 56
 )
 
 // pathNeutral are the decisions on a bill that leave its path as the stages
@@ -133,6 +138,9 @@ func stagesOf(rs []resolutionDTO, v pathVote) (st billStages, today *reading, er
 			continue
 		}
 		code := r.ResolutionID
+		if code == 0 && overallNoText.MatchString(r.ResolutionText) {
+			code = resolutionOverallNoText
+		}
 		if code == resolutionFinalYes || code == resolutionFinalNo {
 			continue // read off the votes; see finalOf
 		}
@@ -147,7 +155,7 @@ func stagesOf(rs []resolutionDTO, v pathVote) (st billStages, today *reading, er
 			continue
 		}
 		switch code {
-		case resolutionAsDraft, resolutionChangedDraft, resolutionNotEntered, resolutionOverallNo, resolutionAgreed, resolutionDeviation:
+		case resolutionAsDraft, resolutionChangedDraft, resolutionNotEntered, resolutionOverallNo, resolutionOverallNoText, resolutionAgreed, resolutionDeviation:
 			switch {
 			case st.first == nil:
 				st.first = &rd
@@ -174,6 +182,13 @@ func stagesOf(rs []resolutionDTO, v pathVote) (st billStages, today *reading, er
 	return st, today, nil
 }
 
+// overallNoText is an Ablehnung in der Gesamtabstimmung the service left
+// uncoded: 26.041's first two bills, rejected by the Nationalrat as Erstrat on
+// 03.12.2026, carry the text alone, without the "(= Nichteintreten)" of the
+// coded 63, which a rejected Voranschlag is not: its rejection is a
+// Rückweisung an den Bundesrat (see processWords.overallRejected).
+var overallNoText = regexp.MustCompile(`(?i)^\s*(ablehnung in der gesamtabstimmung|rejet au vote sur l['’]ensemble|reiezione nella votazione sul complesso)\b`)
+
 // firstWord and secondWord say what each chamber's first reading did to the
 // bill. The service has coded the Erstrat's reading 37 and 3 as well (26.046,
 // 15.09.2026): an Erstrat that deviates from the draft has changed it.
@@ -183,6 +198,8 @@ func (w pathWords) firstWord(code int) string {
 		return w.changedDraft
 	case resolutionNotEntered, resolutionOverallNo:
 		return w.notEntered
+	case resolutionOverallNoText:
+		return w.overallNo
 	}
 	return w.adopted
 }
@@ -195,6 +212,8 @@ func (w pathWords) secondWord(code int) string {
 		return w.agreed
 	case resolutionNotEntered, resolutionOverallNo:
 		return w.notEntered
+	case resolutionOverallNoText:
+		return w.overallNo
 	}
 	return w.adopted
 }

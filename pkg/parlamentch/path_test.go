@@ -604,3 +604,51 @@ func TestBillPath_SharedStatus(t *testing.T) {
 		t.Errorf("next %q, want %q\n%s", p.Next, want, stepLines(p.Steps))
 	}
 }
+
+// TestStaenderat_BillProcesses draws a card per bill for the Ständerat's
+// Gesamtabstimmungen on 26.041 of 08.12.2026, as recorded on 13.12.2026. The
+// Nationalrat had rejected the first two bills as Erstrat on 03.12, which the
+// service recorded as text without a code; the next two it had adopted.
+func TestStaenderat_BillProcesses(t *testing.T) {
+	c := newPathClient(t, "26041")
+	s := &Staenderat{c: c}
+	var group []votes.Vote
+	for _, b := range []struct {
+		bill int64
+		id   string
+		at   time.Time
+		yes  int
+	}{{1, "8744", swiss(2026, 12, 8, 12, 12), 42}, {4, "8748", swiss(2026, 12, 8, 12, 36), 42}} {
+		yes, no := b.yes, 0
+		v := votes.Vote{
+			SourceID: b.id, Date: b.at, Yes: &yes, No: &no, Decision: outcomeAdopted,
+			Affair: votes.Affair{ID: "20260041", Number: "26.041", Type: typeFederalCouncil},
+		}
+		c.labels[v.SourceID] = voteLabel{subject: "Gesamtabstimmung", billNumber: b.bill, meaningYes: "Annahme des Entwurfs", meaningNo: "Ablehnung des Entwurfs"}
+		group = append(group, v)
+	}
+	if _, err := s.Process(group); err == nil {
+		t.Fatal("Process of two bills: want NoProcess")
+	}
+	ps, err := s.BillProcesses(group)
+	if err != nil || len(ps) != 2 || ps[0] == nil || ps[1] == nil {
+		t.Fatalf("BillProcesses = %+v, %v", ps, err)
+	}
+	for _, p := range ps {
+		if err := p.Validate(); err != nil {
+			t.Errorf("invalid: %v", err)
+		}
+	}
+	if got, want := stepLines(ps[0].Steps), "Nationalrat | Erstrat · 03.12.2026 · Ablehnung in der Gesamtabstimmung"; !strings.Contains(got, want) {
+		t.Errorf("Entwurf 1 steps =\n%s\nwant a line %q", got, want)
+	}
+	if want := "Differenzbereinigung, zuerst in der Kommission des Nationalrats (FK-N)"; ps[0].Next != want {
+		t.Errorf("Entwurf 1 next %q, want %q", ps[0].Next, want)
+	}
+	if got, want := stepLines(ps[1].Steps), "Nationalrat | Erstrat · 03.12.2026 · angenommen"; !strings.Contains(got, want) {
+		t.Errorf("Entwurf 4 steps =\n%s\nwant a line %q", got, want)
+	}
+	if ps[0].Bill != "Entwurf 1 von 5" || ps[1].Bill != "Entwurf 4 von 5" {
+		t.Errorf("bills %q, %q", ps[0].Bill, ps[1].Bill)
+	}
+}
