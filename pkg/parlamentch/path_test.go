@@ -3,6 +3,7 @@ package parlamentch
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -436,6 +437,79 @@ func TestStaenderat_FiledCards(t *testing.T) {
 			}
 			if p.Next != tt.next {
 				t.Errorf("Next = %q, want %q", p.Next, tt.next)
+			}
+		})
+	}
+}
+
+// What a bill's type decides, as parlament.ch's data since 2023 has it: a
+// Bundesbeschluss goes to the Schlussabstimmung (25.084), an einfacher
+// Bundesbeschluss both chambers agree on is done (24.040).
+func TestBuildPath_BillTypes(t *testing.T) {
+	w, pw := pathWordsByLanguage[votes.German], processWordsByLanguage[votes.German]
+	nr := &reading{council: councilNational, day: "2026-03-09", code: resolutionChangedDraft}
+	agreed := &reading{council: councilStates, day: "2026-06-03", code: resolutionAgreed}
+	zweitrat := pathVote{council: councilStates, adopted: true, at: swiss(2026, 6, 3, 10, 0)}
+
+	t.Run("Bundesbeschluss", func(t *testing.T) {
+		d := pathData{bill: billDTO{BillNumber: 1, BillType: billTypeDecree}, stages: billStages{first: nr}, today: agreed}
+		p, err := buildPath(w, pw, d, zweitrat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if last := p.Steps[len(p.Steps)-1]; last.Label != w.finalsBoth || p.Next != pw.pendingFinal {
+			t.Errorf("last step %+v, next %q: want the Schlussabstimmungen", last, p.Next)
+		}
+	})
+	t.Run("einfacher Bundesbeschluss", func(t *testing.T) {
+		d := pathData{bill: billDTO{BillNumber: 1, BillType: billTypeSimpleDecree}, stages: billStages{first: nr}, today: agreed}
+		p, err := buildPath(w, pw, d, zweitrat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Validate(); err != nil || !p.Ended() || p.Next != pw.done || p.StatusLabel != pw.statusHeading {
+			t.Errorf("card %+v (%v): want it done on this vote", p, err)
+		}
+	})
+}
+
+// A council's own decision of the day tells what the vote's labels may not:
+// the Nationalrat adopted 25.4556 as amended, which no rule follows; the
+// Ständerat's adoption of 25.4399 was final, the Nationalrat having adopted
+// the identical motion. With the status recorded that day, 25.4556's card
+// names where it went.
+func TestFiledPath_TodaysDecision(t *testing.T) {
+	for _, tt := range []struct {
+		business string
+		council  int
+		at       time.Time
+		ruleOnly bool
+		want     string
+	}{
+		{"20254556", councilNational, swiss(2026, 9, 22, 9, 0), true,
+			"Ständerat | 17.12.2025 · eingereicht | 00\nBundesrat | 11.02.2026 · Antrag: Annahme | 00\nStänderat | Erstrat · 10.03.2026 · angenommen | 00\n" +
+				"Nationalrat | Zweitrat · 22.09.2026 · angenommen, mit Änderung | 11\n"},
+		{"20254556", councilNational, swiss(2026, 9, 22, 9, 0), false,
+			"Ständerat | 17.12.2025 · eingereicht | 00\nBundesrat | 11.02.2026 · Antrag: Annahme | 00\nStänderat | Erstrat · 10.03.2026 · angenommen | 00\n" +
+				"Nationalrat | Zweitrat · 22.09.2026 · angenommen, mit Änderung | 11\nIn Kommission des Ständerats |  | 30\n"},
+		{"20254399", councilStates, swiss(2025, 12, 18, 9, 0), true,
+			"Ständerat | 23.10.2025 · eingereicht | 00\nBundesrat | 26.11.2025 · Antrag: Ablehnung | 00\nStänderat | 18.12.2025 · angenommen | 11\n" +
+				"Überwiesen an den Bundesrat |  | 30\n"},
+	} {
+		t.Run(fmt.Sprintf("%s ruleOnly=%v", tt.business, tt.ruleOnly), func(t *testing.T) {
+			c := newPathClient(t, "filed_today")
+			c.ruleOnly = tt.ruleOnly
+			id, _ := strconv.ParseInt(tt.business, 10, 64)
+			v := votes.Vote{SourceID: "x", Date: tt.at, Affair: votes.Affair{ID: tt.business, Type: typeMotion}}
+			p, err := c.filedPath(id, filedVote{council: tt.council, kind: typeMotion, adopted: true, v: v})
+			if err != nil || p == nil {
+				t.Fatalf("filedPath = %+v, %v", p, err)
+			}
+			if err := p.Validate(); err != nil {
+				t.Errorf("invalid: %v", err)
+			}
+			if got := stepLines(p.Steps); got != tt.want {
+				t.Errorf("steps =\n%s\nwant\n%s", got, tt.want)
 			}
 		})
 	}

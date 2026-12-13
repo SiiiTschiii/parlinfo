@@ -353,7 +353,6 @@ func (c *Client) finalVoteProcess(id int64, group []votes.Vote) (*votes.Process,
 		council: councilNational, final: final, adopted: adopted, at: v.Date,
 		yes: deint(v.Yes), no: deint(v.No), billNumber: c.labels[v.SourceID].billNumber,
 		fromFederalCouncil: kind == typeFederalCouncil,
-		ownRules:           kind == typeParlIv || kind == typeStandesIv,
 	})
 }
 
@@ -380,8 +379,7 @@ func (c *Client) overallGroupProcess(id int64, group []votes.Vote) (*votes.Proce
 		if err != nil {
 			return nil, err
 		}
-		if !adoptsBill(c.labels[v.SourceID].meaningYes) || v.Decision != outcomeAdopted ||
-			(bill.BillType != billTypeLaw && bill.BillType != billTypeOrdinance) {
+		if !adoptsBill(c.labels[v.SourceID].meaningYes) || v.Decision != outcomeAdopted || !takesFinals(bill.BillType) {
 			pending = false
 		}
 	}
@@ -482,13 +480,22 @@ func (c *Client) BillProcesses(group []votes.Vote) ([]*votes.Process, error) {
 	return out, nil
 }
 
-// The service's BillType codes for the bills whose adoption takes a
-// Schlussabstimmung without exception in its data: Bundesgesetz and
-// Verordnung (der Bundesversammlung).
+// The service's BillType codes. A Bundesgesetz, a Verordnung (der
+// Bundesversammlung) and a Bundesbeschluss, once adopted, take a
+// Schlussabstimmung; an einfacher Bundesbeschluss never does, and is done once
+// both chambers agree. Bills since 2023: 50 of 50 Bundesbeschlüsse done went
+// through the Schlussabstimmung, none of 71 einfache.
 const (
-	billTypeLaw       = 6
-	billTypeOrdinance = 7
+	billTypeLaw          = 6
+	billTypeOrdinance    = 7
+	billTypeDecree       = 8
+	billTypeSimpleDecree = 9
 )
+
+// takesFinals reports whether the bill's adoption takes a Schlussabstimmung.
+func takesFinals(billType int) bool {
+	return billType == billTypeLaw || billType == billTypeOrdinance || billType == billTypeDecree
+}
 
 // withRecordedNext ends an open process at this vote's step, with the next
 // step the rule knows: toStates names the Ständerat, which a Gesamtabstimmung

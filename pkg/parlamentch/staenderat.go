@@ -451,7 +451,6 @@ func (s *Staenderat) Process(group []votes.Vote) (*votes.Process, error) {
 	p, err := c.billPath(id, pathVote{
 		council: councilStates, final: final, adopted: v.Decision == outcomeAdopted, at: v.Date,
 		yes: deint(v.Yes), no: deint(v.No), billNumber: bill, fromFederalCouncil: kind == typeFederalCouncil,
-		ownRules: kind == typeParlIv || kind == typeStandesIv,
 	})
 	if errors.Is(err, errSeveralBills) {
 		return nil, none("mehrere Entwürfe, und das Protokoll nennt keinen")

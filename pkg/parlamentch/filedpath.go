@@ -63,11 +63,17 @@ func (c *Client) filedPath(id int64, f filedVote) (*votes.Process, error) {
 		hist = append(hist, votes.ProcessStep{Label: w.federalCouncil, Detail: dated(d, w.proposes+": "+shortProposal(p)), State: votes.StepDone})
 	}
 
-	decisions, first, decided, err := c.filedDecisions(id, f, w, outcomes)
+	decisions, first, decided, today, err := c.filedDecisions(id, f, w, outcomes)
 	if err != nil {
 		return nil, err
 	}
 	hist = append(hist, decisions...)
+	// This council's own decision of the day, where the service has it
+	// already, tells what the vote's labels may not: an amendment (25.4556,
+	// "Annahme mit Änderung"), or an adoption that is final because the other
+	// council has adopted the identical motion (25.4399).
+	f.amended = f.amended || f.adopted && amended.MatchString(today) && !unamended.MatchString(today)
+	final := f.adopted && identicalMotion.MatchString(today)
 
 	// This vote's role: a motion's first reading in either council is the
 	// Erstrat's or the Zweitrat's; a later one, after an amendment, is
@@ -81,7 +87,7 @@ func (c *Client) filedPath(id int64, f filedVote) (*votes.Process, error) {
 	}
 	detail := dated(day, word)
 	erstrat := false
-	if f.kind == typeMotion && !decided[f.council] {
+	if f.kind == typeMotion && !decided[f.council] && !final {
 		switch {
 		case first == 0:
 			erstrat = true
@@ -101,7 +107,7 @@ func (c *Client) filedPath(id int64, f filedVote) (*votes.Process, error) {
 	case f.amended:
 		// Back to the other council, or on to the Bundesrat where that
 		// council has agreed: no rule tells, the recorded status does.
-	case f.kind == typePostulat || !erstrat:
+	case f.kind == typePostulat || !erstrat || final:
 		next = append(next, votes.ProcessStep{Label: pw.transmitted, State: votes.StepNext})
 		p.Next = pw.transmitted
 	default:
@@ -129,18 +135,21 @@ func (c *Client) filedPath(id int64, f filedVote) (*votes.Process, error) {
 // vote, as steps, in order: the days before, and the other council's on the
 // vote's own day. first is the council that decided first, a motion's
 // Erstrat, and decided which councils have.
-func (c *Client) filedDecisions(id int64, f filedVote, w pathWords, outcomes filedOutcomes) (steps []votes.ProcessStep, first int, decided [3]bool, err error) {
+func (c *Client) filedDecisions(id int64, f filedVote, w pathWords, outcomes filedOutcomes) (steps []votes.ProcessStep, first int, decided [3]bool, today string, err error) {
 	day := f.v.DateString()
 	bill, err := c.billOf(id, c.labels[f.v.SourceID].billNumber)
 	if err != nil {
-		return nil, 0, decided, err
+		return nil, 0, decided, "", err
 	}
 	rs, err := c.resolutions(bill)
 	if err != nil {
-		return nil, 0, decided, err
+		return nil, 0, decided, "", err
 	}
 	for _, r := range rs {
 		d := odataDay(r.ResolutionDate)
+		if d == day && r.Council == f.council {
+			today = strings.TrimSpace(r.ResolutionText)
+		}
 		if r.Council != councilNational && r.Council != councilStates || d > day || d == day && r.Council == f.council || filedNeutral[r.ResolutionID] {
 			continue
 		}
@@ -170,8 +179,12 @@ func (c *Client) filedDecisions(id int64, f filedVote, w pathWords, outcomes fil
 		decided[r.Council] = true
 		steps = append(steps, votes.ProcessStep{Label: w.councils[r.Council], Detail: detail, State: votes.StepDone})
 	}
-	return steps, first, decided, nil
+	return steps, first, decided, today, nil
 }
+
+// identicalMotion matches the decision on a motion the other council has
+// adopted in the same words: this adoption is final.
+var identicalMotion = regexp.MustCompile(`(?i)gleich\s*lautende|même teneur|ugual tenore`)
 
 // The Federal Council's proposal on a motion or a postulate, in the short
 // words the service uses for its newer businesses: "Der Bundesrat beantragt
