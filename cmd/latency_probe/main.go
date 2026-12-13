@@ -1,10 +1,10 @@
 // latency_probe writes, for every business either federal chamber voted on in
 // the last days, the statuses and resolutions parlament.ch holds for it, as
-// latency lines (see package latency). Run hourly beside the bot, the first
-// run whose log shows a business's next status is when it was published
-// (#201). It also draws each business's card, which logs where the status
-// recorded since the vote differs from the rule's next step (event=rule). It
-// reads only; it posts and stores nothing.
+// latency lines (see package latency). Run beside the bot on each of its
+// scheduled runs, the first run whose log shows a business's next status is
+// when it was published (#201). It also draws each business's card, which
+// logs where the status recorded since the vote differs from the rule's next
+// step (event=rule). It reads only; it posts and stores nothing.
 //
 // Usage:
 //
