@@ -240,6 +240,7 @@ type pathData struct {
 	statuses  []businessStatusDTO
 	abbr      [3]string // each council's committee, as Preconsultation abbreviates it
 	other     *finalVote
+	bills     int // the business's numbered bills
 }
 
 func (c *Client) billPath(id int64, v pathVote) (*votes.Process, error) {
@@ -275,7 +276,7 @@ func (c *Client) pathData(id int64, v pathVote) (pathData, error) {
 	if err != nil {
 		return d, err
 	}
-	d.bill = bill
+	d.bill, d.bills = bill, c.billCounts[id]
 	rs, err := c.resolutions(bill)
 	if err != nil {
 		return d, err
@@ -451,8 +452,9 @@ func (pb *pathBuilder) overallVote() error {
 			}
 		}
 		// An einfacher Bundesbeschluss both chambers agree on is done: it
-		// takes no Schlussabstimmung.
-		if agreed && d.bill.BillType == billTypeSimpleDecree {
+		// takes no Schlussabstimmung. The business is, where it is its only
+		// bill; another goes on (23.073, a Bundesgesetz beside it).
+		if agreed && d.bill.BillType == billTypeSimpleDecree && d.bills <= 1 {
 			pb.cur.State = votes.StepCompleted
 			pb.p.StatusLabel, pb.p.Next = pb.pw.statusHeading, pb.pw.done
 		}

@@ -55,13 +55,7 @@ func (c *Client) filedPath(id int64, f filedVote) (*votes.Process, error) {
 	}
 	b := bs[0]
 
-	var hist []votes.ProcessStep
-	if d := odataDay(b.SubmissionDate); d != "" && (b.SubmissionCouncil == councilNational || b.SubmissionCouncil == councilStates) {
-		hist = append(hist, votes.ProcessStep{Label: w.councils[b.SubmissionCouncil], Detail: dated(d, w.filed), State: votes.StepDone})
-	}
-	if p, d := strings.TrimSpace(b.FederalCouncilProposalText), odataDay(b.FederalCouncilProposalDate); p != "" && d != "" && d < day {
-		hist = append(hist, votes.ProcessStep{Label: w.federalCouncil, Detail: dated(d, w.proposes+": "+shortProposal(p)), State: votes.StepDone})
-	}
+	hist := filedOpening(b, w, day)
 
 	decisions, first, decided, today, err := c.filedDecisions(id, f, w, outcomes)
 	if err != nil {
@@ -128,7 +122,27 @@ func (c *Client) filedPath(id int64, f filedVote) (*votes.Process, error) {
 	}
 	hist = votes.TrimHistory(hist, votes.MaxProcessSteps-1-len(next))
 	p.Steps = append(append(hist, cur), next...)
+	if final {
+		// The council's own decision says where the motion goes, and the
+		// status recorded that day can say otherwise for a while: "In
+		// Kommission des Ständerats" the morning 25.4392 was adopted for
+		// good, "Überwiesen an den Bundesrat" three days later.
+		return p, nil
+	}
 	return c.withRecorded(id, f.council, f.v.Date, p), nil
+}
+
+// filedOpening opens the card: when and where the business was filed, and
+// the Federal Council's proposal on it, where it came before the vote.
+func filedOpening(b processBusinessDTO, w pathWords, day string) []votes.ProcessStep {
+	var hist []votes.ProcessStep
+	if d := odataDay(b.SubmissionDate); d != "" && (b.SubmissionCouncil == councilNational || b.SubmissionCouncil == councilStates) {
+		hist = append(hist, votes.ProcessStep{Label: w.councils[b.SubmissionCouncil], Detail: dated(d, w.filed), State: votes.StepDone})
+	}
+	if p, d := strings.TrimSpace(b.FederalCouncilProposalText), odataDay(b.FederalCouncilProposalDate); p != "" && d != "" && d < day {
+		hist = append(hist, votes.ProcessStep{Label: w.federalCouncil, Detail: dated(d, w.proposes+": "+shortProposal(p)), State: votes.StepDone})
+	}
+	return hist
 }
 
 // filedDecisions are each council's decisions on the business before the
@@ -183,8 +197,10 @@ func (c *Client) filedDecisions(id int64, f filedVote, w pathWords, outcomes fil
 }
 
 // identicalMotion matches the decision on a motion the other council has
-// adopted in the same words: this adoption is final.
-var identicalMotion = regexp.MustCompile(`(?i)gleich\s*lautende|même teneur|ugual tenore`)
+// adopted in the same words: "Definitive Annahme. Der andere Rat hat die
+// gleich lautende Motion angenommen.", this adoption final. Not "Annahme im
+// Erstrat. Der andere Rat hat die gleich lautende Motion abgelehnt." (24.3824).
+var identicalMotion = regexp.MustCompile(`(?i)^\s*(definitive annahme|adoption définitive|adozione definitiva)\b`)
 
 // The Federal Council's proposal on a motion or a postulate, in the short
 // words the service uses for its newer businesses: "Der Bundesrat beantragt

@@ -461,6 +461,16 @@ func TestBuildPath_BillTypes(t *testing.T) {
 			t.Errorf("last step %+v, next %q: want the Schlussabstimmungen", last, p.Next)
 		}
 	})
+	t.Run("einfacher Bundesbeschluss beside another bill", func(t *testing.T) {
+		d := pathData{bill: billDTO{BillNumber: 2, BillType: billTypeSimpleDecree}, bills: 2, stages: billStages{first: nr}, today: agreed}
+		p, err := buildPath(w, pw, d, zweitrat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p.Ended() {
+			t.Errorf("card %+v: the business goes on with its other bill (23.073)", p)
+		}
+	})
 	t.Run("einfacher Bundesbeschluss", func(t *testing.T) {
 		d := pathData{bill: billDTO{BillNumber: 1, BillType: billTypeSimpleDecree}, stages: billStages{first: nr}, today: agreed}
 		p, err := buildPath(w, pw, d, zweitrat)
@@ -476,8 +486,10 @@ func TestBuildPath_BillTypes(t *testing.T) {
 // A council's own decision of the day tells what the vote's labels may not:
 // the Nationalrat adopted 25.4556 as amended, which no rule follows; the
 // Ständerat's adoption of 25.4399 was final, the Nationalrat having adopted
-// the identical motion. With the status recorded that day, 25.4556's card
-// names where it went.
+// the identical motion, and so was 25.4392's, though the status that day
+// said otherwise; 24.3824's was not, the other council having rejected the
+// identical motion. With the status recorded that day, 25.4556's card names
+// where it went.
 func TestFiledPath_TodaysDecision(t *testing.T) {
 	for _, tt := range []struct {
 		business string
@@ -492,6 +504,12 @@ func TestFiledPath_TodaysDecision(t *testing.T) {
 		{"20254556", councilNational, swiss(2026, 9, 22, 9, 0), false,
 			"Ständerat | 17.12.2025 · eingereicht | 00\nBundesrat | 11.02.2026 · Antrag: Annahme | 00\nStänderat | Erstrat · 10.03.2026 · angenommen | 00\n" +
 				"Nationalrat | Zweitrat · 22.09.2026 · angenommen, mit Änderung | 11\nIn Kommission des Ständerats |  | 30\n"},
+		{"20254392", councilNational, swiss(2025, 12, 15, 9, 0), false,
+			"Nationalrat | 14.10.2025 · eingereicht | 00\nBundesrat | 26.11.2025 · Antrag: Ablehnung | 00\nNationalrat | 15.12.2025 · angenommen | 11\n" +
+				"Überwiesen an den Bundesrat |  | 30\n"},
+		{"20243824", councilStates, swiss(2025, 3, 19, 9, 0), true,
+			"Ständerat | 03.09.2024 · eingereicht | 00\nBundesrat | 20.11.2024 · Antrag: Ablehnung | 00\nStänderat | Erstrat · 19.03.2025 · angenommen | 11\n" +
+				"Kommission des Nationalrats | APK-N | 30\nNationalrat | Zweitrat | 30\n"},
 		{"20254399", councilStates, swiss(2025, 12, 18, 9, 0), true,
 			"Ständerat | 23.10.2025 · eingereicht | 00\nBundesrat | 26.11.2025 · Antrag: Ablehnung | 00\nStänderat | 18.12.2025 · angenommen | 11\n" +
 				"Überwiesen an den Bundesrat |  | 30\n"},
