@@ -578,3 +578,29 @@ func TestWithRecorded_LogsWhereTheRuleDiffers(t *testing.T) {
 		}
 	}
 }
+
+// TestBillPath_SharedStatus draws the card of 26.051's MWSTG, which the
+// Nationalrat passed unamended as Zweitrat on 01.12.2026, as recorded on
+// 13.12.2026. The business's status of 10.12, "In Kommission des
+// Nationalrats", was the other bills' Differenzbereinigung: a card for one of
+// several bills keeps the rule's step.
+func TestBillPath_SharedStatus(t *testing.T) {
+	c := newPathClient(t, "26051")
+	v := votes.Vote{
+		SourceID: "33306", Date: swiss(2026, 12, 1, 10, 42), Subtitle: "Gesamtabstimmung",
+		Affair: votes.Affair{ID: "20260051", Number: "26.051", Type: typeFederalCouncil},
+	}
+	yes, no := 100, 92
+	v.Yes, v.No, v.Decision = &yes, &no, outcomeAdopted
+	c.labels[v.SourceID] = voteLabel{billNumber: 2, subject: "Gesamtabstimmung", meaningYes: "Annahme des Entwurfs", meaningNo: "Ablehnung des Entwurfs"}
+	p, err := c.Process([]votes.Vote{v})
+	if err != nil || p == nil {
+		t.Fatalf("Process = %+v, %v", p, err)
+	}
+	if err := p.Validate(); err != nil {
+		t.Errorf("invalid process: %v", err)
+	}
+	if want := "Schlussabstimmung beider Räte steht aus"; p.Next != want {
+		t.Errorf("next %q, want %q\n%s", p.Next, want, stepLines(p.Steps))
+	}
+}

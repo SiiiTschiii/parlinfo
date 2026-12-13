@@ -529,7 +529,7 @@ func (c *Client) withRecordedNext(id int64, v votes.Vote, steps []votes.ProcessS
 			p.StatusLabel, p.Next = w.pendingHeading, w.pendingFinal
 		}
 	}
-	return c.withRecorded(id, c.labels[v.SourceID].billNumber, councilNational, v.Date, p)
+	return c.withRecorded(id, c.labels[v.SourceID].billNumber, councilNational, v.Date, false, p)
 }
 
 // statusDone is the service's BusinessStatusId for "Erledigt".

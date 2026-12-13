@@ -171,12 +171,22 @@ func (e expectation) agrees(r expectation) bool {
 
 // withRecorded lets the status the service recorded since the vote take
 // precedence over the rule's next step, as the comment at the top says.
-func (c *Client) withRecorded(id, billNumber int64, council int, at time.Time, p *votes.Process) *votes.Process {
+// shared is a card drawn for one of several bills, which only Erledigt
+// overrides.
+func (c *Client) withRecorded(id, billNumber int64, council int, at time.Time, shared bool, p *votes.Process) *votes.Process {
 	if p == nil || c.ruleOnly || at.IsZero() {
 		return p
 	}
 	s, ok := c.recordedNext(id, billNumber, council, at)
 	if !ok {
+		return p
+	}
+	if shared && statusNext[s.BusinessStatusID].kind != nextDone {
+		// The status is the business's, and with several bills it may be
+		// another bill's step: 26.051's MWSTG passed both councils
+		// unamended on 01.12.2026, and the NR committee recorded on 10.12
+		// was the other bills' Differenzbereinigung. Only Erledigt speaks
+		// for every bill.
 		return p
 	}
 	w, pw := c.pathWords(), c.processWords()
