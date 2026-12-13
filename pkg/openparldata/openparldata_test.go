@@ -81,6 +81,8 @@ func fixtureFor(r *http.Request) (string, bool) {
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 
 	switch {
+	case len(parts) == 3 && parts[0] == "affairs" && parts[2] == "docs":
+		return "zh_docs_" + parts[1] + ".json", true
 	case len(parts) == 3 && parts[0] == "affairs" && parts[2] == "contributors":
 		return "zh_contributors_" + parts[1] + ".json", true
 	case len(parts) == 3 && parts[0] == "groups" && parts[2] == "memberships":

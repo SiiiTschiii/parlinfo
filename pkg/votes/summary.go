@@ -43,6 +43,11 @@ type Summary struct {
 	// footer prints it: "Medienmitteilung des Bundesrates vom 13.03.2026".
 	// Empty when Change is.
 	Source string
+
+	// Site is where the whole text can be read, as the card's footer names
+	// it: "parlament.ch", "kantonsrat.zh.ch". The card quotes, so it always
+	// says where the quote can be checked.
+	Site string
 }
 
 // SummaryKind is the question a summary answers.
@@ -66,7 +71,8 @@ const (
 )
 
 // Validate reports why s cannot be shown, or nil. The card needs text for its
-// kind and a source for any press release it quotes.
+// kind, a source for any press release it quotes and the site that has the
+// whole text.
 func (s *Summary) Validate() error {
 	if s == nil {
 		return errors.New("no summary")
@@ -86,6 +92,9 @@ func (s *Summary) Validate() error {
 	}
 	if change != "" && strings.TrimSpace(s.Source) == "" {
 		return errors.New("a quoted press release needs its source")
+	}
+	if strings.TrimSpace(s.Site) == "" {
+		return errors.New("a quote needs the site where it can be checked")
 	}
 	return nil
 }

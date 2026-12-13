@@ -31,7 +31,7 @@ func TestAttachSummaries(t *testing.T) {
 		return g
 	}
 	src := summarySource{
-		answers: map[string]*votes.Summary{"ok": {Kind: votes.SummaryMotion, Asked: "Der Bundesrat wird beauftragt."}},
+		answers: map[string]*votes.Summary{"ok": {Kind: votes.SummaryMotion, Asked: "Der Bundesrat wird beauftragt.", Site: "parlament.ch"}},
 		errs:    map[string]error{"down": errors.New("service unavailable")},
 	}
 	groups := [][]votes.Vote{group("ok", 2), group("none", 1), group("down", 1)}
