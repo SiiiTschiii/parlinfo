@@ -38,7 +38,12 @@ the ways `summary.go` has to read — spaced and plain headings, a committee's
 filing, a title wrapping over a blank line, a mistyped KR-Nr., a footnote, a
 parliamentary initiative over three pages — with every other document of the
 business left beside them, so the tests also show which document is chosen.
-Each document is cut to the fields `docDTO` reads:
+Eight Vorlagen join them for `credit.go`: six credits and contributions — the
+government's motion alone, a committee's after it, a minority's motion before
+clause I and after it, a committee footnote falling between two clauses — and a
+law and a report, which get no card. Their minutes and debate protocols are left
+out but for one beside the motions, to keep the files small. Each document is
+cut to the fields `docDTO` reads:
 
     /v1/affairs/<id>/docs?limit=100                           -> zh_docs_<id>.json
 

@@ -21,7 +21,8 @@ import (
 // business goes next.
 //
 // The quoted text names its source on the line under it: the text the
-// business was filed with, or the Federal Council's press release on a bill.
+// business was filed with, the Federal Council's press release on a bill, or
+// the motion a Kantonsrat credit is decided on.
 //
 // The text fills the card. It is set as large as it fits whole, down to
 // summaryBodyMin; only a text too long for the card even then is cut, at the
@@ -129,13 +130,13 @@ func cutToLines(face font.Face, text string, width, n int) []string {
 	if len(all) <= n {
 		return all
 	}
-	words := strings.Fields(text)
+	words := wordsOf(text)
 	// Start from the words of the first n lines: the cut is at or just
 	// before them, and counting down from the whole text would rewrap a
 	// long press release once per word.
 	// A word too wide for the column is split into several lines, so the
 	// count can exceed the text's own words.
-	keep := min(len(strings.Fields(strings.Join(all[:n], " "))), len(words))
+	keep := min(len(wordsOf(strings.Join(all[:n], " "))), len(words))
 	for keep > 0 && len(wrapText(face, strings.Join(words[:keep], " ")+summaryCut, width)) > n {
 		keep--
 	}
@@ -146,7 +147,7 @@ func cutToLines(face font.Face, text string, width, n int) []string {
 	}
 	kept := words[:keep]
 	lastLine := wrapText(face, strings.Join(kept, " "), width)
-	tail := len(strings.Fields(lastLine[len(lastLine)-1]))
+	tail := len(wordsOf(lastLine[len(lastLine)-1]))
 	for j := len(kept) - 1; j >= len(kept)-tail && j > 0; j-- {
 		if endsSentence(kept[j]) {
 			kept = kept[:j+1]

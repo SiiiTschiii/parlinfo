@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/siiitschiii/parlinfo/pkg/votes"
@@ -39,9 +40,10 @@ var _ votes.SummarySource = (*Client)(nil)
 //
 // The rules were read off the 117 motions, postulates and parliamentary
 // initiatives filed between November 2025 and December 2026, all of which they
-// read. Einzelinitiativen and Behördeninitiativen are letters from citizens
-// and communes in no fixed form, and get no card; neither do Vorlagen, whose
-// "Worum geht es?" is a different section of a different document.
+// read. Einzelinitiativen and Behördeninitiativen get no card: what is on file
+// when the Kantonsrat first votes on one is the letter it was sent as —
+// scanned, in no fixed form, and for an Einzelinitiative under the sender's
+// home address. Vorlagen are read by creditSummary.
 
 // kantonsratBodyKey is the one body these rules were read off. The documents
 // of other bodies OpenParlData serves are laid out their own way.
@@ -81,19 +83,45 @@ func (c *Client) Summary(group []votes.Vote) (*votes.Summary, error) {
 		return nil, nil
 	}
 	a := group[0].Affair
-	k, ok := summaryKinds[a.Type]
-	if !ok || a.ID == "" || a.Number == "" || a.Title == "" {
+	if a.ID == "" || a.Number == "" || a.Title == "" {
 		return nil, nil
 	}
-	var resp docsResponse
-	if err := c.get(fmt.Sprintf("/affairs/%s/docs", url.PathEscape(a.ID)), url.Values{"limit": {"100"}}, &resp); err != nil {
+	k, ok := summaryKinds[a.Type]
+	if !ok && a.Type != vorlageType {
+		return nil, nil
+	}
+	docs, err := c.docs(a.ID)
+	if err != nil {
 		return nil, err
 	}
-	asked := filedDemand(resp.Data, k.heading, a.Number, a.Title)
+	if !ok {
+		return creditSummary(docs, a.Number, latestDate(group)), nil
+	}
+	asked := filedDemand(docs, k.heading, a.Number, a.Title)
 	if asked == "" {
 		return nil, nil
 	}
 	return &votes.Summary{Kind: k.kind, Asked: asked, Site: kantonsratSite}, nil
+}
+
+// latestDate is the day of the group's last vote, or zero when none has one.
+func latestDate(group []votes.Vote) time.Time {
+	var last time.Time
+	for _, v := range group {
+		if v.Date.After(last) {
+			last = v.Date
+		}
+	}
+	return last
+}
+
+// docs fetches every document of a Geschäft, with the text of its PDF.
+func (c *Client) docs(affairID string) ([]docDTO, error) {
+	var resp docsResponse
+	if err := c.get(fmt.Sprintf("/affairs/%s/docs", url.PathEscape(affairID)), url.Values{"limit": {"100"}}, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Data, nil
 }
 
 // filedDemand finds the text a business was filed with among its documents
@@ -231,9 +259,13 @@ var (
 	// Four letters at least, so "m2" and "CO2" are left alone.
 	reFootnote = regexp.MustCompile(`(\p{L}{3}\p{Ll})\d{1,2}([\s.,;:!?)]|$)`)
 	// rePageNumber is the number the PDF prints atop every page after the
-	// first, on a line of its own: "- 2 -".
-	rePageNumber = regexp.MustCompile(`(?m)^[ \t]*-[ \t]*\d+[ \t]*-[ \t]*$`)
+	// first, on a line of its own: "- 2 -", or "– 2 –" in a Vorlage.
+	rePageNumber = regexp.MustCompile(`(?m)^[ \t]*[-–][ \t]*\d+[ \t]*[-–][ \t]*$`)
 	reSpace      = regexp.MustCompile(`\s+`)
+	// thinSpaces are the narrow spaces a PDF sets in amounts and after
+	// abbreviations ("Fr. 16 281 390", "Nr. 4960"). The card's fonts have no
+	// glyph for them; a no-break space keeps both the look and the line.
+	thinSpaces = strings.NewReplacer("\u2006", "\u00a0", "\u2009", "\u00a0", "\u202f", "\u00a0")
 )
 
 // keptHyphen lists the words after which a hyphen at a line's end is the
@@ -245,7 +277,8 @@ var keptHyphen = map[string]bool{
 
 // tidy turns the PDF's lines back into running text.
 //
-// Page numbers go, and so do footnote numbers glued to a word.
+// Page numbers go, and so do footnote numbers glued to a word. Thin spaces
+// become no-break spaces.
 // A word broken at a line's end is joined again: "ergän-/zend" is
 // "ergänzend". The hyphen stays where the next line starts with a capital,
 // which is a compound ("J+S-/Beiträge"), or with a conjunction, which is an
@@ -267,6 +300,7 @@ func tidy(s string) string {
 		}
 	})
 	s = reFootnote.ReplaceAllString(s, "$1$2")
+	s = thinSpaces.Replace(s)
 	return strings.TrimSpace(reSpace.ReplaceAllString(s, " "))
 }
 

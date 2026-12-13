@@ -21,7 +21,8 @@ const Omission = "[…]"
 // postulate asks for, or what the bill changes.
 //
 // Every text in it is the source's own, quoted, never a paraphrase: the text a
-// member submitted, or sentences from the government's press release. The
+// member submitted, sentences from the government's press release, or the
+// decision a motion asks the parliament to take. The
 // card says which, and links to where it can be checked; a summary in our
 // words would be the one text on the card that is not the parliament's, and
 // could not be checked against it.
@@ -35,13 +36,13 @@ type Summary struct {
 	Asked string
 
 	// Change is what a bill is about, quoted from the press release published
-	// with it, every omission marked with Omission. Empty for a business that
-	// only asks.
+	// with it or from the decision the parliament is asked to take, every
+	// omission marked with Omission. Empty for a business that only asks.
 	Change string
 
-	// Source names the press release Change is quoted from, as the card's
-	// footer prints it: "Medienmitteilung des Bundesrates vom 13.03.2026".
-	// Empty when Change is.
+	// Source names the text Change is quoted from, as the card prints it:
+	// "Medienmitteilung des Bundesrates vom 13.03.2026", "Antrag des
+	// Regierungsrates vom 8. Juli 2026". Empty when Change is.
 	Source string
 
 	// Site is where the whole text can be read, as the card's footer names
@@ -66,13 +67,13 @@ const (
 	// SummaryCantonal: what the canton asks for, in a Standesinitiative.
 	SummaryCantonal
 	// SummaryBill: what the bill is about, from the government's press
-	// release.
+	// release or, for a Kantonsrat credit, from the decision moved.
 	SummaryBill
 )
 
 // Validate reports why s cannot be shown, or nil. The card needs text for its
-// kind, a source for any press release it quotes and the site that has the
-// whole text.
+// kind, a source for any bill text it quotes and the site that has the whole
+// text.
 func (s *Summary) Validate() error {
 	if s == nil {
 		return errors.New("no summary")
@@ -91,7 +92,7 @@ func (s *Summary) Validate() error {
 		return errors.New("unknown summary kind")
 	}
 	if change != "" && strings.TrimSpace(s.Source) == "" {
-		return errors.New("a quoted press release needs its source")
+		return errors.New("a quoted bill text needs its source")
 	}
 	if strings.TrimSpace(s.Site) == "" {
 		return errors.New("a quote needs the site where it can be checked")
