@@ -967,6 +967,28 @@ func TestWrapTextKeepsParagraphs(t *testing.T) {
 	}
 }
 
+// A no-break space holds an amount together: the line breaks before "Fr.",
+// not inside "Fr. 365 500 000".
+func TestWrapTextKeepsNoBreakSpaces(t *testing.T) {
+	face, err := loadFace(goregular.TTF, 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	amount := "Fr.\u00a0365\u00a0500\u00a0000"
+	text := "höchstens aber " + amount + " zugesichert"
+	width := font.MeasureString(face, "höchstens aber Fr. 365").Ceil()
+	got := wrapText(face, text, width)
+	found := false
+	for _, line := range got {
+		if strings.Contains(line, amount) {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("wrapText = %q, want %q whole on one line", got, amount)
+	}
+}
+
 // A card shared on its own still says which vote it is, by the numbers the
 // source's own database finds it by; a source without vote numbers prints
 // only the date.

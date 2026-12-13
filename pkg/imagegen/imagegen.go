@@ -251,7 +251,7 @@ func wrapText(face font.Face, text string, maxWidth int) []string {
 		return lines
 	}
 	var words []string
-	for _, w := range strings.Fields(text) {
+	for _, w := range wordsOf(text) {
 		words = append(words, splitToWidth(face, w, maxWidth)...)
 	}
 	if len(words) == 0 {
@@ -271,6 +271,15 @@ func wrapText(face font.Face, text string, maxWidth int) []string {
 	}
 	lines = append(lines, line)
 	return lines
+}
+
+// wordsOf splits text into the words wrapping may break between. A no-break
+// space joins two words into one, as typesetting has it: "Fr. 16 281 390",
+// "Nr. 4960" stay on one line.
+func wordsOf(text string) []string {
+	return strings.FieldsFunc(text, func(r rune) bool {
+		return r != '\u00a0' && unicode.IsSpace(r)
+	})
 }
 
 // splitToWidth breaks one word too wide for the column into the widest pieces
@@ -312,7 +321,7 @@ func titleBlockHeight(face font.Face, n int) int {
 // before any wrapping splits it.
 func widestWord(face font.Face, text string) int {
 	widest := 0
-	for _, w := range strings.Fields(text) {
+	for _, w := range wordsOf(text) {
 		if adv := font.MeasureString(face, w).Ceil(); adv > widest {
 			widest = adv
 		}
@@ -448,7 +457,7 @@ func appendEllipsis(face font.Face, line string, maxWidth int) string {
 	fits := func(s string) bool {
 		return font.MeasureString(face, s+ellipsis).Ceil() <= maxWidth
 	}
-	words := strings.Fields(line)
+	words := wordsOf(line)
 	for len(words) > 1 {
 		if candidate := trimForEllipsis(strings.Join(words, " ")); fits(candidate) {
 			return candidate + ellipsis

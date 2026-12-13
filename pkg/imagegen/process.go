@@ -155,10 +155,10 @@ func (f cardFooter) lines(fonts *fontSet) [][]footerWord {
 		return nil
 	}
 	var words []footerWord
-	for _, w := range strings.Fields(f.label) {
+	for _, w := range wordsOf(f.label) {
 		words = append(words, footerWord{w, true})
 	}
-	for _, w := range strings.Fields(f.text) {
+	for _, w := range wordsOf(f.text) {
 		words = append(words, footerWord{w, false})
 	}
 

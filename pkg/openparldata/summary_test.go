@@ -106,7 +106,7 @@ func TestSummary_None(t *testing.T) {
 		requests int
 	}{
 		{"an Anfrage asks questions", voteOn("297067", "Anfrage", "87/2026", "Kantonale J+S-Beiträge"), 0},
-		{"a Vorlage is not a demand", voteOn("297067", "Vorlage", "87/2026", "Kantonale J+S-Beiträge"), 0},
+		{"an Einzelinitiative is a letter", voteOn("297067", "Einzelinitiative", "87/2026", "Kantonale J+S-Beiträge"), 0},
 		{"no business", []votes.Vote{{}}, 0},
 		{"no votes", nil, 0},
 		// The title the API gives is not the one the text was filed under:
@@ -177,6 +177,7 @@ func TestTidy(t *testing.T) {
 		"80 m2 und CO2 sowie Art. 5":    "80 m2 und CO2 sowie Art. 5",
 		"Ende.\n\n- 2 - \n\nC. Weiter":  "Ende. C. Weiter", // a page number
 		"  viel   \n  Raum  ":           "viel Raum",
+		"Fr.\u200616\u2009281\u202f390": "Fr.\u00a016\u00a0281\u00a0390", // thin spaces
 	}
 	for in, want := range cases {
 		if got := tidy(in); got != want {
