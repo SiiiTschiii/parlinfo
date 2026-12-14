@@ -1286,6 +1286,9 @@ contacts:
       - url: https://x.com/Sarah_Wyss
         verified: true
   - name: Sibel Arslan
+    instagram:
+      - url: https://www.instagram.com/sibelarslanbs/
+        verified: true
   - name: Sidney Kamerzin
     facebook:
       - url: https://www.facebook.com/sidneykamerzin.ch
