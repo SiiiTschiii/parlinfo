@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/ledongthuc/pdf"
 	"golang.org/x/text/unicode/norm"
@@ -116,7 +117,14 @@ func headerFirst(data []byte) []byte {
 func pageLines(glyphs []pdf.Text) []protocolLine {
 	var ts []pdf.Text
 	for _, g := range glyphs {
-		g.S = strings.NewReplacer("\n", "", "\r", "", "�", "").Replace(g.S)
+		g.S = strings.NewReplacer("\n", "", "\r", "").Replace(g.S)
+		// The reader decodes a second, empty glyph after many a dash, umlaut
+		// and closing quote: U+FFFD drawn with no width, standing for nothing
+		// the page shows. One with a width stands for a character it could
+		// not decode, and stays, for the line to be marked unsure.
+		if g.W == 0 {
+			g.S = strings.ReplaceAll(g.S, "\ufffd", "")
+		}
 		if g.S == "" || g.Y > pageBodyTop || g.Y < pageBodyBottom {
 			continue
 		}
@@ -150,7 +158,7 @@ func pageLines(glyphs []pdf.Text) []protocolLine {
 			}
 			marked := g.W == 0 && k+1 < len(row) && isMark(row[k+1].S)
 			for _, r := range g.S {
-				if unicode.Is(unicode.Co, r) || (g.W == 0 && !marked && (unicode.IsLetter(r) || unicode.IsDigit(r))) {
+				if unicode.Is(unicode.Co, r) || r == utf8.RuneError || (g.W == 0 && !marked && (unicode.IsLetter(r) || unicode.IsDigit(r))) {
 					unsure = true
 				}
 			}
