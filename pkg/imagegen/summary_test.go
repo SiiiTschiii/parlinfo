@@ -196,6 +196,18 @@ func TestSummaryAlt_KeepsTheSource(t *testing.T) {
 	}
 }
 
+func TestSummaryAlt_ChangeRequested(t *testing.T) {
+	s := votes.Summary{Kind: votes.SummaryPostulate, Asked: "Der Stadtrat wird aufgefordert zu prüfen.", Site: "gemeinderat-zuerich.ch"}
+	if alt := summaryAlt(withSummary(testfixtures.SingleVoteAngenommen(), s)); strings.Contains(alt, "Textänderung") {
+		t.Errorf("alt text names a change nobody moved:\n%s", alt)
+	}
+	s.ChangeRequested = true
+	want := "(Eingereichter Text; vor der Abstimmung wurde eine Textänderung beantragt)"
+	if alt := summaryAlt(withSummary(testfixtures.SingleVoteAngenommen(), s)); !strings.Contains(alt, want) {
+		t.Errorf("alt text lacks %q:\n%s", want, alt)
+	}
+}
+
 func mustFace(t *testing.T, size float64) font.Face {
 	t.Helper()
 	f, err := loadFace(goregular.TTF, size)

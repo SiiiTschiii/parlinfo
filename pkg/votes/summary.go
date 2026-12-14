@@ -49,6 +49,13 @@ type Summary struct {
 	// it: "parlament.ch", "kantonsrat.zh.ch". The card quotes, so it always
 	// says where the quote can be checked.
 	Site string
+
+	// ChangeRequested reports that a change to the text Asked quotes was
+	// moved in a sitting before the vote. The card then says so beside the
+	// quote, because the text voted on may not be the one quoted. It does
+	// not say whether the change carried: the sources record that days after
+	// the bot has posted.
+	ChangeRequested bool
 }
 
 // SummaryKind is the question a summary answers.
