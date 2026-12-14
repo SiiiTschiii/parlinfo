@@ -62,8 +62,10 @@ type processGeschaeft struct {
 }
 
 type processStep struct {
-	Name  string `xml:"AblaufschrittName"`
-	Datum struct {
+	Name string `xml:"AblaufschrittName"`
+	// Beschlussnummer numbers the step's entry in the sitting's protocol.
+	Beschlussnummer string `xml:"Beschlussnummer"`
+	Datum           struct {
 		Start string `xml:"Start"`
 		Text  string `xml:"Text"`
 	} `xml:"Datum"`

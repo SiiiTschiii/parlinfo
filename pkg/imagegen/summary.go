@@ -52,15 +52,19 @@ func HasSummaryCard(group []votes.Vote) bool {
 // text and where that text comes from.
 func summaryContent(s *votes.Summary, l votes.Language) (heading, text, source string) {
 	w := voteformat.W(l)
+	submitted := w.SubmittedText
+	if s.ChangeRequested {
+		submitted += "; " + w.ChangeAsked
+	}
 	switch s.Kind {
 	case votes.SummaryMotion:
-		return w.AsksMotion, s.Asked, w.SubmittedText
+		return w.AsksMotion, s.Asked, submitted
 	case votes.SummaryPostulate:
-		return w.AsksPostulate, s.Asked, w.SubmittedText
+		return w.AsksPostulate, s.Asked, submitted
 	case votes.SummaryInitiative:
-		return w.AsksInitiative, s.Asked, w.SubmittedText
+		return w.AsksInitiative, s.Asked, submitted
 	case votes.SummaryCantonal:
-		return w.AsksCanton, s.Asked, w.SubmittedText
+		return w.AsksCanton, s.Asked, submitted
 	case votes.SummaryBill:
 		return w.About, s.Change, s.Source
 	}
