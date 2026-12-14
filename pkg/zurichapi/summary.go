@@ -264,14 +264,23 @@ var keptHyphen = map[string]bool{
 	"bzw": true, "resp": true, "als": true, "noch": true, "wie": true,
 }
 
+// brokenWords are the words a line break can split before what reads as a
+// conjunction: "so-/wie" is "sowie", not an elided "so-".
+var brokenWords = map[string]bool{"sowie": true, "dennoch": true}
+
+// reAcronymEnd is the end of a word part in capitals, "IT-" or "ÖV-": the
+// author's hyphen, which a compound keeps before a lower-case word.
+var reAcronymEnd = regexp.MustCompile(`\p{Lu}\p{Lu}-$`)
+
 // joinLines sets a reprinted text's lines as running text.
 //
 // The protocol hyphenates: a line ending in a letter and "-" was broken
 // there, and is joined again where the next line goes on in lower case
-// ("syste-/matischer"). Any other hyphen at a line's end is the author's and
-// stays, with no space after it: before a capital it joins a compound
-// ("Stadtrat-/Weisung"), after a digit a range ("2026-/2028"). Before a
-// conjunction it is an elision, and the space stays too ("Beratungs-/und").
+// ("syste-/matischer", "so-/wie"). Any other hyphen at a line's end is the
+// author's and stays, with no space after it: before a capital it joins a
+// compound ("Stadtrat-/Weisung"), after a digit a range ("2026-/2028"), after
+// an acronym a compound in lower case ("IT-/gestützte"). Before a conjunction
+// it is an elision, and the space stays too ("Beratungs-/und").
 func joinLines(lines []string) string {
 	var b strings.Builder
 	for i, l := range lines {
@@ -280,9 +289,15 @@ func joinLines(lines []string) string {
 			next := []rune(l)[0]
 			word := strings.TrimRight(strings.ToLower(strings.Fields(l)[0]), ".,;:")
 			hyphen := len(r) >= 2 && r[len(r)-1] == '-' && !unicode.IsSpace(r[len(r)-2])
+			part := ""
+			if f := strings.Fields(lines[i-1]); len(f) > 0 {
+				part = f[len(f)-1]
+			}
+			broken := brokenWords[strings.ToLower(strings.TrimSuffix(part, "-")+word)]
 			switch {
-			case hyphen && keptHyphen[word]:
+			case hyphen && keptHyphen[word] && !broken:
 				b.WriteByte(' ')
+			case hyphen && reAcronymEnd.MatchString(part):
 			case hyphen && unicode.IsLetter(r[len(r)-2]) && unicode.IsLower(next):
 				s := strings.TrimSuffix(b.String(), "-")
 				b.Reset()

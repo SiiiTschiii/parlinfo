@@ -28,6 +28,9 @@ func TestJoinLines(t *testing.T) {
 		{"an elision before a lower-case conjunction and a comma", []string{"Präventions-", "oder, Schutz"}, "Präventions- oder, Schutz"},
 		{"a range broken after its hyphen", []string{"BZO-Revision 2026-", "2028 in"}, "BZO-Revision 2026-2028 in"},
 		{"a dash between words is no hyphen", []string{"Ziel –", "mehr Bäume"}, "Ziel – mehr Bäume"},
+		{"a word broken before what reads as a conjunction", []string{"so-", "wie die nächsten Schritte"}, "sowie die nächsten Schritte"},
+		{"a compound after an acronym", []string{"IT-", "gestützte Angebote"}, "IT-gestützte Angebote"},
+		{"an elision after an acronym", []string{"ICT-", "und Telefoniekosten"}, "ICT- und Telefoniekosten"},
 		{"a hyphen after a bracket", []string{"(weiter-)", "entwickelt"}, "(weiter-) entwickelt"},
 		{"plain lines", []string{"Der Stadtrat wird", " aufgefordert,  zu prüfen"}, "Der Stadtrat wird aufgefordert, zu prüfen"},
 	}
@@ -299,6 +302,14 @@ func TestPageLines(t *testing.T) {
 	page = append(page, glyphs(670, 110, "Variantenpflicht", 5)...)
 	page = append(page, pdf.Text{S: "\uf0b7", X: 100, Y: 660, W: 5, FontSize: 9.1}) // a bullet of unknown shape
 	page = append(page, glyphs(660, 110, "Punkt", 5)...)
+	// The empty glyph the reader decodes after a dash goes; a character it
+	// could not decode, drawn with a width, makes the line unsure.
+	page = append(page, glyphs(650, 100, "2027–", 5)...)
+	page = append(page, pdf.Text{S: "\ufffd", X: 125, Y: 650, W: 0, FontSize: 9.1})
+	page = append(page, glyphs(650, 125, "2030", 5)...)
+	page = append(page, glyphs(640, 100, "Stauffacherbr", 5)...)
+	page = append(page, pdf.Text{S: "\ufffd", X: 165, Y: 640, W: 5, FontSize: 9.1})
+	page = append(page, glyphs(640, 170, "cke", 5)...)
 	page = append(page, glyphs(40, 300, "584", 5)...) // page number
 
 	want := []protocolLine{
@@ -307,6 +318,8 @@ func TestPageLines(t *testing.T) {
 		{text: "für a", size: 9.1},
 		{text: "– Variantenpflicht", size: 9.1},
 		{text: "\uf0b7 Punkt", size: 9.1, unsure: true},
+		{text: "2027–2030", size: 9.1},
+		{text: "Stauffacherbr\ufffdcke", size: 9.1, unsure: true},
 	}
 	got := pageLines(page)
 	if len(got) != len(want) {
