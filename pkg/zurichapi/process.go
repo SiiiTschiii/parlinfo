@@ -69,6 +69,15 @@ type processStep struct {
 		Start string `xml:"Start"`
 		Text  string `xml:"Text"`
 	} `xml:"Datum"`
+	Docs []parisDocument `xml:"Dokumente>Dokument"`
+}
+
+// parisDocument is a document PARIS attaches to a step or a sitting.
+type parisDocument struct {
+	Titel string `xml:"Titel"`
+	File  struct {
+		ID string `xml:"ID,attr"`
+	} `xml:"File"`
 }
 
 // Process implements votes.ProcessSource.
