@@ -25,10 +25,10 @@ func (c *XContent) String() string {
 		if i == 0 {
 			sb.WriteString(post.Text)
 		} else {
-			sb.WriteString(fmt.Sprintf("\n  ↳ Reply %d:\n%s", i, post.Text))
+			fmt.Fprintf(&sb, "\n  ↳ Reply %d:\n%s", i, post.Text)
 		}
 		if len(post.Images) > 0 {
-			sb.WriteString(fmt.Sprintf("\n  🖼️ %d image(s)", len(post.Images)))
+			fmt.Fprintf(&sb, "\n  🖼️ %d image(s)", len(post.Images))
 		}
 	}
 	return sb.String()

@@ -37,7 +37,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.25.5"
+          go-version: "1.26.12"
 
       # Go CI only runs when a .go file changes; a template, a stylesheet or
       # the README's account table can break the site without one.

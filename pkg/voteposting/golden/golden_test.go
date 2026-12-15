@@ -87,23 +87,23 @@ func renderGolden(t *testing.T, names []string, fixture func(string) []votes.Vot
 	var sb strings.Builder
 	for _, name := range names {
 		group := fixture(name)
-		sb.WriteString(fmt.Sprintf("################ FIXTURE %s ################\n\n", name))
+		fmt.Fprintf(&sb, "################ FIXTURE %s ################\n\n", name)
 
 		for _, limit := range xCharLimits {
-			sb.WriteString(fmt.Sprintf("---- X (limit %d) ----\n", limit))
+			fmt.Fprintf(&sb, "---- X (limit %d) ----\n", limit)
 			for i, post := range x.FormatVoteThread(group, mapper, limit) {
-				sb.WriteString(fmt.Sprintf("[post %d]\n%s\n\n", i, post.Text))
+				fmt.Fprintf(&sb, "[post %d]\n%s\n\n", i, post.Text)
 			}
 		}
 
 		sb.WriteString("---- Bluesky ----\n")
 		for i, post := range bluesky.FormatVoteThread(group, mapper) {
-			sb.WriteString(fmt.Sprintf("[post %d]\n%s\n", i, post.Text))
+			fmt.Fprintf(&sb, "[post %d]\n%s\n", i, post.Text)
 			for _, f := range post.Facets {
-				sb.WriteString(fmt.Sprintf("[facet] %+v\n", f))
+				fmt.Fprintf(&sb, "[facet] %+v\n", f)
 			}
 			for _, m := range post.Mentions {
-				sb.WriteString(fmt.Sprintf("[mention] %s @ %d-%d\n", m.Handle, m.ByteStart, m.ByteEnd))
+				fmt.Fprintf(&sb, "[mention] %s @ %d-%d\n", m.Handle, m.ByteStart, m.ByteEnd)
 			}
 			sb.WriteString("\n")
 		}
@@ -113,19 +113,19 @@ func renderGolden(t *testing.T, names []string, fixture func(string) []votes.Vot
 		if err != nil {
 			t.Fatalf("formatting Instagram content for %s: %v", name, err)
 		}
-		sb.WriteString(fmt.Sprintf("[images] %d\n", len(content.Images)))
-		sb.WriteString(fmt.Sprintf("[caption]\n%s\n\n", content.Caption))
+		fmt.Fprintf(&sb, "[images] %d\n", len(content.Images))
+		fmt.Fprintf(&sb, "[caption]\n%s\n\n", content.Caption)
 
 		sb.WriteString("---- Facebook ----\n")
 		fbContent, err := facebook.FormatPost(group)
 		if err != nil {
 			t.Fatalf("formatting Facebook content for %s: %v", name, err)
 		}
-		sb.WriteString(fmt.Sprintf("[images] %d\n", len(fbContent.Images)))
-		sb.WriteString(fmt.Sprintf("[message]\n%s\n", fbContent.Message))
+		fmt.Fprintf(&sb, "[images] %d\n", len(fbContent.Images))
+		fmt.Fprintf(&sb, "[message]\n%s\n", fbContent.Message)
 		for i, caption := range fbContent.Captions {
 			if caption != "" {
-				sb.WriteString(fmt.Sprintf("[caption of image %d]\n%s\n", i+1, caption))
+				fmt.Fprintf(&sb, "[caption of image %d]\n%s\n", i+1, caption)
 			}
 		}
 		sb.WriteString("\n")

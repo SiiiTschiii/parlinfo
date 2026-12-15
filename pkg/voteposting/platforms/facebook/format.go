@@ -29,11 +29,11 @@ type FacebookContent struct {
 // String returns the text representation for logging/preview
 func (c *FacebookContent) String() string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("📘 Facebook post: %d image(s)\n\n", len(c.Images)))
+	fmt.Fprintf(&sb, "📘 Facebook post: %d image(s)\n\n", len(c.Images))
 	sb.WriteString(c.Message)
 	for i, caption := range c.Captions {
 		if caption != "" {
-			sb.WriteString(fmt.Sprintf("\n\n  🖼️ Caption of image %d:\n%s", i+1, caption))
+			fmt.Fprintf(&sb, "\n\n  🖼️ Caption of image %d:\n%s", i+1, caption)
 		}
 	}
 	return sb.String()
