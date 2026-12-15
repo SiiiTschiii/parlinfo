@@ -558,6 +558,52 @@ gh workflow run bot-chparl.yml
 To stop one language again, set its `JURISDICTION_STAENDERAT[_FR|_IT]_ENABLED`
 to `false`; the Nationalrat keeps posting.
 
+## Running the Zurich bot from a Swiss connection
+
+When `gemeinderat-zuerich.ch` does not answer GitHub's runners, the Zurich job
+can run on a machine at home. Only the machine changes: the schedule, secrets
+and vote log stay in GitHub Actions. You need Docker and a `gh` login with admin
+rights on the repository.
+
+The repository is public, so first require approval before any outside
+contributor's workflow runs. Otherwise a fork's pull request could send a job to
+this machine:
+
+```bash
+gh api -X PUT repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval -f approval_policy=all_external_contributors
+```
+
+Read the workflow changes in a fork's pull request before approving its run. The
+container mounts none of your files, but it can reach your local network.
+
+Start the runner and leave it running, on mains power. Each job gets a fresh
+container, and Ctrl-C stops it and removes the registration:
+
+```bash
+tools/zh_runner.sh
+```
+
+After an outage, votes may have fallen out of the `MAX_VOTES_TO_CHECK` window,
+and a business cut off by it would be posted incomplete. Widen the window for
+Zurich alone:
+
+```bash
+gh variable set MAX_VOTES_TO_CHECK_ZURICH --body 200
+```
+
+Last, send the Zurich job there. Posting starts with the next run:
+
+```bash
+gh variable set ZH_RUNNER --body zh-local
+```
+
+To go back to GitHub's runners, delete the variables and stop the script:
+
+```bash
+gh variable delete ZH_RUNNER
+gh variable delete MAX_VOTES_TO_CHECK_ZURICH
+```
+
 ## Development
 
 ### Testing
