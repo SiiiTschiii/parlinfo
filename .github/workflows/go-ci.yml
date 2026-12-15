@@ -50,7 +50,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.25.5"
+          go-version: "1.26.12"
 
       - name: Download dependencies
         run: go mod download
@@ -58,7 +58,7 @@ jobs:
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v7
         with:
-          version: v2.7.2
+          version: v2.16.0
           args: --timeout=5m
 
       - name: Run tests
@@ -79,8 +79,28 @@ jobs:
             fi
           done
 
+  # The compiler differs per architecture: Go 1.25.5 miscompiled
+  # pkg/parlamentch on arm64 only, where the Zurich bot's self-hosted runner
+  # can run (see SETUP.md).
+  test_arm64:
+    needs: detect_changes
+    if: needs.detect_changes.outputs.go_changed == 'true'
+    runs-on: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.12"
+
+      - name: Run tests
+        run: go test ./...
+
   go_ci_gate:
-    needs: [detect_changes, test]
+    needs: [detect_changes, test, test_arm64]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -90,7 +110,7 @@ jobs:
             echo "✓ No Go-related changes detected -> pass"
             exit 0
           fi
-          if [ "${{ needs.test.result }}" = "success" ]; then
+          if [ "${{ needs.test.result }}" = "success" ] && [ "${{ needs.test_arm64.result }}" = "success" ]; then
             echo "✓ Go CI tests passed"
             exit 0
           fi

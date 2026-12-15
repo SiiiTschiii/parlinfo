@@ -70,7 +70,7 @@ func LongFormHeading(group []votes.Vote, tags Tags) string {
 	jurisdiction := group[0].Jurisdiction
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("🗳️ %s\n\n", PostHeadline(group)))
+	fmt.Fprintf(&sb, "🗳️ %s\n\n", PostHeadline(group))
 	if prefix := GroupPrefixLine(group); prefix != "" {
 		sb.WriteString(tagHeading(prefix, jurisdiction))
 		sb.WriteString("\n")
@@ -122,8 +122,8 @@ func LongFormVote(group []votes.Vote, i int, tags Tags) string {
 		if !HasVerdict(vote) {
 			sb.WriteString(voteTitle)
 		} else {
-			sb.WriteString(fmt.Sprintf("%s %s: %s",
-				GetVoteResultEmoji(Verdict(vote)), GetVoteResultText(vote.Language, Verdict(vote)), voteTitle))
+			fmt.Fprintf(&sb, "%s %s: %s",
+				GetVoteResultEmoji(Verdict(vote)), GetVoteResultText(vote.Language, Verdict(vote)), voteTitle)
 		}
 		sb.WriteString("\n")
 	} else {
@@ -134,8 +134,8 @@ func LongFormVote(group []votes.Vote, i int, tags Tags) string {
 			sb.WriteString(label + "\n")
 		}
 		if HasVerdict(vote) {
-			sb.WriteString(fmt.Sprintf("%s %s\n",
-				GetVoteResultEmoji(Verdict(vote)), GetVoteResultText(vote.Language, Verdict(vote))))
+			fmt.Fprintf(&sb, "%s %s\n",
+				GetVoteResultEmoji(Verdict(vote)), GetVoteResultText(vote.Language, Verdict(vote)))
 		}
 	}
 

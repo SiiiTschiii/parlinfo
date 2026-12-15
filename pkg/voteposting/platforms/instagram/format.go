@@ -38,7 +38,7 @@ type InstagramContent struct {
 // String returns the text representation for logging/preview
 func (c *InstagramContent) String() string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("📸 Instagram carousel: %d image(s)\n\n", len(c.Images)))
+	fmt.Fprintf(&sb, "📸 Instagram carousel: %d image(s)\n\n", len(c.Images))
 	sb.WriteString(c.Caption)
 	return sb.String()
 }

@@ -26,15 +26,15 @@ func (c *BlueskyContent) String() string {
 		if i == 0 {
 			sb.WriteString(post.Text)
 		} else {
-			sb.WriteString(fmt.Sprintf("\n  ↳ Reply %d:\n%s", i, post.Text))
+			fmt.Fprintf(&sb, "\n  ↳ Reply %d:\n%s", i, post.Text)
 		}
 		if len(post.Images) > 0 {
-			sb.WriteString(fmt.Sprintf("\n  🖼️ %d image(s)", len(post.Images)))
+			fmt.Fprintf(&sb, "\n  🖼️ %d image(s)", len(post.Images))
 		}
 		// Show detected mentions in preview
 		for _, m := range post.Mentions {
 			name := post.Text[m.ByteStart:m.ByteEnd]
-			sb.WriteString(fmt.Sprintf("\n  📎 @%s → %s", m.Handle, name))
+			fmt.Fprintf(&sb, "\n  📎 @%s → %s", m.Handle, name)
 		}
 	}
 	return sb.String()
