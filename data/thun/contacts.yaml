@@ -1,0 +1,6 @@
+version: "1.0"
+contacts:
+  - name: Andrea de Meuron
+    instagram:
+      - url: https://www.instagram.com/demeuronandrea/
+        verified: true
