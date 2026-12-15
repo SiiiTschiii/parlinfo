@@ -30,7 +30,10 @@ concurrency:
 
 jobs:
   post-update:
-    runs-on: ubuntu-latest
+    # gemeinderat-zuerich.ch may stop answering GitHub's own runners. Setting
+    # ZH_RUNNER to a self-hosted label moves this job to a machine it does
+    # answer, and deleting the variable moves it back. See SETUP.md.
+    runs-on: ${{ vars.ZH_RUNNER || 'ubuntu-latest' }}
     permissions:
       contents: write
 
@@ -132,7 +135,7 @@ jobs:
           ZURICH_TAGGING: ${{ vars.ZURICH_TAGGING }}
           ZURICH_FB_MAX_POSTS_PER_RUN: ${{ vars.ZURICH_FB_MAX_POSTS_PER_RUN }}
 
-          MAX_VOTES_TO_CHECK: ${{ vars.MAX_VOTES_TO_CHECK }}
+          MAX_VOTES_TO_CHECK: ${{ vars.MAX_VOTES_TO_CHECK_ZURICH || vars.MAX_VOTES_TO_CHECK }}
           MAX_VOTE_AGE_DAYS_ZURICH_CITY: ${{ vars.MAX_VOTE_AGE_DAYS_ZURICH_CITY }}
           MAX_VOTE_AGE_DAYS_ZURICH_CANTON: ${{ vars.MAX_VOTE_AGE_DAYS_ZURICH_CANTON }}
           # Per-body switch. Nothing posts unless its variable is "true", so a
