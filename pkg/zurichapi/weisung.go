@@ -47,8 +47,10 @@ var (
 	// rePurpose heads the section on the purpose: "1. Zweck der Vorlage",
 	// "1. Zweck des Antrags", "I. Zweck der Vorlage und Zusammenfassung". One
 	// headed "Ausgangslage und Zweck der Vorlage" opens with the background,
-	// and is not taken.
-	rePurpose = regexp.MustCompile(`^(1|I)(\.?) Zwecke?(?: (?:der|des|dieser) \p{L}+)?(?: und Zusammenfassung)?$`)
+	// and is not taken; nor is one numbered without a full stop, whose next
+	// heading, "2 Ausgangslage", reads like a line of text that starts with an
+	// amount, "2 Millionen Franken".
+	rePurpose = regexp.MustCompile(`^(1|I)\. Zwecke?(?: (?:der|des|dieser) \p{L}+)?(?: und Zusammenfassung)?$`)
 	// reListOne opens a numbered list, whose "2." would pass for a heading.
 	reListOne = regexp.MustCompile(`^1\. \D`)
 	// reMonth follows a day a line break puts at a line's start: "2. Juli".
@@ -131,7 +133,7 @@ func purposeOf(lines []protocolLine) string {
 	for _, l := range lines {
 		if next == nil {
 			if m := rePurpose.FindStringSubmatch(l.text); m != nil {
-				next = regexp.MustCompile(`^` + map[string]string{"1": "2", "I": "II"}[m[1]] + regexp.QuoteMeta(m[2]) + ` (\p{Lu}.*)$`)
+				next = regexp.MustCompile(`^` + map[string]string{"1": "2", "I": "II"}[m[1]] + `\. (\p{Lu}.*)$`)
 			}
 			continue
 		}
