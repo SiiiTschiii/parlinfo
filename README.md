@@ -53,7 +53,7 @@ We built it because a healthy democracy rests on two things that are easy to los
 | TikTok      | ❌ Planned | -                                                                                    | -                                                                                                                                                                                                                                   |
 | YouTube     | ❌ Planned | -                                                                                    | -                                                                                                                                                                                                                                   |
 
-_Politicians the bot can tag per platform, from the curated mapping in [data/](data/): LinkedIn 284, Facebook 278, Instagram 262, X 215, Bluesky 44, TikTok 30. Tagging is not available for every body yet._
+_Politicians the bot can tag per platform, from the curated mapping in [data/](data/): LinkedIn 284, Facebook 278, Instagram 263, X 215, Bluesky 44, TikTok 30. Tagging is not available for every body yet._
 
 ## What It Does
 
