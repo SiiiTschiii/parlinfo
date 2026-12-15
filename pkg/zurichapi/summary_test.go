@@ -363,6 +363,49 @@ func TestPageLines(t *testing.T) {
 	}
 }
 
+// Runs set where the page puts them, 10 pt, each glyph 5 pt wide. The reader
+// leaves out the word spacing at every space, so after a run holding spaces a
+// distance may be drift or a gap.
+func TestPageLines_Runs(t *testing.T) {
+	type run struct {
+		x    float64
+		text string
+	}
+	line := func(closed bool, runs ...run) []protocolLine {
+		var page []pdf.Text
+		for _, r := range runs {
+			x := r.x
+			for _, c := range r.text {
+				page = append(page, pdf.Text{S: string(c), X: x, Y: 700, W: 5, FontSize: 10})
+				x += 5
+			}
+			if closed {
+				page = append(page, pdf.Text{S: "\n", X: x, Y: 700, FontSize: 10})
+			}
+		}
+		return pageLines(page)
+	}
+	tests := []struct {
+		name   string
+		closed bool
+		runs   []run
+		want   protocolLine
+	}{
+		{"a word running on after word spacing", true, []run{{100, "an der Schu"}, {156.5, "le"}}, protocolLine{text: "an der Schule", size: 10}},
+		{"more than word spacing", true, []run{{100, "der Orte"}, {165, "der Stadt"}}, protocolLine{text: "der Orte der Stadt", size: 10}},
+		{"either", true, []run{{100, "der Stadtrat"}, {162.5, "wird"}}, protocolLine{text: "der Stadtratwird", size: 10, unsure: true}},
+		{"a sentence's end", true, []run{{100, "es ist so."}, {152.5, "Nun"}}, protocolLine{text: "es ist so. Nun", size: 10}},
+		{"drawn out of order, unclosed", false, []run{{170, "wird."}, {100, "Der Stadtrat "}}, protocolLine{text: "Der Stadtrat wird.", size: 10}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := line(tc.closed, tc.runs...); len(got) != 1 || got[0] != tc.want {
+				t.Errorf("pageLines = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
 // The history of 2026/371: a change moved on 2 September, the vote
 // postponed and taken on 25 November.
 func TestChangeRequested(t *testing.T) {
