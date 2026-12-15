@@ -27,6 +27,8 @@ func TestJoinLines(t *testing.T) {
 		{"an elision before a conjunction", []string{"Beratungs-", "und Schutzangebote"}, "Beratungs- und Schutzangebote"},
 		{"an elision before a lower-case conjunction and a comma", []string{"Präventions-", "oder, Schutz"}, "Präventions- oder, Schutz"},
 		{"a range broken after its hyphen", []string{"BZO-Revision 2026-", "2028 in"}, "BZO-Revision 2026-2028 in"},
+		{"a range broken after its dash", []string{"die Jahre 2027–", "2030 ein"}, "die Jahre 2027–2030 ein"},
+		{"an amount's dash is no range", []string{"von Fr. 900.–", "2027 und"}, "von Fr. 900.– 2027 und"},
 		{"a dash between words is no hyphen", []string{"Ziel –", "mehr Bäume"}, "Ziel – mehr Bäume"},
 		{"a word broken before what reads as a conjunction", []string{"so-", "wie die nächsten Schritte"}, "sowie die nächsten Schritte"},
 		{"a compound after an acronym", []string{"IT-", "gestützte Angebote"}, "IT-gestützte Angebote"},
@@ -131,6 +133,9 @@ func (p *recordedPARIS) RoundTrip(r *http.Request) (*http.Response, error) {
 		name = "protocol_" + strings.TrimPrefix(r.URL.Path, "/dokumente/") + ".pdf"
 	}
 	body, err := os.ReadFile(filepath.Join("testdata", "summary", name))
+	if strings.HasPrefix(name, "protocol_") && err != nil {
+		body, err = os.ReadFile(filepath.Join("testdata", "summary", "weisung_"+strings.TrimPrefix(name, "protocol_")))
+	}
 	if name == "" || err != nil {
 		return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("not recorded")), Request: r}, nil
 	}
@@ -205,11 +210,12 @@ func TestSummary_NoCard(t *testing.T) {
 		name, grNr string
 		requests   int
 	}{
-		// The protocol prints its list in a font the PDF reader has no widths
-		// for, and the line comes out scrambled.
-		{"a scrambled line in the demand", "2025/396", 3},
-		// A Weisung asks nothing: the Stadtrat submits it with a report.
-		{"a Weisung", "2026/117", 1},
+		// The protocol prints its list with a symbol font's bullet, which the
+		// PDF maps to a code point that says nothing of its shape.
+		{"an unknown symbol in the demand", "2025/396", 3},
+		// A Weisung that hands on a foundation's annual report, for the
+		// Gemeinderat to take note of.
+		{"a Weisung that only takes note", "2026/255", 2},
 		// PARIS cannot be reached: an error, which the post survives (see
 		// voteposting.attachSummaries).
 		{"PARIS unreachable", "2026/9999", 1},
@@ -270,24 +276,32 @@ func TestFiledDemand_OtherEntries(t *testing.T) {
 	if got, _ := filedDemand(unsure, "888", "2026/601", "Postulat"); got != "" {
 		t.Errorf("an unsure line was quoted: %q", got)
 	}
+	// The raised digit of "203 m²", read as a line of its own.
+	raised := append([]protocolLine(nil), entry...)
+	raised[6] = line(6, "2")
+	if got, _ := filedDemand(raised, "888", "2026/601", "Postulat"); got != "" {
+		t.Errorf("a raised digit was quoted on its own line: %q", got)
+	}
 }
 
 func TestPageLines(t *testing.T) {
 	// glyphs sets text on one baseline from x on, each glyph width wide, a
-	// space glyph between words. A glyph without a width is placed as the
-	// reader places one, within a fraction of a point of the one before.
+	// space glyph between words, and the newline glyph the reader closes a
+	// run with. A glyph without a width is placed as the reader places one,
+	// within a fraction of a point of the one before.
+	end := func(y, x float64) pdf.Text { return pdf.Text{S: "\n", X: x, Y: y, FontSize: 9.1} }
 	glyphs := func(y, x float64, text string, width float64) []pdf.Text {
 		var out []pdf.Text
 		for _, r := range text {
 			out = append(out, pdf.Text{S: string(r), X: x, Y: y, W: width, FontSize: 9.1})
 			x += max(width, 0.01)
 		}
-		return out
+		return append(out, end(y, x))
 	}
 	var page []pdf.Text
 	page = append(page, glyphs(800, 100, "20. Sitzung vom 4. November 2026", 5)...) // running head
 	page = append(page, glyphs(700, 100, "Der Stadtrat wird", 5)...)
-	page = append(page, glyphs(690, 100, "Anmeldungen", 0)...) // no widths: placed by guesswork
+	page = append(page, glyphs(690, 100, "Anmeldungen und", 0)...) // no widths: every glyph in one spot
 	// "für" as the PDF draws it: u and a combining diaeresis, neither with
 	// a width, then a space glyph.
 	page = append(page,
@@ -296,11 +310,11 @@ func TestPageLines(t *testing.T) {
 		pdf.Text{S: "\u0308", X: 102.5, Y: 680, W: 0, FontSize: 9.1},
 		pdf.Text{S: "r", X: 108, Y: 680, W: 3, FontSize: 9.1},
 		pdf.Text{S: " ", X: 111, Y: 680, W: 2.5, FontSize: 9.1},
-		pdf.Text{S: "a", X: 113.5, Y: 680, W: 5, FontSize: 9.1},
+		pdf.Text{S: "a", X: 113.5, Y: 680, W: 5, FontSize: 9.1}, end(680, 118.5),
 	)
-	page = append(page, pdf.Text{S: symbolDash, X: 100, Y: 670, W: 0, FontSize: 9.1})
+	page = append(page, pdf.Text{S: symbolDash, X: 100, Y: 670, W: 0, FontSize: 9.1}, end(670, 100))
 	page = append(page, glyphs(670, 110, "Variantenpflicht", 5)...)
-	page = append(page, pdf.Text{S: "\uf0b7", X: 100, Y: 660, W: 5, FontSize: 9.1}) // a bullet of unknown shape
+	page = append(page, pdf.Text{S: "\uf0b7", X: 100, Y: 660, W: 5, FontSize: 9.1}, end(660, 105)) // a bullet of unknown shape
 	page = append(page, glyphs(660, 110, "Punkt", 5)...)
 	// The empty glyph the reader decodes after a dash goes; a character it
 	// could not decode, drawn with a width, makes the line unsure.
@@ -310,16 +324,33 @@ func TestPageLines(t *testing.T) {
 	page = append(page, glyphs(640, 100, "Stauffacherbr", 5)...)
 	page = append(page, pdf.Text{S: "\ufffd", X: 165, Y: 640, W: 5, FontSize: 9.1})
 	page = append(page, glyphs(640, 170, "cke", 5)...)
+	// A justified line: the reader leaves out the word spacing at the run's
+	// one space, so the run seems to end at 150 where the page has 152, and
+	// the full stop drawn next seems to stand off. Set tight instead, the run
+	// seems to reach past the next one's start.
+	page = append(page, glyphs(630, 100, "einzelne PG", 5)...)
+	page = append(page, glyphs(630, 158, ". Sie", 5)...)
+	page = append(page, glyphs(620, 100, "per Ende ", 5)...)
+	page = append(page, glyphs(620, 139, "April", 5)...)
+	// A word gap drawn as a jump, between two runs and inside one.
+	page = append(page, glyphs(610, 100, "GR", 5)...)
+	page = append(page, glyphs(610, 113, "Nr.", 5)...)
+	page = append(page, glyphs(600, 100, "2.", 5)[:2]...)
+	page = append(page, glyphs(600, 113, "Ziel", 5)...)
 	page = append(page, glyphs(40, 300, "584", 5)...) // page number
 
 	want := []protocolLine{
 		{text: "Der Stadtrat wird", size: 9.1},
-		{text: "Anmeldungen", size: 9.1, unsure: true},
+		{text: "Anmeldungen und", size: 9.1},
 		{text: "für a", size: 9.1},
 		{text: "– Variantenpflicht", size: 9.1},
 		{text: "\uf0b7 Punkt", size: 9.1, unsure: true},
 		{text: "2027–2030", size: 9.1},
 		{text: "Stauffacherbr\ufffdcke", size: 9.1, unsure: true},
+		{text: "einzelne PG. Sie", size: 9.1},
+		{text: "per Ende April", size: 9.1},
+		{text: "GR Nr.", size: 9.1},
+		{text: "2. Ziel", size: 9.1},
 	}
 	got := pageLines(page)
 	if len(got) != len(want) {
@@ -329,6 +360,49 @@ func TestPageLines(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("line %d = %+v, want %+v", i, got[i], want[i])
 		}
+	}
+}
+
+// Runs set where the page puts them, 10 pt, each glyph 5 pt wide. The reader
+// leaves out the word spacing at every space, so after a run holding spaces a
+// distance may be drift or a gap.
+func TestPageLines_Runs(t *testing.T) {
+	type run struct {
+		x    float64
+		text string
+	}
+	line := func(closed bool, runs ...run) []protocolLine {
+		var page []pdf.Text
+		for _, r := range runs {
+			x := r.x
+			for _, c := range r.text {
+				page = append(page, pdf.Text{S: string(c), X: x, Y: 700, W: 5, FontSize: 10})
+				x += 5
+			}
+			if closed {
+				page = append(page, pdf.Text{S: "\n", X: x, Y: 700, FontSize: 10})
+			}
+		}
+		return pageLines(page)
+	}
+	tests := []struct {
+		name   string
+		closed bool
+		runs   []run
+		want   protocolLine
+	}{
+		{"a word running on after word spacing", true, []run{{100, "an der Schu"}, {156.5, "le"}}, protocolLine{text: "an der Schule", size: 10}},
+		{"more than word spacing", true, []run{{100, "der Orte"}, {165, "der Stadt"}}, protocolLine{text: "der Orte der Stadt", size: 10}},
+		{"either", true, []run{{100, "der Stadtrat"}, {162.5, "wird"}}, protocolLine{text: "der Stadtratwird", size: 10, unsure: true}},
+		{"a sentence's end", true, []run{{100, "es ist so."}, {152.5, "Nun"}}, protocolLine{text: "es ist so. Nun", size: 10}},
+		{"drawn out of order, unclosed", false, []run{{170, "wird."}, {100, "Der Stadtrat "}}, protocolLine{text: "Der Stadtrat wird.", size: 10}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := line(tc.closed, tc.runs...); len(got) != 1 || got[0] != tc.want {
+				t.Errorf("pageLines = %+v, want %+v", got, tc.want)
+			}
+		})
 	}
 }
 

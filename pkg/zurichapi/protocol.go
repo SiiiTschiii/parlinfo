@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
 	"unicode"
@@ -18,31 +19,16 @@ import (
 // dash, and the card prints it as one.
 const symbolDash = "\uf02d"
 
-// isMark reports whether s is nothing but combining marks.
-func isMark(s string) bool {
-	if s == "" {
-		return false
-	}
-	for _, r := range s {
-		if !unicode.Is(unicode.Mn, r) {
-			return false
-		}
-	}
-	return true
-}
-
 // protocolLine is one line of a session protocol, as the page sets it.
 type protocolLine struct {
 	text string
 	// size is the font size the line starts in: the protocol's own text is
 	// set in 11 pt, the texts it reprints in 9.1 pt.
 	size float64
-	// unsure marks a line whose text cannot be trusted: a letter or digit the
-	// reader found no width for, which it places by guesswork, so that a word
-	// comes out scrambled ("nAn ,gnunhecbeA,nr gnluglieiwBB"),
-	// or a private-use code point other than symbolDash, which stands for a
-	// symbol-font glyph the card cannot know. Dashes the reader finds no width
-	// for are placed right, and do not count.
+	// unsure marks a line whose text cannot be trusted: one where it is in
+	// doubt whether two runs are one word (joinRuns), one with a character
+	// the reader could not decode, or a private-use code point other than
+	// symbolDash, which stands for a symbol-font glyph the card cannot know.
 	unsure bool
 }
 
@@ -108,16 +94,43 @@ func headerFirst(data []byte) []byte {
 	return append(out, data[i+end:]...)
 }
 
-// pageLines gathers one page's glyphs into lines, top to bottom, leaving out
-// the running head and the page number.
+// pdfRun is what one show operator draws: glyphs in reading order, starting
+// where the page puts them.
+type pdfRun struct {
+	glyphs []pdf.Text
+	x, y   float64
+	// right is where the reader has the run end. The page has it further right
+	// by the word spacing at each of spaces, and anywhere where unmeasured is
+	// set: see pageRuns.
+	right      float64
+	spaces     int
+	unmeasured bool
+}
+
+// pageRuns splits a page's glyphs into the runs they were drawn in. The reader
+// closes the ones drawn by TJ, which is what these PDFs use, with a newline
+// glyph; after a Tj it puts none, and a jump back along the line shows that
+// another run has begun.
 //
-// Glyphs whose baselines lie within a point of each other share a line. The
-// generator draws some word gaps as a jump rather than a space, so a gap wider
-// than a fifth of the font size is one.
-func pageLines(glyphs []pdf.Text) []protocolLine {
-	var ts []pdf.Text
+// A run's start is the page's own, and its glyphs come in reading order, but
+// the reader's positions within it drift: it leaves out the word spacing a
+// justified line is set with, at every space, and the advance of a glyph whose
+// width it does not know. So the glyphs are kept in the order they come, not
+// sorted by position, and joinRuns allows for the drift.
+func pageRuns(glyphs []pdf.Text) []pdfRun {
+	var runs []pdfRun
+	var cur pdfRun
+	flush := func() {
+		if len(cur.glyphs) > 0 {
+			runs = append(runs, cur)
+		}
+		cur = pdfRun{}
+	}
 	for _, g := range glyphs {
-		g.S = strings.NewReplacer("\n", "", "\r", "").Replace(g.S)
+		if strings.ContainsAny(g.S, "\r\n") {
+			flush()
+			continue
+		}
 		// The reader decodes a second, empty glyph after many a dash, umlaut
 		// and closing quote: U+FFFD drawn with no width, standing for nothing
 		// the page shows. One with a width stands for a character it could
@@ -125,58 +138,150 @@ func pageLines(glyphs []pdf.Text) []protocolLine {
 		if g.W == 0 {
 			g.S = strings.ReplaceAll(g.S, "\ufffd", "")
 		}
-		if g.S == "" || g.Y > pageBodyTop || g.Y < pageBodyBottom {
+		if g.S == "" {
 			continue
 		}
-		ts = append(ts, g)
+		if n := len(cur.glyphs); n > 0 && (math.Abs(g.Y-cur.y) >= 1 || g.X < cur.glyphs[n-1].X-0.5*g.FontSize) {
+			flush()
+		}
+		if len(cur.glyphs) == 0 {
+			cur.x, cur.y = g.X, g.Y
+		}
+		// A jump inside a run is a word gap too: the distance between two
+		// neighbours is right wherever the first one's width is known.
+		if n := len(cur.glyphs); n > 0 {
+			if prev := cur.glyphs[n-1]; prev.W > 0 && prev.S != " " && wordGap(prev.X+prev.W, g) {
+				cur.glyphs = append(cur.glyphs, pdf.Text{S: " ", FontSize: g.FontSize})
+			}
+		}
+		cur.glyphs = append(cur.glyphs, g)
+		cur.right = math.Max(cur.right, g.X+g.W)
+		if g.S == " " {
+			cur.spaces++
+		} else if g.W == 0 {
+			cur.unmeasured = true
+		}
 	}
-	sort.SliceStable(ts, func(i, j int) bool { return ts[i].Y > ts[j].Y })
+	flush()
+	return runs
+}
+
+// wordGap reports whether g starts far enough right of x for a word gap: more
+// than a fifth of the font size.
+func wordGap(x float64, g pdf.Text) bool {
+	return g.S != " " && g.X-x > 0.2*g.FontSize
+}
+
+var (
+	// openings closes the gap a jump after an opening quote or bracket
+	// leaves: neither is ever set off by a space.
+	openings = strings.NewReplacer("« ", "«", "( ", "(")
+	// reRangeGap is the gap a jump leaves inside a range of years, "2027– 2030".
+	reRangeGap = regexp.MustCompile(`(\d{4})– (\d{4})`)
+	// reTightNumber is a list's number run into its first word, "1.Die".
+	reTightNumber = regexp.MustCompile(`^(\d{1,2}\.)(\p{L})`)
+	// reTightDash is a list's dash, of unknown width, run into its first word.
+	reTightDash = regexp.MustCompile(`^–(\p{L})`)
+)
+
+// tidyLine sets a line's word gaps right: runs of spaces are one, and the few
+// gaps the reader is known to place wrong are closed or opened. An umlaut
+// drawn as a letter and a combining diaeresis is made one letter.
+func tidyLine(s string) string {
+	s = openings.Replace(strings.Join(strings.Fields(s), " "))
+	s = reRangeGap.ReplaceAllString(s, "$1–$2")
+	s = reTightNumber.ReplaceAllString(s, "$1 $2")
+	s = reTightDash.ReplaceAllString(s, "– $1")
+	return norm.NFC.String(s)
+}
+
+// The word spacing a justified line is set with, per space and in font sizes.
+// Across the 139 Weisungen voted in 2026, nearly every run that breaks off
+// inside a word shows less than usualSpacing, and none more than maxSpacing.
+const (
+	usualSpacing = 0.1
+	maxSpacing   = 0.3
+)
+
+// joinRuns reports whether a word gap lies between two runs on a line, and
+// whether that can be told. The distance between them is the gap where a holds
+// no space; else it is also the word spacing the reader left out of a, so only
+// more than that can account for is a gap, and what it might is in doubt.
+func joinRuns(a, b pdfRun) (gap, sure bool) {
+	first, last := b.glyphs[0], a.glyphs[len(a.glyphs)-1]
+	if first.S == " " || last.S == " " || !wordGap(a.right, first) {
+		return false, true
+	}
+	if strings.ContainsAny(first.S, ".,;:!?)]»-/") || strings.ContainsAny(last.S, "([«") {
+		return false, true
+	}
+	if a.unmeasured {
+		return false, false
+	}
+	if a.spaces == 0 {
+		return true, true
+	}
+	r, _ := utf8.DecodeRuneInString(first.S)
+	if strings.ContainsAny(last.S, ".,;:!?)]»") && unicode.IsLetter(r) {
+		return true, true
+	}
+	spacing := (b.x - a.right) / first.FontSize / float64(a.spaces)
+	return spacing > maxSpacing, spacing > maxSpacing || spacing < usualSpacing
+}
+
+// pageLines gathers one page's runs into lines, top to bottom, leaving out
+// the running head and the page number.
+//
+// Runs whose baselines lie within a point of each other share a line. The
+// generator draws some word gaps as a jump rather than a space; joinRuns tells
+// them from the reader's drift.
+func pageLines(glyphs []pdf.Text) []protocolLine {
+	var rs []pdfRun
+	for _, r := range pageRuns(glyphs) {
+		if r.y <= pageBodyTop && r.y >= pageBodyBottom {
+			rs = append(rs, r)
+		}
+	}
+	sort.SliceStable(rs, func(i, j int) bool { return rs[i].y > rs[j].y })
 
 	var lines []protocolLine
-	for start := 0; start < len(ts); {
+	for start := 0; start < len(rs); {
 		end := start + 1
-		for end < len(ts) && ts[start].Y-ts[end].Y < 1 {
+		for end < len(rs) && rs[start].y-rs[end].y < 1 {
 			end++
 		}
-		row := append([]pdf.Text(nil), ts[start:end]...)
-		sort.SliceStable(row, func(i, j int) bool { return row[i].X < row[j].X })
+		row := append([]pdfRun(nil), rs[start:end]...)
+		sort.SliceStable(row, func(i, j int) bool { return row[i].x < row[j].x })
 		var b strings.Builder
-		right := math.Inf(-1)
+		size := 0.0
 		unsure := false
-		// glued is set after a letter whose width the reader did not know
-		// because a combining mark follows it: the next glyph's distance from
-		// it says nothing, and only a space glyph separates the two.
-		glued := false
-		for k, g := range row {
-			if g.S == symbolDash {
-				g.S = "–"
-			} else if isMark(g.S) {
-				// An umlaut the generator draws as a letter and a combining
-				// diaeresis: the mark belongs to the letter before it.
-				b.WriteString(g.S)
-				continue
-			}
-			marked := g.W == 0 && k+1 < len(row) && isMark(row[k+1].S)
-			for _, r := range g.S {
-				if unicode.Is(unicode.Co, r) || r == utf8.RuneError || (g.W == 0 && !marked && (unicode.IsLetter(r) || unicode.IsDigit(r))) {
+		for k, run := range row {
+			if k > 0 {
+				gap, sure := joinRuns(row[k-1], run)
+				if gap {
+					b.WriteByte(' ')
+				}
+				// A list's dash of unknown width is set off by tidyLine.
+				if !sure && b.String() != "–" {
 					unsure = true
 				}
 			}
-			if !glued && g.X-right > 0.2*g.FontSize && b.Len() > 0 && !strings.HasSuffix(b.String(), " ") && g.S != " " {
-				b.WriteByte(' ')
-			}
-			b.WriteString(g.S)
-			right = math.Max(right, g.X+g.W)
-			glued = marked
-		}
-		if t := norm.NFC.String(strings.Join(strings.Fields(b.String()), " ")); t != "" {
-			size := row[0].FontSize
-			for _, g := range row {
-				if strings.TrimSpace(g.S) != "" {
-					size = g.FontSize
-					break
+			for _, g := range run.glyphs {
+				if g.S == symbolDash {
+					g.S = "–"
 				}
+				for _, r := range g.S {
+					if unicode.Is(unicode.Co, r) || r == utf8.RuneError {
+						unsure = true
+					}
+				}
+				if size == 0 && strings.TrimSpace(g.S) != "" {
+					size = g.FontSize
+				}
+				b.WriteString(g.S)
 			}
+		}
+		if t := tidyLine(b.String()); t != "" {
 			lines = append(lines, protocolLine{text: t, size: size, unsure: unsure})
 		}
 		start = end

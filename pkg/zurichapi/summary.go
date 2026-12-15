@@ -37,9 +37,10 @@ import (
 // read this way gives no card rather than a guess: the card quotes, so a
 // wrong cut would put words in the Gemeinderat's mouth.
 //
-// Weisungen, parliamentary initiatives and every other kind of business get
-// no card: a Weisung comes from the Stadtrat with a report rather than a
-// demand, and an initiative's filed text is the article it would enact.
+// A Weisung comes from the Stadtrat with a report rather than a demand, and
+// its card quotes that: see weisung.go. Parliamentary initiatives and every
+// other kind of business get no card: an initiative's filed text is the
+// article it would enact.
 
 var _ votes.SummarySource = (*Client)(nil)
 
@@ -67,6 +68,9 @@ func (c *Client) Summary(group []votes.Vote) (*votes.Summary, error) {
 	g, err := c.fetchProcessGeschaeft(grNr)
 	if err != nil || g == nil {
 		return nil, err
+	}
+	if g.Art == "Weisung" {
+		return c.weisungSummary(grNr, g.Steps)
 	}
 	kind, ok := summaryKinds[g.Art]
 	if !ok {
@@ -164,12 +168,7 @@ func (c *Client) fetchProtocols(day string) ([]string, error) {
 func parseProtocols(body []byte) ([]string, error) {
 	var resp struct {
 		Hits []struct {
-			Docs []struct {
-				Titel string `xml:"Titel"`
-				File  struct {
-					ID string `xml:"ID,attr"`
-				} `xml:"File"`
-			} `xml:"Sitzung>Dokumente>Dokument"`
+			Docs []parisDocument `xml:"Sitzung>Dokumente>Dokument"`
 		} `xml:"Hit"`
 	}
 	if err := xml.Unmarshal(body, &resp); err != nil {
@@ -195,6 +194,11 @@ func parseProtocols(body []byte) ([]string, error) {
 // reprintSize separates the texts a protocol reprints, set in 9.1 pt, from
 // its own, set in 11 pt.
 const reprintSize = 10.0
+
+// superscriptSize is below any size a quoted text is set in. A line smaller
+// than it is a raised "2" or a footnote's number that belongs inside the line
+// beside it: read apart, "203 m²" would be quoted as "203 m".
+const superscriptSize = 8.0
 
 var (
 	// reEntry opens a protocol entry: "888. 2026/601".
@@ -241,7 +245,7 @@ func filedDemand(lines []protocolLine, nr, grNr, art string) (demand string, fou
 		if reReasonsLine.MatchString(l.text) {
 			return joinLines(text), true
 		}
-		if l.unsure {
+		if l.unsure || l.size < superscriptSize {
 			return "", true
 		}
 		text = append(text, l.text)
@@ -271,6 +275,9 @@ var brokenWords = map[string]bool{"sowie": true, "dennoch": true}
 // reAcronymEnd is the end of a word part in capitals, "IT-" or "ÖV-": the
 // author's hyphen, which a compound keeps before a lower-case word.
 var reAcronymEnd = regexp.MustCompile(`\p{Lu}\p{Lu}-$`)
+
+// reRangeEnd is a range broken after its dash: "2027–/2030".
+var reRangeEnd = regexp.MustCompile(`\d–$`)
 
 // joinLines sets a reprinted text's lines as running text.
 //
@@ -303,6 +310,7 @@ func joinLines(lines []string) string {
 				b.Reset()
 				b.WriteString(s)
 			case hyphen:
+			case reRangeEnd.MatchString(lines[i-1]) && unicode.IsDigit(next):
 			default:
 				b.WriteByte(' ')
 			}

@@ -21,8 +21,8 @@ import (
 // business goes next.
 //
 // The quoted text names its source on the line under it: the text the
-// business was filed with, the Federal Council's press release on a bill, or
-// the motion a Kantonsrat credit is decided on.
+// business was filed with, the Federal Council's press release on a bill, the
+// motion a Kantonsrat credit is decided on, or the Stadtrat's Weisung.
 //
 // The text fills the card. It is set as large as it fits whole, down to
 // summaryBodyMin; only a text too long for the card even then is cut, at the

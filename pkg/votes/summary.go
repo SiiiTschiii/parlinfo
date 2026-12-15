@@ -36,13 +36,15 @@ type Summary struct {
 	Asked string
 
 	// Change is what a bill is about, quoted from the press release published
-	// with it or from the decision the parliament is asked to take, every
-	// omission marked with Omission. Empty for a business that only asks.
+	// with it, from the report the government submits it with, or from the
+	// decision the parliament is asked to take, every omission marked with
+	// Omission. Empty for a business that only asks.
 	Change string
 
 	// Source names the text Change is quoted from, as the card prints it:
 	// "Medienmitteilung des Bundesrates vom 13.03.2026", "Antrag des
-	// Regierungsrates vom 8. Juli 2026". Empty when Change is.
+	// Regierungsrates vom 8. Juli 2026", "Weisung des Stadtrats vom 18. März
+	// 2026". Empty when Change is.
 	Source string
 
 	// Site is where the whole text can be read, as the card's footer names
@@ -74,7 +76,8 @@ const (
 	// SummaryCantonal: what the canton asks for, in a Standesinitiative.
 	SummaryCantonal
 	// SummaryBill: what the bill is about, from the government's press
-	// release or, for a Kantonsrat credit, from the decision moved.
+	// release; for a Kantonsrat credit, from the decision moved; for a
+	// Weisung to the Gemeinderat, from the Weisung.
 	SummaryBill
 )
 
