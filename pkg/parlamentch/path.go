@@ -626,7 +626,7 @@ func mergeConference(w pathWords, d pathData, hist []votes.ProcessStep, diffs, c
 func (d pathData) committeeSpan(council int, at time.Time) (from, to string) {
 	var start time.Time
 	for _, s := range d.statuses {
-		if t := odataInstant(s.BusinessStatusDate); s.BusinessStatusID == committeeStart[council] && t.Before(at) && t.After(start) {
+		if t := parseODataDate(s.BusinessStatusDate); s.BusinessStatusID == committeeStart[council] && t.Before(at) && t.After(start) {
 			start = t
 		}
 	}
@@ -635,7 +635,7 @@ func (d pathData) committeeSpan(council int, at time.Time) (from, to string) {
 	}
 	var end time.Time
 	for _, s := range d.statuses {
-		if t := odataInstant(s.BusinessStatusDate); s.BusinessStatusID == committeeEnd[council] && t.After(start) && t.Before(at) && (end.IsZero() || t.Before(end)) {
+		if t := parseODataDate(s.BusinessStatusDate); s.BusinessStatusID == committeeEnd[council] && t.After(start) && t.Before(at) && (end.IsZero() || t.Before(end)) {
 			end = t
 		}
 	}
@@ -655,11 +655,12 @@ func (d pathData) diffsRecorded(erstrat int, at time.Time) bool {
 	if d.today != nil && d.today.code == resolutionDeviation {
 		return true
 	}
-	// By day, not by instant: a status is stamped when it is entered, which
-	// can be before the vote it follows (26.059, 09:48 for a vote at 10:10).
+	// By day, not by instant: a status entered the next morning can be dated
+	// on the vote's day at the clock time of its entry, before the vote it
+	// follows (26.059, 08:48 for a vote at 10:10).
 	day := at.Format("2006-01-02")
 	for _, s := range d.statuses {
-		if s.BusinessStatusID == committeeStart[erstrat] && odataInstant(s.BusinessStatusDate).In(zurich).Format("2006-01-02") == day {
+		if s.BusinessStatusID == committeeStart[erstrat] && parseODataDate(s.BusinessStatusDate).In(zurich).Format("2006-01-02") == day {
 			return true
 		}
 	}

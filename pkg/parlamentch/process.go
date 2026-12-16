@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
@@ -539,6 +538,7 @@ type businessStatusDTO struct {
 	BusinessStatusID   int    `json:"BusinessStatusId"`
 	BusinessStatusName string `json:"BusinessStatusName"`
 	BusinessStatusDate string `json:"BusinessStatusDate"`
+	Modified           string `json:"Modified"` // read by Observe only
 }
 
 // isFinalVote reports whether a vote's subtitle names a Schlussabstimmung, in
@@ -751,21 +751,4 @@ func dayDE(day string) string {
 		return day
 	}
 	return day[8:10] + "." + day[5:7] + "." + day[0:4]
-}
-
-// odataInstant reads an OData date as the instant it says, in UTC.
-func odataInstant(s string) time.Time {
-	inner, ok := strings.CutPrefix(s, "/Date(")
-	if !ok {
-		return time.Time{}
-	}
-	inner, _ = strings.CutSuffix(inner, ")/")
-	if i := strings.IndexAny(inner[1:], "+-"); i >= 0 {
-		inner = inner[:i+1]
-	}
-	ms, err := strconv.ParseInt(inner, 10, 64)
-	if err != nil {
-		return time.Time{}
-	}
-	return time.UnixMilli(ms).UTC()
 }

@@ -23,24 +23,34 @@ type Observed struct {
 	At      time.Time
 	Council string // a resolution's chamber, as the service names it
 	Bill    int64  // a resolution's bill number; 0 for the business's only bill
+
+	// Modified is when the service last saved a status's row. At can be
+	// earlier than the status's entry: one entered the morning after a vote is
+	// often dated on the vote's day, at the clock time of its entry (19.3766:
+	// dated 10.12.2026 08:53, saved 11.12.2026 08:54). A later save of the
+	// business overwrites Modified, so it is an upper bound, and the entry
+	// itself only until then.
+	Modified time.Time
 }
 
-// Observe is what the service holds for business id since since: its
-// statuses, and the resolutions on its bills. It is read for #201, to learn
+// Observe is what the service holds for business id from since's day on: its
+// statuses, and the resolutions on its bills. Both are kept by day: a status's
+// clock time is its entry's, which can be a day later (see Observed.Modified). It is read for #201, to learn
 // how long after a vote its next step is published; the bot does not post
 // from it.
 func (c *Client) Observe(id int64, since time.Time) ([]Observed, error) {
 	var out []Observed
+	sinceDay := since.In(zurich).Format("2006-01-02")
 	var ss []businessStatusDTO
 	if err := c.get("/BusinessStatus", query{
 		"$filter": fmt.Sprintf("Language eq '%s' and BusinessNumber eq %d", c.odataLanguage(), id),
-		"$select": "BusinessStatusId,BusinessStatusName,BusinessStatusDate",
+		"$select": "BusinessStatusId,BusinessStatusName,BusinessStatusDate,Modified",
 	}, &ss); err != nil {
 		return nil, err
 	}
 	for _, s := range ss {
-		if t := odataInstant(s.BusinessStatusDate); !t.Before(since) {
-			out = append(out, Observed{Kind: "status", Code: s.BusinessStatusID, Name: s.BusinessStatusName, At: t})
+		if t := parseODataDate(s.BusinessStatusDate); t.Format("2006-01-02") >= sinceDay {
+			out = append(out, Observed{Kind: "status", Code: s.BusinessStatusID, Name: s.BusinessStatusName, At: t, Modified: parseODataDate(s.Modified)})
 		}
 	}
 	var bills []billDTO
@@ -59,7 +69,7 @@ func (c *Client) Observe(id int64, since time.Time) ([]Observed, error) {
 			// A resolution's date is a day (see odataDay), written as
 			// midnight of that day in Zürich.
 			day := odataDay(r.ResolutionDate)
-			if day == "" || day < since.In(zurich).Format("2006-01-02") {
+			if day == "" || day < sinceDay {
 				continue
 			}
 			t, _ := time.ParseInLocation("2006-01-02", day, zurich)
@@ -109,7 +119,10 @@ func LogRecentBusiness(src votes.Source, client *Client, limit int, window time.
 		for _, o := range obs {
 			kv := []any{"body", body, "business", v.Affair.Number, "last_vote", v.SourceID, "vote_day", day,
 				"kind", o.Kind, "code", o.Code, "name", o.Name, "at", o.At}
-			if o.Kind == "resolution" {
+			switch o.Kind {
+			case "status":
+				kv = append(kv, "modified", o.Modified)
+			case "resolution":
 				kv = append(kv, "council", o.Council, "bill", o.Bill)
 			}
 			latency.Log("business", kv...)

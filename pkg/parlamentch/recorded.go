@@ -22,8 +22,9 @@ import (
 // The status that counts is the first that names a next step from the vote's
 // day on, the step the vote led to, and before the bill's next decision,
 // whose statuses are that decision's. Its stamp is compared by day, not with
-// the vote's time: it is when the status was entered, which can be before the
-// vote it follows (26.059, 09:48 for a vote at 10:10).
+// the vote's time: it is the clock time the status was entered at, but often
+// on the vote's day although that was the next morning, and so can be before
+// the vote it follows (26.059, 08:48 for a vote at 10:10).
 
 // nextKind is what a next step is, the rule's or the service's.
 type nextKind int
@@ -88,7 +89,7 @@ func firstAfter(ss []businessStatusDTO, council int, at time.Time, until string)
 	var first businessStatusDTO
 	var firstAt time.Time
 	for _, s := range ss {
-		t := odataInstant(s.BusinessStatusDate)
+		t := parseODataDate(s.BusinessStatusDate)
 		d := t.In(zurich).Format("2006-01-02")
 		if _, ok := statusNext[s.BusinessStatusID]; !ok || s.BusinessStatusID == plannedIn[council] || d < day || until != "" && d >= until {
 			continue
@@ -192,7 +193,7 @@ func (c *Client) withRecorded(id, billNumber int64, council int, at time.Time, s
 	w, pw := c.pathWords(), c.processWords()
 	if rule := ruleNext(w, pw, p); !rule.agrees(statusNext[s.BusinessStatusID]) {
 		latency.Log("rule", "body", c.jurisdiction.Key, "business", id, "council", [3]string{"", "NR", "SR"}[council], "vote", at,
-			"rule", rule.String(), "code", s.BusinessStatusID, "name", strings.TrimSpace(s.BusinessStatusName), "at", odataInstant(s.BusinessStatusDate))
+			"rule", rule.String(), "code", s.BusinessStatusID, "name", strings.TrimSpace(s.BusinessStatusName), "at", parseODataDate(s.BusinessStatusDate))
 	}
 	return applyRecorded(w, pw, p, s)
 }
