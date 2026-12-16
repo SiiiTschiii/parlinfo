@@ -33,12 +33,14 @@ type Observed struct {
 	Modified time.Time
 }
 
-// Observe is what the service holds for business id since since: its
-// statuses, and the resolutions on its bills. It is read for #201, to learn
+// Observe is what the service holds for business id from since's day on: its
+// statuses, and the resolutions on its bills. Both are kept by day: a status's
+// clock time is its entry's, which can be a day later (see Observed.Modified). It is read for #201, to learn
 // how long after a vote its next step is published; the bot does not post
 // from it.
 func (c *Client) Observe(id int64, since time.Time) ([]Observed, error) {
 	var out []Observed
+	sinceDay := since.In(zurich).Format("2006-01-02")
 	var ss []businessStatusDTO
 	if err := c.get("/BusinessStatus", query{
 		"$filter": fmt.Sprintf("Language eq '%s' and BusinessNumber eq %d", c.odataLanguage(), id),
@@ -47,7 +49,7 @@ func (c *Client) Observe(id int64, since time.Time) ([]Observed, error) {
 		return nil, err
 	}
 	for _, s := range ss {
-		if t := parseODataDate(s.BusinessStatusDate); !t.Before(since) {
+		if t := parseODataDate(s.BusinessStatusDate); t.Format("2006-01-02") >= sinceDay {
 			out = append(out, Observed{Kind: "status", Code: s.BusinessStatusID, Name: s.BusinessStatusName, At: t, Modified: parseODataDate(s.Modified)})
 		}
 	}
@@ -67,7 +69,7 @@ func (c *Client) Observe(id int64, since time.Time) ([]Observed, error) {
 			// A resolution's date is a day (see odataDay), written as
 			// midnight of that day in Zürich.
 			day := odataDay(r.ResolutionDate)
-			if day == "" || day < since.In(zurich).Format("2006-01-02") {
+			if day == "" || day < sinceDay {
 				continue
 			}
 			t, _ := time.ParseInLocation("2006-01-02", day, zurich)

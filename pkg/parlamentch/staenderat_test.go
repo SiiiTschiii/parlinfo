@@ -525,7 +525,7 @@ func TestStaenderat_ProtocolLatencyLines(t *testing.T) {
 	}
 }
 
-// Observe keeps the statuses and resolutions from since on, and dates a
+// Observe keeps the statuses and resolutions from since's day on, and dates a
 // resolution, which the service records as a day, by that day in Zürich.
 func newObserveClient(t *testing.T) *Client {
 	t.Helper()
@@ -554,7 +554,8 @@ func newObserveClient(t *testing.T) *Client {
 
 func TestObserve(t *testing.T) {
 	c := newObserveClient(t)
-	since := time.Date(2026, 12, 9, 12, 0, 0, 0, zurich)
+	// Later in the day than the status is stamped: the day counts.
+	since := time.Date(2026, 12, 10, 12, 0, 0, 0, zurich)
 	obs, err := c.Observe(20260059, since)
 	if err != nil {
 		t.Fatal(err)
