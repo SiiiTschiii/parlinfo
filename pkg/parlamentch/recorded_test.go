@@ -9,7 +9,9 @@ import (
 )
 
 func status(id int, name string, at time.Time) businessStatusDTO {
-	return businessStatusDTO{BusinessStatusID: id, BusinessStatusName: name, BusinessStatusDate: fmt.Sprintf("/Date(%d)/", at.UnixMilli())}
+	// The service writes the Zürich wall clock as though it were UTC.
+	wall := time.Date(at.Year(), at.Month(), at.Day(), at.Hour(), at.Minute(), at.Second(), 0, time.UTC)
+	return businessStatusDTO{BusinessStatusID: id, BusinessStatusName: name, BusinessStatusDate: fmt.Sprintf("/Date(%d)/", wall.UnixMilli())}
 }
 
 // The status that counts is the first from the vote's day on that names a
@@ -21,7 +23,7 @@ func TestFirstAfter(t *testing.T) {
 	ss := []businessStatusDTO{
 		status(206, "In Kommission des Ständerats", swiss(2026, 8, 3, 13, 0)),
 		status(207, "In Ständerat geplant", swiss(2026, 9, 24, 8, 0)),
-		status(208, "In Kommission des Nationalrats", swiss(2026, 9, 24, 9, 48)),
+		status(208, "In Kommission des Nationalrats", swiss(2026, 9, 24, 8, 48)),
 		status(204, "Zugewiesen an die behandelnde Kommission", swiss(2026, 9, 24, 17, 0)),
 		status(205, "In Nationalrat geplant", swiss(2026, 11, 20, 9, 0)),
 	}
@@ -33,6 +35,7 @@ func TestFirstAfter(t *testing.T) {
 	}{
 		{"stamped before the vote", ss, "", 208},
 		{"recorded the day after", append(ss[:2:2], status(208, "In Kommission des Nationalrats", swiss(2026, 9, 25, 9, 0)), ss[4]), "", 208},
+		{"entered late in the evening", append(ss[:2:2], status(208, "In Kommission des Nationalrats", swiss(2026, 9, 24, 23, 30))), "2026-09-25", 208},
 		{"only after the next decision", append(ss[:2:2], ss[4]), "2026-11-19", 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

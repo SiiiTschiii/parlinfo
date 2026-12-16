@@ -534,7 +534,7 @@ func newObserveClient(t *testing.T) *Client {
 		case "/BusinessStatus":
 			_, _ = w.Write([]byte(`{"d":[` +
 				`{"BusinessStatusId":202,"BusinessStatusName":"Eingereicht","BusinessStatusDate":"/Date(1770000000000)/"},` +
-				`{"BusinessStatusId":208,"BusinessStatusName":"In Kommission des Nationalrats","BusinessStatusDate":"/Date(1796892524000)/"}]}`))
+				`{"BusinessStatusId":208,"BusinessStatusName":"In Kommission des Nationalrats","BusinessStatusDate":"/Date(1796892524000)/","Modified":"/Date(1796978930000)/"}]}`))
 		case "/Bill":
 			_, _ = w.Write([]byte(`{"d":[{"ID":"b1","BillNumber":1,"BillType":1}]}`))
 		case "/Resolution":
@@ -563,7 +563,7 @@ func TestObserve(t *testing.T) {
 	for _, o := range obs {
 		got = append(got, strings.TrimSpace(fmt.Sprintf("%s %s %s %s %d", o.Kind, o.Name, o.At.In(zurich).Format("02.01.2006 15:04"), o.Council, o.Bill)))
 	}
-	want := "status In Kommission des Nationalrats 10.12.2026 09:48  0 | resolution Beschluss gemäss Entwurf 10.12.2026 00:00 Ständerat 1"
+	want := "status In Kommission des Nationalrats 10.12.2026 08:48  0 | resolution Beschluss gemäss Entwurf 10.12.2026 00:00 Ständerat 1"
 	if strings.Join(got, " | ") != want {
 		t.Errorf("observed %q, want %q", strings.Join(got, " | "), want)
 	}
@@ -597,7 +597,7 @@ func TestLogRecentBusiness(t *testing.T) {
 		t.Errorf("a vote before the window was logged:\n%s", got)
 	}
 	for _, want := range []string{
-		"latency event=business body=staenderat business=26.059 last_vote=sr-52-8761 vote_day=2026-12-09 kind=status code=208",
+		"latency event=business body=staenderat business=26.059 last_vote=sr-52-8761 vote_day=2026-12-09 kind=status code=208 name=\"In Kommission des Nationalrats\" at=2026-12-10T07:48:44Z modified=2026-12-11T07:48:50Z seen=",
 		"kind=resolution code=62 name=\"Beschluss gemäss Entwurf\" at=2026-12-09T23:00:00Z council=Ständerat bill=1 seen=",
 	} {
 		if !strings.Contains(got, want) {
