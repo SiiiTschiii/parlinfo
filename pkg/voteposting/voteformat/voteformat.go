@@ -133,6 +133,9 @@ func prefixLine(group []votes.Vote, cite bool) string {
 			// Zürich's titles use, which is also what the tagger reads to tag
 			// the Fraktion's parties.
 			prefix += " " + W(groupLanguage(group)).ByFraktion + " " + fraktion
+		} else if committee := strings.TrimSpace(group[0].Affair.Committee); committee != "" {
+			// "Motion der Kommission des Ständerats (FK-S)".
+			prefix += " " + committee
 		} else if canton := strings.TrimSpace(group[0].Affair.Canton); canton != "" {
 			prefix += fmt.Sprintf(W(groupLanguage(group)).ByCanton, canton)
 		}
@@ -287,8 +290,13 @@ func FitAuthorPrefix(group []votes.Vote, available int, measure func(string) int
 	authors := LeadAuthors(group[0].Affair.Authors)
 
 	full := GroupPrefixLine(group)
-	if len(authors) == 0 || measure(full) <= available {
+	if measure(full) <= available {
 		return full, nil
+	}
+	if len(authors) == 0 {
+		// A committee is one long phrase with nobody to tag in it, so it is
+		// dropped rather than moved to the thread. Without one, this is full.
+		return prefixWithoutAuthors(group), nil
 	}
 
 	for n := len(authors) - 1; n >= 1; n-- {
@@ -306,7 +314,7 @@ func FitAuthorPrefix(group []votes.Vote, available int, measure func(string) int
 func prefixWithoutAuthors(group []votes.Vote) string {
 	bare := make([]votes.Vote, len(group))
 	copy(bare, group)
-	bare[0].Affair.Authors = nil
+	bare[0].Affair.Authors, bare[0].Affair.Committee = nil, ""
 	return GroupPrefixLine(bare)
 }
 

@@ -308,3 +308,64 @@ func TestEnrich_FraktionFiling(t *testing.T) {
 		}
 	}
 }
+
+// A committee that filed a business is named with its article, by council and
+// abbreviation. 26.4070 is the Ständerat's Finanzkommission, number 15.
+func TestFilingCommittee(t *testing.T) {
+	n := func(v int64) *int64 { return &v }
+	filed := func(number int64) []businessRoleDTO {
+		return []businessRoleDTO{{Role: roleAuthor, CommitteeNumber: n(number)}}
+	}
+	tests := []struct {
+		name  string
+		lang  votes.Language
+		roles []businessRoleDTO
+		want  string
+	}{
+		{"26.4070", votes.German, filed(15), "der Kommission des Ständerats (FK-S)"},
+		{"26.4070 in French", votes.French, filed(15), "de la commission du Conseil des Etats (CdF-E)"},
+		{"26.4070 in Italian", votes.Italian, filed(15), "della commissione del Consiglio degli Stati (CdF-S)"},
+		// The ends of both councils' ranges, where an offset would show.
+		{"first of the Nationalrat", votes.German, filed(2), "der Kommission des Nationalrats (FK-N)"},
+		{"last of the Nationalrat", votes.German, filed(12), "der Kommission des Nationalrats (RK-N)"},
+		{"last of the Ständerat", votes.German, filed(25), "der Kommission des Ständerats (RK-S)"},
+		{"a Büro takes its own article", votes.German, filed(14), "des Büros des Ständerats (Bü-S)"},
+		{"the PUK belongs to no council", votes.French, filed(1135), "de la commission d’enquête parlementaire (CEP)"},
+		{"between the councils' ranges", votes.German, filed(13), ""},
+		{"past both", votes.German, filed(26), ""},
+		{"a committee in another role", votes.German, []businessRoleDTO{{Role: roleCoSigned, CommitteeNumber: n(15)}}, ""},
+		{"a member filed it", votes.German, []businessRoleDTO{{Role: roleAuthor, MemberCouncilNumber: n(214)}}, ""},
+	}
+	for _, tt := range tests {
+		if got := filingCommittee(tt.lang, tt.roles); got != tt.want {
+			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+// The committee the service records as the filer reaches the vote, which takes
+// the role query asking for it.
+func TestEnrich_CommitteeFiling(t *testing.T) {
+	c, _ := newTestClient(t)
+	inner := c.baseURL
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/BusinessRole" {
+			if sel := r.URL.Query().Get("$select"); !strings.Contains(sel, "CommitteeNumber") {
+				t.Errorf("$select %q does not ask for the committee", sel)
+			}
+			_, _ = w.Write([]byte(`{"d":{"results":[{"Role":7,"MemberCouncilNumber":null,"ParlGroupNumber":null,"CantonNumber":null,"CommitteeNumber":11}]}}`))
+			return
+		}
+		http.Redirect(w, r, inner+r.URL.RequestURI(), http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(srv.Close)
+	c.SetBaseURL(srv.URL)
+
+	v := votes.Vote{SourceID: "38953", Affair: votes.Affair{ID: "20130468"}}
+	if err := c.enrich(&v); err != nil {
+		t.Fatal(err)
+	}
+	if want := "der Kommission des Nationalrats (SPK-N)"; v.Affair.Committee != want {
+		t.Errorf("Committee = %q, want %q", v.Affair.Committee, want)
+	}
+}

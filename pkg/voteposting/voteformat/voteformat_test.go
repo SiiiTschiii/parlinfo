@@ -1495,3 +1495,27 @@ func TestFitLabelSubject(t *testing.T) {
 		}
 	})
 }
+
+func TestGroupPrefixLineNamesTheFilingCommittee(t *testing.T) {
+	group := []votes.Vote{{Affair: votes.Affair{Type: "Motion", Committee: "der Kommission des Ständerats (FK-S)"}}}
+	if got, want := GroupPrefixLine(group), "Motion der Kommission des Ständerats (FK-S)"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// A committee's name gives way to the title whole: cut short, it would name no
+// committee, and there is nobody in it to tag in the thread.
+func TestFitAuthorPrefixDropsACommitteeThatDoesNotFit(t *testing.T) {
+	group := []votes.Vote{{Affair: votes.Affair{Type: "Motion", Committee: "der Kommission des Ständerats (FK-S)"}}}
+	measure := func(s string) int { return len([]rune(s)) }
+	full := "Motion der Kommission des Ständerats (FK-S)"
+	for _, tt := range []struct {
+		room int
+		want string
+	}{{measure(full), full}, {measure(full) - 1, "Motion"}} {
+		got, deferred := FitAuthorPrefix(group, tt.room, measure)
+		if got != tt.want || len(deferred) != 0 {
+			t.Errorf("room %d: got %q and %v deferred, want %q and nobody", tt.room, got, deferred, tt.want)
+		}
+	}
+}

@@ -354,7 +354,8 @@ func (c *Client) enrich(v *votes.Vote) error {
 	if id, err := strconv.ParseInt(v.Affair.ID, 10, 64); err == nil {
 		v.Affair.Type = c.businessType(id)
 		a := c.authorshipOf(id)
-		v.Affair.Authors, v.Affair.Fraktion, v.Affair.Canton = a.authors, a.fraktion, a.canton
+		v.Affair.Authors, v.Affair.Fraktion = a.authors, a.fraktion
+		v.Affair.Committee, v.Affair.Canton = a.committee, a.canton
 	}
 	return nil
 }

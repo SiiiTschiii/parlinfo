@@ -213,8 +213,9 @@ type Affair struct {
 	Type string
 
 	// Authors are the members who put this business before the chamber. Empty
-	// for business that comes from the government or a committee rather than
-	// from members, and for a source that does not publish authorship.
+	// for business that comes from the government or a committee (see
+	// Committee) rather than from members, and for a source that does not
+	// publish authorship.
 	//
 	// It exists because who filed something is half of what a vote on it means,
 	// and the two sources supply that fact in incompatible shapes: Stadt
@@ -233,6 +234,12 @@ type Affair struct {
 	// empty: the Gemeinderat writes the Fraktion into the title itself, and
 	// the tagger finds it there.
 	Fraktion string
+
+	// Committee names the committee that filed this business, when a committee
+	// and not a member did, with its article in the post's language so it reads
+	// straight after the type: "der Kommission des Ständerats (FK-S)", "du
+	// bureau du Conseil national (Bu-N)". Empty otherwise.
+	Committee string
 
 	// Canton names the canton that filed this business, a Standesinitiative,
 	// as a post names it after "des Kantons": "Thurgau". Empty otherwise.
