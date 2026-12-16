@@ -475,6 +475,71 @@ func TestStaenderat_FiledBusiness(t *testing.T) {
 	}
 }
 
+// jointDebate serves the Bulletin's rows for 10.12.2026, which has votes 8763
+// and 8765 both on 25.3246; 8765's protocol names 26.4070, a motion the
+// chamber adopted after rejecting 25.3246.
+func jointDebate(t *testing.T) (*Staenderat, []votes.Vote) {
+	t.Helper()
+	s, _ := newTestStaenderatOf(t, "transcript_joint.json")
+	vs, err := s.FetchRecent(50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s, vs
+}
+
+// Votes of a joint debate are each posted on the business their protocol
+// names, in a group of their own, so that neither's outcome reads as the
+// other's.
+func TestStaenderat_JointDebate(t *testing.T) {
+	s, vs := jointDebate(t)
+	groups, err := s.GroupByAffair(vs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, g := range groups {
+		if len(g) != 1 {
+			t.Errorf("%d votes on %s, want 1", len(g), g[0].Affair.Number)
+		}
+		v := g[0]
+		if v.Title != v.Affair.Title || v.SourceURL != v.Affair.URL || v.GroupURL != v.Affair.URL {
+			t.Errorf("%s: vote and affair disagree: %+v", v.Number, v)
+		}
+		got[v.Number] = strings.Join([]string{v.Affair.Number, v.Affair.ID, v.Affair.Title, v.Affair.URL, v.Outcome}, " | ")
+	}
+	const u = "https://www.parlament.ch/de/ratsbetrieb/suche-curia-vista/geschaeft?AffairId="
+	for n, want := range map[string]string{
+		"8763": "25.3246 | 20253246 | Einführung einer Obergrenze für die Anzahl Personal-Vollzeitäquivalente (FTE) beim Bund | " + u + "20253246 | abgelehnt",
+		"8765": "26.4070 | 20264070 | Moratorium jetzt. Keine plafonderhöhenden Mehrausgaben im Personalbereich 2028-2031 | " + u + "20264070 | angenommen",
+	} {
+		if got[n] != want {
+			t.Errorf("%s:\n got %s\nwant %s", n, got[n], want)
+		}
+	}
+}
+
+// The Bulletin's title is the other motion's, so a vote moved to its own
+// business is refused rather than posted under it when no title is to be had.
+func TestStaenderat_JointDebateWithoutTitle(t *testing.T) {
+	s, vs := jointDebate(t)
+	s.titles[20264070] = ""
+	if _, err := s.GroupByAffair(vs); err == nil || !strings.Contains(err.Error(), "26.4070") {
+		t.Errorf("err = %v, want one naming 26.4070", err)
+	}
+}
+
+func TestBusinessID(t *testing.T) {
+	for short, want := range map[string]int64{"25.3246": 20253246, "25.058": 20250058, "16.484": 20160484, "99.3001": 19993001} {
+		if got, err := businessID(short); err != nil || got != want {
+			t.Errorf("businessID(%q) = %d, %v; want %d", short, got, err, want)
+		}
+	}
+	if _, err := businessID("253246"); err == nil {
+		t.Error("a number without a year was read")
+	}
+}
+
 func TestSRMeaningSide(t *testing.T) {
 	for _, c := range []struct {
 		meaning, kind string

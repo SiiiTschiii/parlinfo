@@ -241,7 +241,8 @@ func (s *Staenderat) legislature(session int64) (int64, error) {
 }
 
 // GroupByAffair reads each vote's protocol, keeps the overall and final
-// votes, and groups them by business and sitting day.
+// votes, and groups them by business and sitting day. The business is the
+// protocol's, not the Bulletin's (see takeBusiness).
 //
 // A protocol not yet online is skipped for this run, and the vote is asked for
 // again on the next: it is published within a minute of the vote, so this is
@@ -280,6 +281,9 @@ func (s *Staenderat) GroupByAffair(vs []votes.Vote) ([][]votes.Vote, error) {
 			kept = append(kept, v)
 			continue
 		}
+		if err := s.takeBusiness(&v, p); err != nil {
+			return nil, err
+		}
 		if kind := srVoteKind(p.Subject); kind != "" {
 			if err := s.apply(&v, p, kind); err != nil {
 				return nil, err
@@ -303,6 +307,48 @@ func (s *Staenderat) GroupByAffair(vs []votes.Vote) ([][]votes.Vote, error) {
 		return nil, nil
 	}
 	return votes.GroupByAffairAndDate(kept), nil
+}
+
+// takeBusiness puts v on the business its protocol names, where the Bulletin
+// names another. In a joint debate the Bulletin lists every vote under the
+// first business debated: on 10.12.2026 it has votes 8763 to 8765 on 25.3246,
+// while 8764 decided 25.4154 and 8765 adopted 26.4070. The protocol is the
+// vote's record.
+//
+// The Bulletin's title is the other business's, so it is dropped here, and
+// applyTally refuses the vote if the right one cannot be fetched.
+func (s *Staenderat) takeBusiness(v *votes.Vote, p *srProtocol) error {
+	if p.Business == v.Affair.Number {
+		return nil
+	}
+	id, err := businessID(p.Business)
+	if err != nil {
+		return fmt.Errorf("parlamentch: Ständerat vote %s: %w", v.SourceID, err)
+	}
+	log.Printf("ℹ️  parlamentch: Ständerat vote %s is on %s by its protocol, on %s by the Bulletin", v.SourceID, p.Business, v.Affair.Number)
+	u := BusinessURL(s.c.language(), id)
+	v.Title, v.SourceURL, v.GroupURL = "", u, u
+	v.Affair = votes.Affair{Number: p.Business, ID: strconv.FormatInt(id, 10), URL: u}
+	return nil
+}
+
+// businessID is the service's number for a business's short number: 20253246
+// for "25.3246", 20250058 for "25.058". Two-digit years from 90 on are the
+// 1990s.
+func businessID(short string) (int64, error) {
+	yy, n, ok := strings.Cut(short, ".")
+	year, err := strconv.ParseInt(yy, 10, 64)
+	if !ok || err != nil {
+		return 0, fmt.Errorf("business number %q", short)
+	}
+	seq, err := strconv.ParseInt(n, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("business number %q", short)
+	}
+	if year += 2000; year >= 2090 {
+		year -= 100
+	}
+	return year*10000 + seq, nil
 }
 
 // protocols holds every protocol read in this process, by URL, parsed or
@@ -522,6 +568,8 @@ func (s *Staenderat) applyTally(v *votes.Vote, p *srProtocol) (int64, error) {
 	id, _ := strconv.ParseInt(v.Affair.ID, 10, 64)
 	if t := s.title(id); t != "" {
 		v.Title, v.Affair.Title = t, t
+	} else if v.Title == "" {
+		return 0, fmt.Errorf("parlamentch: Ständerat vote %s: no title for business %s, which the Bulletin does not name", v.SourceID, v.Affair.Number)
 	}
 	v.Affair.Type = c.businessType(id)
 	a := c.authorshipOf(id)

@@ -1,0 +1,24 @@
+{
+ "d": {
+  "results": [
+   {
+    "ID": "426075",
+    "VoteId": "8765",
+    "MeetingDate": "20261210",
+    "IdSession": "5216",
+    "VoteBusinessNumber": 20253246,
+    "VoteBusinessShortNumber": "25.3246",
+    "VoteBusinessTitle": "Motion Aeschi Thomas.\nEinführung einer Obergrenze\nfür die Anzahl\nPersonal-Vollzeitäquivalente (FTE)\nbeim Bund"
+   },
+   {
+    "ID": "426071",
+    "VoteId": "8763",
+    "MeetingDate": "20261210",
+    "IdSession": "5216",
+    "VoteBusinessNumber": 20253246,
+    "VoteBusinessShortNumber": "25.3246",
+    "VoteBusinessTitle": "Motion Aeschi Thomas.\nEinführung einer Obergrenze\nfür die Anzahl\nPersonal-Vollzeitäquivalente (FTE)\nbeim Bund"
+   }
+  ]
+ }
+}
