@@ -162,6 +162,10 @@ func TestRuleNext_StepNotDrawn(t *testing.T) {
 			votes.Process{Steps: []votes.ProcessStep{cur, {Label: w.councils[councilStates], State: votes.StepNext}}, Next: withAbbr(w.nextCommittee[councilStates], "WAK-S")},
 			expectation{nextCommittee, councilStates},
 		},
+		"Schlussabstimmung named by the line alone": {
+			votes.Process{Steps: []votes.ProcessStep{cur}, StatusLabel: pw.pendingHeading, Next: pw.pendingFinal},
+			expectation{kind: nextFinals},
+		},
 	} {
 		if got := ruleNext(w, pw, &tc.p); got != tc.want {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)

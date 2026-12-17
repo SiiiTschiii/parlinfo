@@ -144,6 +144,11 @@ func ruleNext(w pathWords, pw processWords, p *votes.Process) expectation {
 		return expectation{kind: nextDone}
 	}
 	if cur == len(p.Steps)-1 {
+		if p.StatusLabel == pw.pendingHeading {
+			// Several bills adopted at once: the line alone says the
+			// Schlussabstimmung is ahead (see withRecordedNext).
+			return expectation{kind: nextFinals}
+		}
 		return expectation{}
 	}
 	n := p.Steps[cur+1]
