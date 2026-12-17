@@ -45,6 +45,7 @@ type businessRoleDTO struct {
 	MemberCouncilNumber *int64 `json:"MemberCouncilNumber"`
 	ParlGroupNumber     *int64 `json:"ParlGroupNumber"`
 	CantonNumber        *int64 `json:"CantonNumber"`
+	CommitteeNumber     *int64 `json:"CommitteeNumber"`
 }
 
 // authorDTO is the part of a MemberCouncil row a post names.
@@ -162,11 +163,89 @@ var cantonNames = map[votes.Language]map[int64]string{
 	},
 }
 
-// authorship is who filed a business: members, a Fraktion, or a canton.
+// committeeWords is how one language names the committee that filed a
+// business. Every phrase carries its article, because a committee, a Büro and
+// the PUK take different ones.
+type committeeWords struct {
+	// phrase is "der Kommission des Ständerats (%s-S)" by council, the words
+	// the next step uses for a committee (see pathWords.nextCommittee). The
+	// abbreviation tells which committee: the full names run to 80 characters,
+	// which a label line has no room for.
+	phrase [3]string
+	// abbr are the abbreviations without the council, in the service's order.
+	// Both councils have the same eleven standing committees: the Nationalrat's
+	// are numbered from 2, the Ständerat's from 15.
+	abbr [11]string
+	// special are the filers that are not one of the eleven, by number: the two
+	// councils' Büros and the PUK on Credit Suisse.
+	special map[int64]string
+}
+
+const (
+	firstCommitteeNational = 2
+	firstCommitteeStates   = 15
+	bureauNational         = 1
+	bureauStates           = 14
+	committeePUK           = 1135
+)
+
+// committeeNames are the committees by the service's CommitteeNumber, each
+// abbreviation as that language's feed spells it. A committee not listed — the
+// ad hoc ones of the 1990s, a minority recorded as its own — is not named.
+var committeeNames = map[votes.Language]committeeWords{
+	votes.German: {
+		phrase: [3]string{"", "der Kommission des Nationalrats (%s-N)", "der Kommission des Ständerats (%s-S)"},
+		abbr:   [11]string{"FK", "GPK", "APK", "WBK", "SGK", "UREK", "SiK", "KVF", "WAK", "SPK", "RK"},
+		special: map[int64]string{
+			bureauNational: "des Büros des Nationalrats (Bü-N)",
+			bureauStates:   "des Büros des Ständerats (Bü-S)",
+			committeePUK:   "der Parlamentarischen Untersuchungskommission (PUK)",
+		},
+	},
+	votes.French: {
+		phrase: [3]string{"", "de la commission du Conseil national (%s-N)", "de la commission du Conseil des Etats (%s-E)"},
+		abbr:   [11]string{"CdF", "CdG", "CPE", "CSEC", "CSSS", "CEATE", "CPS", "CTT", "CER", "CIP", "CAJ"},
+		special: map[int64]string{
+			bureauNational: "du bureau du Conseil national (Bu-N)",
+			bureauStates:   "du bureau du Conseil des Etats (Bu-E)",
+			committeePUK:   "de la commission d’enquête parlementaire (CEP)",
+		},
+	},
+	votes.Italian: {
+		phrase: [3]string{"", "della commissione del Consiglio nazionale (%s-N)", "della commissione del Consiglio degli Stati (%s-S)"},
+		abbr:   [11]string{"CdF", "CdG", "CPE", "CSEC", "CSSS", "CAPTE", "CPS", "CTT", "CET", "CIP", "CAG"},
+		special: map[int64]string{
+			bureauNational: "dell’ufficio del Consiglio nazionale (Uf-N)",
+			bureauStates:   "dell’ufficio del Consiglio degli Stati (Uf-S)",
+			committeePUK:   "della commissione parlamentare d’inchiesta (CPI)",
+		},
+	},
+}
+
+// committeeName returns the committee with the given CommitteeNumber, with its
+// article, in l, or "" for one that is not named.
+func committeeName(l votes.Language, number int64) string {
+	w := committeeNames[l.OrGerman()]
+	if name, ok := w.special[number]; ok {
+		return name
+	}
+	council, i := councilNational, number-firstCommitteeNational
+	if number >= firstCommitteeStates {
+		council, i = councilStates, number-firstCommitteeStates
+	}
+	if i < 0 || i >= int64(len(w.abbr)) {
+		return ""
+	}
+	return fmt.Sprintf(w.phrase[council], w.abbr[i])
+}
+
+// authorship is who filed a business: members, a Fraktion, a committee, or a
+// canton.
 type authorship struct {
-	authors  []votes.Author
-	fraktion string
-	canton   string
+	authors   []votes.Author
+	fraktion  string
+	committee string
+	canton    string
 }
 
 // authorsOf returns the members who filed, took over or co-signed a business.
@@ -199,23 +278,29 @@ func (c *Client) authorshipOf(businessNumber int64) authorship {
 //
 // Most business the Nationalrat takes a final vote on comes from the Federal
 // Council or a committee, and has no member in either role: in the year to
-// November 2026, 11 of 105. Those cost one request that returns nothing.
+// November 2026, 11 of 105 had one. The rest cost one request and no lookup.
 //
 // A Fraktion files business too, and the service records it as the filer with
 // a group number and no member. Of the 1,481 businesses that reached a final or
 // overall vote from 2007 to November 2026, ten were a Fraktion's — "Ehe für
 // alle", the GLP's, among them — and those are named by the group.
+// A committee's motion, postulate or initiative is recorded the same way, with
+// a committee number, and is named by the committee.
 func (c *Client) businessAuthors(businessNumber int64) (authorship, error) {
 	var roles []businessRoleDTO
 	err := c.get("/BusinessRole", query{
 		"$filter": fmt.Sprintf("Language eq '%s' and BusinessNumber eq %d and (Role eq %d or Role eq %d or Role eq %d)",
 			c.odataLanguage(), businessNumber, roleAuthor, roleTakenOver, roleCoSigned),
-		"$select": "Role,MemberCouncilNumber,ParlGroupNumber,CantonNumber",
+		"$select": "Role,MemberCouncilNumber,ParlGroupNumber,CantonNumber,CommitteeNumber",
 	}, &roles)
 	if err != nil {
 		return authorship{}, err
 	}
-	a := authorship{fraktion: filingFraktion(c.language(), roles), canton: filingCanton(c.language(), roles)}
+	a := authorship{
+		fraktion:  filingFraktion(c.language(), roles),
+		committee: filingCommittee(c.language(), roles),
+		canton:    filingCanton(c.language(), roles),
+	}
 	held := authorOrder(roles)
 	if len(held) == 0 {
 		return a, nil
@@ -271,6 +356,17 @@ func filingCanton(l votes.Language, roles []businessRoleDTO) string {
 	return ""
 }
 
+// filingCommittee returns the committee that filed a business, with its
+// article, in l, or "" when no committee did or it is not in committeeNames.
+func filingCommittee(l votes.Language, roles []businessRoleDTO) string {
+	for _, r := range roles {
+		if r.Role == roleAuthor && r.CommitteeNumber != nil {
+			return committeeName(l, *r.CommitteeNumber)
+		}
+	}
+	return ""
+}
+
 // filingFraktion returns the name of the Fraktion that filed a business, in l,
 // or "" when no Fraktion did or the one that did is not in fraktionNames.
 func filingFraktion(l votes.Language, roles []businessRoleDTO) string {
@@ -291,8 +387,7 @@ type heldRole struct {
 // authorOrder returns the members holding a role, filer first: the business is
 // theirs, then whoever took it over, then the co-signers. A member holding two
 // roles is named once, in the first. Rows held by a committee or a canton have
-// no member number and are skipped; a committee's business is posted as the
-// committee's, without names.
+// no member number and are skipped; filingCommittee and filingCanton name them.
 func authorOrder(roles []businessRoleDTO) []heldRole {
 	var held []heldRole
 	seen := map[int64]bool{}
