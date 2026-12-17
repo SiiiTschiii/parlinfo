@@ -68,8 +68,9 @@ func TestImageHoster_SetBaseURL(t *testing.T) {
 type fakeGit struct {
 	t       *testing.T
 	racers  int
-	status  int // when set, the answer to every ref update
-	head    int // commits are named c0, c1, ...; trees t0, t1, ...
+	refusal string // the message a lost race is answered with
+	status  int    // when set, the answer to every ref update
+	head    int    // commits are named c0, c1, ...; trees t0, t1, ...
 	parent  map[string]string
 	files   map[string]map[string]string // tree -> path -> blob
 	blobs   map[string][]byte
@@ -81,7 +82,7 @@ type fakeGit struct {
 func newFakeGit(t *testing.T, racers int) (*fakeGit, *httptest.Server) {
 	t.Helper()
 	g := &fakeGit{
-		t: t, racers: racers,
+		t: t, racers: racers, refusal: "Update is not a fast forward",
 		parent: map[string]string{},
 		files:  map[string]map[string]string{"t0": {"index.html": "site"}},
 		blobs:  map[string][]byte{},
@@ -180,7 +181,7 @@ func (g *fakeGit) serve(w http.ResponseWriter, r *http.Request) {
 		sha := body["sha"].(string)
 		if g.parent[sha] != fmt.Sprintf("c%d", g.head) {
 			w.WriteHeader(http.StatusUnprocessableEntity)
-			_, _ = w.Write([]byte(`{"message":"Update is not a fast forward","status":"422"}`))
+			_, _ = fmt.Fprintf(w, `{"message":%q,"status":"422"}`, g.refusal)
 			return
 		}
 		g.head++
@@ -384,6 +385,23 @@ func TestImageHoster_UploadRetriesConflict(t *testing.T) {
 	if len(pauses) != 2 || pauses[0] != conflictBackoff || pauses[1] != 2*conflictBackoff {
 		t.Errorf("pauses = %v, want [%v %v]", pauses, conflictBackoff, 2*conflictBackoff)
 	}
+}
+
+// GitHub words a lost race differently when both updates arrive together. The
+// body is the one that failed three posts on 16 December 2026.
+func TestImageHoster_UploadRetriesReferenceCannotBeUpdated(t *testing.T) {
+	g, server := newFakeGit(t, 1)
+	g.refusal = "Reference cannot be updated"
+	var pauses []time.Duration
+	h := testHoster(server, &pauses)
+
+	if _, err := h.UploadImages([][]byte{{0xFF, 0xD8}}, []string{"img_0.jpg"}); err != nil {
+		t.Fatalf("UploadImages: %v", err)
+	}
+	if _, ok := g.tip()["ig-images/img_0.jpg"]; !ok || g.patches != 2 {
+		t.Errorf("after %d ref updates gh-pages holds %v, want the image after 2", g.patches, g.tip())
+	}
+	assertRacersKept(t, g, 1)
 }
 
 func TestImageHoster_CleanupRetriesConflict(t *testing.T) {

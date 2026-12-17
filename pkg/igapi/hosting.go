@@ -238,17 +238,35 @@ func (h *ImageHoster) commitTreeOnce(entries []treeEntry, message string) error 
 
 	refReq := map[string]interface{}{"sha": created.SHA, "force": false}
 	err := h.call(http.MethodPatch, "git/refs/heads/"+ghPagesBranch, refReq, nil, http.StatusOK)
-	var apiErr *apiError
-	// GitHub answers a move that is not a fast-forward with 422 "Update is
-	// not a fast forward"; 409 is accepted too, as the Contents API used it.
-	if errors.As(err, &apiErr) && (apiErr.status == http.StatusConflict ||
-		(apiErr.status == http.StatusUnprocessableEntity && strings.Contains(strings.ToLower(apiErr.body), "fast forward"))) {
+	if lostRace(err) {
 		return fmt.Errorf("moving %s to %s: %w: %w", ghPagesBranch, created.SHA, err, errConflict)
 	}
 	if err != nil {
 		return fmt.Errorf("moving %s to %s: %w", ghPagesBranch, created.SHA, err)
 	}
 	return nil
+}
+
+// lostRace reports whether a ref update was refused because another writer got
+// to the branch first.
+//
+// GitHub answers that with a 422 in one of two wordings: "Update is not a fast
+// forward" when the other commit was there before the request, and "Reference
+// cannot be updated" when both updates arrive together. The second is not
+// documented; on 16 December 2026 it was the answer to four of the bots'
+// updates, each while another channel was writing. 409 is accepted too, as the
+// Contents API used it. Any other 422 is a request that would be refused again.
+func lostRace(err error) bool {
+	var apiErr *apiError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	if apiErr.status == http.StatusConflict {
+		return true
+	}
+	body := strings.ToLower(apiErr.body)
+	return apiErr.status == http.StatusUnprocessableEntity &&
+		(strings.Contains(body, "fast forward") || strings.Contains(body, "reference cannot be updated"))
 }
 
 // createBlob stores content in the repository and returns its SHA.
