@@ -430,7 +430,10 @@ func (c *Client) overallGroupProcess(id int64, group []votes.Vote) (*votes.Proce
 	default:
 		last.Decision = ""
 	}
-	p := c.withRecordedNext(id, last, steps, step, pending, toStates)
+	p, err := c.withRecordedNext(id, last, steps, step, pending, toStates)
+	if err != nil {
+		return nil, err
+	}
 	p.VoteAbout = w.overallAbout
 	return p, nil
 }
@@ -502,8 +505,8 @@ func takesFinals(billType int) bool {
 // step the rule knows: toStates names the Ständerat's committee and the
 // Ständerat, which a Gesamtabstimmung as first chamber leads to (see the rules at the top), and pending the
 // Schlussabstimmung still ahead. The status the service has recorded since
-// the vote takes precedence (see withRecorded).
-func (c *Client) withRecordedNext(id int64, v votes.Vote, steps []votes.ProcessStep, step votes.ProcessStep, pending, toStates bool) *votes.Process {
+// the vote is compared with it (see withRecorded).
+func (c *Client) withRecordedNext(id int64, v votes.Vote, steps []votes.ProcessStep, step votes.ProcessStep, pending, toStates bool) (*votes.Process, error) {
 	w := c.processWords()
 	var p *votes.Process
 	switch {
@@ -617,15 +620,16 @@ func (c *Client) history(id int64, v votes.Vote) (steps []votes.ProcessStep, b p
 		// step's line. A decision with neither — "Abgeschrieben, weil nicht
 		// innert zwei Jahren …", "Zurückgezogen", "Diskussion" — is the
 		// service's bookkeeping, not a step.
-		label := council
+		label, verdict := council, codeVerdict(r.ResolutionID)
 		if label == "" {
 			abbr := strings.TrimSpace(r.CommitteeAbbreviation1)
 			if abbr == "" || strings.TrimSpace(r.CommitteeName) == "" {
 				continue
 			}
 			label = c.processWords().committee + " " + abbr
+			verdict = leaveVerdict(leaveOf(r, true))
 		}
-		steps = append(steps, votes.ProcessStep{Label: label, Detail: dated(d, strings.TrimSpace(r.ResolutionText)), State: votes.StepDone})
+		steps = append(steps, votes.ProcessStep{Label: label, Detail: dated(d, strings.TrimSpace(r.ResolutionText)), State: votes.StepDone, Verdict: verdict})
 		if r.Council == councilStates {
 			otherChamber = true
 		}

@@ -149,10 +149,10 @@ func TestProcess_RealBusinesses(t *testing.T) {
 			vote: onBill(c, processVote(c, "36539", "20240065", typeFederalCouncil, "Vote final", "angenommen", "",
 				"Adopter le projet", "Rejeter le projet", swiss(2026, 6, 19, 10, 8)), 1),
 			steps: []votes.ProcessStep{
-				{Label: "Nationalrat", Detail: "Erstrat · 16.09.2025 · angenommen, mit Änderungen am Entwurf", State: votes.StepDone},
-				{Label: "Ständerat", Detail: "Zweitrat · 08.06.2026 · angenommen, mit Abweichungen", State: votes.StepDone},
+				{Label: "Nationalrat", Detail: "Erstrat · 16.09.2025 · angenommen, mit Änderungen am Entwurf", State: votes.StepDone, Verdict: votes.VerdictAdopted},
+				{Label: "Ständerat", Detail: "Zweitrat · 08.06.2026 · angenommen, mit Abweichungen", State: votes.StepDone, Verdict: votes.VerdictAdopted},
 				{Label: "Differenzbereinigung", Detail: "11.06.2026 · bereinigt", State: votes.StepDone},
-				{Label: "Schlussabstimmung Ständerat", Detail: "19.06.2026 · angenommen", State: votes.StepDone},
+				{Label: "Schlussabstimmung Ständerat", Detail: "19.06.2026 · angenommen", State: votes.StepDone, Verdict: votes.VerdictAdopted},
 				{Label: "Schlussabstimmung Nationalrat", Detail: "19.06.2026 · angenommen", State: votes.StepCompleted},
 				{Label: "Referendumsfrist", Detail: "100 Tage", State: votes.StepNext},
 			},

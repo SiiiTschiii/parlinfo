@@ -40,6 +40,9 @@ type initiativeVote struct {
 	kind    string // typeParlIv or typeStandesIv
 	leave   bool
 	v       votes.Vote
+	// own marks an initiative filed in the council that votes, which
+	// initiativePath reads off the business.
+	own bool
 }
 
 // leaveDecision is a committee's or a council's decision on leave.
@@ -81,6 +84,7 @@ func (c *Client) initiativePath(id int64, f initiativeVote) (*votes.Process, err
 		return nil, fmt.Errorf("business %d not found", id)
 	}
 	b := bs[0]
+	f.own = b.SubmissionCouncil == f.council
 
 	var hist []votes.ProcessStep
 	if d := odataDay(b.SubmissionDate); d != "" {
@@ -149,7 +153,7 @@ func (c *Client) initiativePath(id int64, f initiativeVote) (*votes.Process, err
 	}
 	hist = votes.TrimHistory(hist, votes.MaxProcessSteps-1-len(next))
 	p.Steps = append(append(hist, cur), next...)
-	return c.withRecorded(id, c.labels[f.v.SourceID].billNumber, f.council, f.v.Date, false, p), nil
+	return c.withRecorded(id, c.labels[f.v.SourceID].billNumber, f.council, f.v.Date, false, p)
 }
 
 func withAbbrDetail(abbr, text string) string {
@@ -174,10 +178,31 @@ func (c *Client) leaveDecisions(id int64, f initiativeVote) ([]leaveDecision, er
 	if err != nil {
 		return nil, err
 	}
+	// The service can record this vote under the other council: 25.500, filed
+	// in the Nationalrat and refused leave there on 17.12.2026, is down as the
+	// Ständerat's "Keine Folge gegeben". On a parlamentarische Initiative of
+	// the voting council's own, a decision of the other council on the same
+	// day with the same outcome is taken for this vote as long as the service
+	// has none of the voting council's.
+	misfiled := 0
+	if f.kind == typeParlIv && f.own {
+		misfiled = resolutionNoLeave
+		if f.leave {
+			misfiled = resolutionLeave
+		}
+		for _, r := range rs {
+			if odataDay(r.ResolutionDate) == day && r.Council == f.council {
+				misfiled = 0
+			}
+		}
+	}
 	var out []leaveDecision
 	for _, r := range rs {
 		d := odataDay(r.ResolutionDate)
 		if d > day || d == day && r.Council == f.council || filedNeutral[r.ResolutionID] {
+			continue
+		}
+		if misfiled != 0 && d == day && r.Council == other(f.council) && r.ResolutionID == misfiled {
 			continue
 		}
 		text := strings.TrimSpace(r.ResolutionText)
@@ -194,22 +219,39 @@ func (c *Client) leaveDecisions(id int64, f initiativeVote) ([]leaveDecision, er
 			}
 			ld.committee = a
 		}
-		switch {
-		case r.ResolutionID == resolutionLeave, ld.committee != "" && r.ResolutionID == resolutionCommitteeDraft:
-			ld.leave = 1
-		case r.ResolutionID == resolutionNoLeave, ld.committee != "" && r.ResolutionID == resolutionCommitteeRefuses:
-			ld.leave = -1
-		case ld.committee != "" && reNoLeave.MatchString(text):
-			ld.leave = -1
-		case ld.committee != "" && reYesLeave.MatchString(text):
-			ld.leave = 1
-		}
+		ld.leave = leaveOf(r, ld.committee != "")
 		if text == "" && ld.leave == 0 {
 			continue
 		}
 		out = append(out, ld)
 	}
 	return out, nil
+}
+
+// leaveOf is whether a decision gives leave, 1, or refuses it, -1, by its code
+// or, for a committee's, by its text; 0 where it does neither.
+func leaveOf(r resolutionDTO, committee bool) int {
+	switch {
+	case r.ResolutionID == resolutionLeave, committee && r.ResolutionID == resolutionCommitteeDraft:
+		return 1
+	case r.ResolutionID == resolutionNoLeave, committee && r.ResolutionID == resolutionCommitteeRefuses:
+		return -1
+	case committee && reNoLeave.MatchString(r.ResolutionText):
+		return -1
+	case committee && reYesLeave.MatchString(r.ResolutionText):
+		return 1
+	}
+	return 0
+}
+
+func leaveVerdict(leave int) votes.StepVerdict {
+	switch leave {
+	case 1:
+		return votes.VerdictAdopted
+	case -1:
+		return votes.VerdictRejected
+	}
+	return votes.VerdictNone
 }
 
 // leaveHistory is the committees' and councils' decisions on leave as steps,
@@ -233,7 +275,7 @@ func (c *Client) leaveHistory(id int64, f initiativeVote, w pathWords) (steps []
 		if d.committee != "" {
 			label, detail = w.committees[d.council], d.committee+" · "+detail
 		}
-		steps = append(steps, votes.ProcessStep{Label: label, Detail: detail, State: votes.StepDone})
+		steps = append(steps, votes.ProcessStep{Label: label, Detail: detail, State: votes.StepDone, Verdict: leaveVerdict(d.leave)})
 		if d.council == o && d.leave != 0 {
 			if d.committee == "" {
 				otherCouncil = d.leave

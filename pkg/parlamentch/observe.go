@@ -171,7 +171,9 @@ func LogRecentRules(src votes.Source, limit int, window time.Duration) error {
 		if errors.As(err, &none) && perBill {
 			_, err = bs.BillProcesses(g)
 		}
-		if err != nil && !errors.As(err, &none) {
+		// A conflict is what this is here to log, and withRecorded has.
+		var conflict votes.ProcessConflict
+		if err != nil && !errors.As(err, &none) && !errors.As(err, &conflict) {
 			errs = append(errs, fmt.Errorf("%s %s: %w", g[0].Affair.Number, g[0].DateString(), err))
 		}
 	}

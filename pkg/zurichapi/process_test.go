@@ -187,3 +187,20 @@ func TestProcess_OnlyTheDecidingVote(t *testing.T) {
 		}
 	}
 }
+
+func TestStepVerdict(t *testing.T) {
+	for name, want := range map[string]votes.StepVerdict{
+		"Stadtrat, Entgegennahme":              votes.VerdictNone,
+		"Überweisung, Frist 24 Monate":         votes.VerdictAdopted,
+		"Stadtrat, Ablehnung":                  votes.VerdictNone,
+		"Ablehnung":                            votes.VerdictRejected,
+		"Eingang, Frist 3 Monate":              votes.VerdictNone,
+		"Ablehnung, beantragt":                 votes.VerdictNone,
+		"Stadtrat, Entgegennahme als Postulat": votes.VerdictNone,
+		"Überweisung, SK PRD/SSD":              votes.VerdictNone,
+	} {
+		if got := stepVerdict(name); got != want {
+			t.Errorf("%s: %d, want %d", name, got, want)
+		}
+	}
+}

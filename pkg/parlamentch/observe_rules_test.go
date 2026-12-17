@@ -48,13 +48,14 @@ func TestLogRecentRules(t *testing.T) {
 			vote("26.040", swiss(2026, 12, 10, 9, 0)),
 			vote("26.070", swiss(2026, 12, 11, 9, 0)),
 			vote("26.001", swiss(2026, 12, 11, 10, 0)),
-			vote("25.999", swiss(2026, 11, 1, 10, 0)), // outside the window
+			vote("23.3828", swiss(2026, 12, 11, 11, 0)), // logged, not a failure
+			vote("25.999", swiss(2026, 11, 1, 10, 0)),   // outside the window
 		},
-		group: map[string]error{"26.040": votes.NoProcess{Reason: "several bills"}, "26.070": unreachable, "26.001": votes.NoProcess{Reason: "no rule"}},
+		group: map[string]error{"26.040": votes.NoProcess{Reason: "several bills"}, "26.070": unreachable, "26.001": votes.NoProcess{Reason: "no rule"}, "23.3828": votes.ProcessConflict{Rule: "a", Recorded: "b"}},
 		bills: map[string]error{"26.001": votes.NoProcess{Reason: "no rule"}},
 	}
 	err := LogRecentRules(src, 100, 3*24*time.Hour)
-	if !errors.Is(err, unreachable) || !strings.Contains(err.Error(), "26.070") {
+	if !errors.Is(err, unreachable) || !strings.Contains(err.Error(), "26.070") || strings.Contains(err.Error(), "23.3828") {
 		t.Errorf("err = %v, want the unreachable card's", err)
 	}
 	if got := strings.Join(src.perBill, " "); got != "26.040 26.001" {

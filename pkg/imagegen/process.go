@@ -562,11 +562,10 @@ func drawStepConnector(img *image.RGBA, x, y1, y2 int, dashed bool, bg color.RGB
 	}
 }
 
-// drawStepMark draws a step's marker: a white disc with a check for a step
-// taken, and a dashed ring for a step to come. The step this vote took is a
+// drawStepMark draws a step's marker: a white disc for a step taken, with the
+// stroke stepMarkKind picks, and a dashed ring for a step to come. The step this vote took is a
 // step taken too, so it gets the same disc and a ring around it, which is what
-// marks it as this post's vote; inside, the stroke stepMarkKind picks, which is
-// a tick only where the vote adopted what it decided.
+// marks it as this post's vote.
 func drawStepMark(img *image.RGBA, x, y int, state votes.StepState, verdict votes.StepVerdict, bg color.RGBA) {
 	white := color.RGBA{0xFF, 0xFF, 0xFF, 0xFF}
 	size := stepMarkSize
@@ -596,14 +595,14 @@ func drawStepMark(img *image.RGBA, x, y int, state votes.StepState, verdict vote
 }
 
 // drawInfoMark draws an ⓘ, a ring with an i in it, at x, y.
-// stepMarkKind is the stroke inside a taken step's disc: a tick for a step
-// taken, a cross for the vote that ended the business, and for this vote's
-// step where the business goes on, its verdict: rejected in a Gesamtabstimmung
-// as first chamber is a cross although the Ständerat follows, and bills that
-// went both ways get no stroke, the ring alone marking the step.
+// stepMarkKind is the stroke inside a taken step's disc, and it shows a
+// decision of parliament: a tick where the step said yes to the business, a
+// cross where it said no, whatever came after, and no stroke, the plain disc,
+// for everything else (filed, in committee, the government's opinion). The vote that ended
+// the business is a cross and the one that completed it a tick by their state.
 func stepMarkKind(state votes.StepState, verdict votes.StepVerdict) markKind {
 	switch state {
-	case votes.StepDone, votes.StepCompleted:
+	case votes.StepCompleted:
 		return markAccepted
 	case votes.StepEnded:
 		return markRejected

@@ -1,6 +1,7 @@
 package parlamentch
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -100,5 +101,74 @@ func TestApplyRecorded(t *testing.T) {
 				t.Errorf("got\n%s%q %q\nwant\n%s%q %q", stepLines(got.Steps), got.StatusLabel, got.Next, tt.steps, tt.status, tt.next)
 			}
 		})
+	}
+}
+
+// The service had 23.3828, adopted by both councils, "In Kommission des
+// Nationalrats" from 11:32 to 12:53 on the day of the vote (the
+// answer was recorded after the correction, and that status put back by hand). The rule says it goes to the Bundesrat, so the
+// vote is held rather than posted with either.
+func TestWithRecorded_Conflict(t *testing.T) {
+	c := newPathClient(t, "wrong_status")
+	at := swiss(2026, 12, 17, 9, 49)
+	v := votes.Vote{SourceID: "x", Date: at, Affair: votes.Affair{ID: "20233828", Type: typeMotion}}
+	p, err := c.filedPath(20233828, filedVote{council: councilStates, kind: typeMotion, adopted: true, v: v})
+	var conflict votes.ProcessConflict
+	if p != nil || !errors.As(err, &conflict) {
+		t.Fatalf("filedPath = %+v, %v, want a conflict", p, err)
+	}
+	if want := (votes.ProcessConflict{Rule: "Überwiesen an den Bundesrat", Recorded: "In Kommission des Nationalrats"}); conflict != want {
+		t.Errorf("conflict = %+v, want %+v", conflict, want)
+	}
+
+	cur := votes.ProcessStep{Label: "Ständerat", State: votes.StepCurrent, Verdict: votes.VerdictAdopted}
+	finals := votes.ProcessStep{Label: c.pathWords().finalsBoth, State: votes.StepNext}
+	for name, p := range map[string]*votes.Process{
+		"no rule":                        {Steps: []votes.ProcessStep{cur}},
+		"Schlussabstimmung some time on": {Steps: []votes.ProcessStep{cur, finals}, StatusLabel: c.processWords().pendingHeading, Next: c.processWords().pendingFinal},
+	} {
+		got, err := c.withRecorded(20233828, 0, councilStates, at, false, p)
+		if err != nil || got.Next != "In Kommission des Nationalrats" {
+			t.Errorf("%s: %+v, %v, want the recorded status", name, got, err)
+		}
+	}
+}
+
+// The service recorded the Nationalrat's refusal of 25.500 as the Ständerat's:
+// the card shows it once, as this vote.
+func TestInitiativePath_MisfiledCouncil(t *testing.T) {
+	c := newPathClient(t, "misfiled_council")
+	v := votes.Vote{SourceID: "x", Date: swiss(2026, 12, 17, 10, 19), Affair: votes.Affair{ID: "20250500", Type: typeParlIv}}
+	p, err := c.initiativePath(20250500, initiativeVote{council: councilNational, kind: typeParlIv, v: v})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Nationalrat | 19.12.2025 · eingereicht | 00\nNationalrat | 17.12.2026 · keine Folge gegeben | 20\n"
+	if got := stepLines(p.Steps); got != want {
+		t.Errorf("steps =\n%s\nwant\n%s", got, want)
+	}
+}
+
+// The card does not always draw the rule's next step, and a step missing from
+// it must neither hold a vote the service agrees on nor let a contradiction by.
+func TestRuleNext_StepNotDrawn(t *testing.T) {
+	w, pw := pathWordsByLanguage[votes.German], processWordsByLanguage[votes.German]
+	cur := votes.ProcessStep{Label: "Nationalrat", State: votes.StepCurrent, Verdict: votes.VerdictAdopted}
+	for name, tc := range map[string]struct {
+		p    votes.Process
+		want expectation
+	}{
+		"committee left out of a long card": {
+			votes.Process{Steps: []votes.ProcessStep{cur, {Label: w.councils[councilStates], State: votes.StepNext}}, Next: withAbbr(w.nextCommittee[councilStates], "WAK-S")},
+			expectation{nextCommittee, councilStates},
+		},
+		"Schlussabstimmung named by the line alone": {
+			votes.Process{Steps: []votes.ProcessStep{cur}, StatusLabel: pw.pendingHeading, Next: pw.pendingFinal},
+			expectation{kind: nextFinals},
+		},
+	} {
+		if got := ruleNext(w, pw, &tc.p); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
 	}
 }

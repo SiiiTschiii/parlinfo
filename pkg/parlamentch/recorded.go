@@ -14,10 +14,16 @@ import (
 // records where the business went, usually some hours later. Where it has by
 // the time the card is drawn, that record takes precedence: one that agrees
 // with the rule leaves the rule's steps, which name more (the committee's
-// abbreviation, the Zweitrat, the Schlussabstimmungen); one that differs
-// replaces them, since the rule then does not know the case. That is logged
-// (event=rule), so that the rule can be corrected; the latency probe draws
-// the cards of the last days for it, once the statuses are in.
+// abbreviation, the Zweitrat, the Schlussabstimmungen). Where the rule names
+// no next step, the record supplies it, and that is logged (event=rule) so
+// that a rule can be added. Where the rule names another step, one of the two
+// is wrong and the card cannot tell which: on 17.12.2026 the service had
+// 23.3828, adopted by both councils, "In Kommission des Nationalrats" for two
+// hours before correcting it to "Überwiesen an den Bundesrat". The vote is
+// then held (votes.ProcessConflict): not posted, reported as an error, and
+// tried again by the next run, until the service or the rule is corrected.
+// The latency probe draws the cards of the last days and logs both cases,
+// once the statuses are in.
 //
 // The status that counts is the first that names a next step from the vote's
 // day on, the step the vote led to, and before the bill's next decision,
@@ -138,12 +144,21 @@ func ruleNext(w pathWords, pw processWords, p *votes.Process) expectation {
 		return expectation{kind: nextDone}
 	}
 	if cur == len(p.Steps)-1 {
+		if p.StatusLabel == pw.pendingHeading {
+			// Several bills adopted at once: the line alone says the
+			// Schlussabstimmung is ahead (see withRecordedNext).
+			return expectation{kind: nextFinals}
+		}
 		return expectation{}
 	}
 	n := p.Steps[cur+1]
 	for _, c := range []int{councilNational, councilStates} {
 		switch {
 		case n.Label == w.committees[c], n.Label == w.diffs && strings.HasPrefix(n.Detail, w.firstIn+" "+w.committees[c]):
+			return expectation{nextCommittee, c}
+		case n.Label == w.councils[c] && strings.HasPrefix(p.Next, w.nextCommittee[c]):
+			// A long card leaves the committee's step out (pathBuilder.fit);
+			// its line still names the committee.
 			return expectation{nextCommittee, c}
 		case n.Label == w.councils[c]:
 			return expectation{nextCouncil, c}
@@ -170,17 +185,25 @@ func (e expectation) agrees(r expectation) bool {
 	return e.kind == r.kind && (e.council == 0 || r.council == 0 || e.council == r.council)
 }
 
-// withRecorded lets the status the service recorded since the vote take
-// precedence over the rule's next step, as the comment at the top says.
+// conflicts reports whether the rule e names a next step and the service's r
+// is a different one. A rule that names none contradicts nothing.
+func (e expectation) conflicts(r expectation) bool {
+	return e.kind != nextNone && !e.agrees(r)
+}
+
+// withRecorded compares the rule's next step with the status the service
+// recorded since the vote, as the comment at the top says: it fills in a step
+// the rule does not name, and returns a votes.ProcessConflict where the two
+// name different ones.
 // shared is a card drawn for one of several bills, which only Erledigt
 // overrides.
-func (c *Client) withRecorded(id, billNumber int64, council int, at time.Time, shared bool, p *votes.Process) *votes.Process {
+func (c *Client) withRecorded(id, billNumber int64, council int, at time.Time, shared bool, p *votes.Process) (*votes.Process, error) {
 	if p == nil || c.ruleOnly || at.IsZero() {
-		return p
+		return p, nil
 	}
 	s, ok := c.recordedNext(id, billNumber, council, at)
 	if !ok {
-		return p
+		return p, nil
 	}
 	if shared && statusNext[s.BusinessStatusID].kind != nextDone {
 		// The status is the business's, and with several bills it may be
@@ -188,17 +211,26 @@ func (c *Client) withRecorded(id, billNumber int64, council int, at time.Time, s
 		// unamended on 01.12.2026, and the NR committee recorded on 10.12
 		// was the other bills' Differenzbereinigung. Only Erledigt speaks
 		// for every bill.
-		return p
+		return p, nil
 	}
 	w, pw := c.pathWords(), c.processWords()
-	if rule := ruleNext(w, pw, p); !rule.agrees(statusNext[s.BusinessStatusID]) {
+	rule := ruleNext(w, pw, p)
+	if !rule.agrees(statusNext[s.BusinessStatusID]) {
 		latency.Log("rule", "body", c.jurisdiction.Key, "business", id, "council", [3]string{"", "NR", "SR"}[council], "vote", at,
 			"rule", rule.String(), "code", s.BusinessStatusID, "name", strings.TrimSpace(s.BusinessStatusName), "at", parseODataDate(s.BusinessStatusDate))
 	}
-	return applyRecorded(w, pw, p, s)
+	// "Noch nicht endgültig: Schlussabstimmung beider Räte steht aus" is true
+	// whatever the bill goes through first, a committee or the other council,
+	// so only a status closing the business contradicts it.
+	pending := p.StatusLabel == pw.pendingHeading && statusNext[s.BusinessStatusID].kind != nextDone
+	if !pending && rule.conflicts(statusNext[s.BusinessStatusID]) {
+		return nil, votes.ProcessConflict{Rule: p.Next, Recorded: strings.TrimSpace(s.BusinessStatusName)}
+	}
+	return applyRecorded(w, pw, p, s), nil
 }
 
-// applyRecorded is withRecorded once the status is known.
+// applyRecorded is withRecorded once the status is known and does not
+// contradict the rule.
 func applyRecorded(w pathWords, pw processWords, p *votes.Process, s businessStatusDTO) *votes.Process {
 	rule, rec := ruleNext(w, pw, p), statusNext[s.BusinessStatusID]
 	if rule.agrees(rec) {

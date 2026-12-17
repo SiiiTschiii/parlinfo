@@ -92,6 +92,11 @@ type Vote struct {
 	// their titles, or have none worth printing.
 	Number string
 
+	// Held says why this vote must not be posted for now, or is empty. It is set
+	// while the vote is prepared, where its source contradicts our own reading
+	// of it (see ProcessConflict), and is asked again on the next run.
+	Held string
+
 	// Date is the sitting date. The zero value means the source supplied a date
 	// that could not be parsed; callers must treat that as "unknown", not "old".
 	Date time.Time
