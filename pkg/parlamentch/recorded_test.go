@@ -148,3 +148,23 @@ func TestInitiativePath_MisfiledCouncil(t *testing.T) {
 		t.Errorf("steps =\n%s\nwant\n%s", got, want)
 	}
 }
+
+// The card does not always draw the rule's next step, and a step missing from
+// it must neither hold a vote the service agrees on nor let a contradiction by.
+func TestRuleNext_StepNotDrawn(t *testing.T) {
+	w, pw := pathWordsByLanguage[votes.German], processWordsByLanguage[votes.German]
+	cur := votes.ProcessStep{Label: "Nationalrat", State: votes.StepCurrent, Verdict: votes.VerdictAdopted}
+	for name, tc := range map[string]struct {
+		p    votes.Process
+		want expectation
+	}{
+		"committee left out of a long card": {
+			votes.Process{Steps: []votes.ProcessStep{cur, {Label: w.councils[councilStates], State: votes.StepNext}}, Next: withAbbr(w.nextCommittee[councilStates], "WAK-S")},
+			expectation{nextCommittee, councilStates},
+		},
+	} {
+		if got := ruleNext(w, pw, &tc.p); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+}

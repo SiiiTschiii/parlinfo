@@ -151,6 +151,10 @@ func ruleNext(w pathWords, pw processWords, p *votes.Process) expectation {
 		switch {
 		case n.Label == w.committees[c], n.Label == w.diffs && strings.HasPrefix(n.Detail, w.firstIn+" "+w.committees[c]):
 			return expectation{nextCommittee, c}
+		case n.Label == w.councils[c] && strings.HasPrefix(p.Next, w.nextCommittee[c]):
+			// A long card leaves the committee's step out (pathBuilder.fit);
+			// its line still names the committee.
+			return expectation{nextCommittee, c}
 		case n.Label == w.councils[c]:
 			return expectation{nextCouncil, c}
 		case n.Label == w.finals[c]:
