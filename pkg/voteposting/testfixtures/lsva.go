@@ -102,7 +102,7 @@ func LSVAStaenderatGesamt() []votes.Vote {
 	return withProcess([]votes.Vote{v}, votes.Process{
 		Steps: []votes.ProcessStep{
 			{Label: "Bundesrat", Detail: "28.05.2025 · Botschaft", State: votes.StepDone},
-			{Label: "Nationalrat", Detail: "Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf", State: votes.StepDone},
+			{Label: "Nationalrat", Detail: "Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf", State: votes.StepDone, Verdict: votes.VerdictAdopted},
 			{Label: "Kommission des Ständerats", Detail: "KVF-S · Vorberatung", State: votes.StepDone},
 			{Label: "Ständerat", Detail: "Zweitrat · 03.06.2026 · Gesamtabstimmung: angenommen, mit Abweichungen", State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
 			{Label: "Differenzbereinigung", Detail: "zuerst Kommission des Nationalrats (KVF-N)", State: votes.StepNext},
@@ -125,10 +125,10 @@ func LSVAStaenderatSchluss() []votes.Vote {
 		})
 	return withProcess([]votes.Vote{v}, votes.Process{
 		Steps: []votes.ProcessStep{
-			{Label: "Nationalrat", Detail: "Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf", State: votes.StepDone},
-			{Label: "Ständerat", Detail: "Zweitrat · 03.06.2026 · angenommen, mit Abweichungen", State: votes.StepDone},
+			{Label: "Nationalrat", Detail: "Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf", State: votes.StepDone, Verdict: votes.VerdictAdopted},
+			{Label: "Ständerat", Detail: "Zweitrat · 03.06.2026 · angenommen, mit Abweichungen", State: votes.StepDone, Verdict: votes.VerdictAdopted},
 			{Label: "Differenzbereinigung", Detail: "16.–28.09.2026 · je zwei Runden pro Rat", State: votes.StepDone},
-			{Label: "Einigungskonferenz", Detail: "30.09.2026 · Antrag von beiden Räten angenommen", State: votes.StepDone},
+			{Label: "Einigungskonferenz", Detail: "30.09.2026 · Antrag von beiden Räten angenommen", State: votes.StepDone, Verdict: votes.VerdictAdopted},
 			{Label: "Schlussabstimmung Ständerat", Detail: "02.10.2026 · angenommen, 37:0", State: votes.StepCurrent, Verdict: votes.VerdictAdopted},
 			{Label: "Schlussabstimmung Nationalrat", Detail: "02.10.2026", State: votes.StepNext},
 		},
@@ -149,10 +149,10 @@ func LSVANationalratSchluss() []votes.Vote {
 		})
 	return withProcess([]votes.Vote{v}, votes.Process{
 		Steps: []votes.ProcessStep{
-			{Label: "Nationalrat", Detail: "Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf", State: votes.StepDone},
-			{Label: "Ständerat", Detail: "Zweitrat · 03.06.2026 · angenommen, mit Abweichungen", State: votes.StepDone},
+			{Label: "Nationalrat", Detail: "Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf", State: votes.StepDone, Verdict: votes.VerdictAdopted},
+			{Label: "Ständerat", Detail: "Zweitrat · 03.06.2026 · angenommen, mit Abweichungen", State: votes.StepDone, Verdict: votes.VerdictAdopted},
 			{Label: "Differenzen und Einigungskonferenz", Detail: "16.–30.09.2026 · bereinigt", State: votes.StepDone},
-			{Label: "Schlussabstimmung Ständerat", Detail: "02.10.2026 · angenommen, 37:0", State: votes.StepDone},
+			{Label: "Schlussabstimmung Ständerat", Detail: "02.10.2026 · angenommen, 37:0", State: votes.StepDone, Verdict: votes.VerdictAdopted},
 			{Label: "Schlussabstimmung Nationalrat", Detail: "02.10.2026 · angenommen, 133:24", State: votes.StepCompleted},
 			{Label: "Referendumsfrist", Detail: "100 Tage", State: votes.StepNext},
 		},

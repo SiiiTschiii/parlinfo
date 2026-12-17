@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/siiitschiii/parlinfo/pkg/votelog"
 	"github.com/siiitschiii/parlinfo/pkg/votes"
 )
 
@@ -127,5 +128,32 @@ func TestAttachProcesses_PerBill(t *testing.T) {
 	}
 	if votes.GroupProcess(shared) == nil {
 		t.Error("shared: the group's own process was replaced")
+	}
+}
+
+// A vote whose source contradicts our next step is not posted and not logged,
+// and fails the run; the vote after it is posted. Where the source merely could
+// not be read, the vote is posted without a process, as before.
+func TestProcessConflictHoldsTheVote(t *testing.T) {
+	defer setupTempDir(t)()
+	held := createVote("held", "23.3828", "2026-12-17")
+	down := createVote("down", "26.4326", "2026-12-17")
+	next := createVote("next", "25.500", "2026-12-17")
+	groups := [][]votes.Vote{{held}, {down}, {next}}
+	attachProcesses(processSource{
+		answers: map[string]*votes.Process{"25.500": validProcess()},
+		errs: map[string]error{
+			"23.3828": votes.ProcessConflict{Rule: "Überwiesen an den Bundesrat", Recorded: "In Kommission des Nationalrats"},
+			"26.4326": errors.New("service unavailable"),
+		},
+	}, groups)
+
+	voteLog := votelog.NewEmpty(testJurisdiction, votelog.PlatformX)
+	posted, err := PostToPlatform(groups, &MockPlatform{maxPosts: 10}, SingleLog(testJurisdiction, voteLog), false)
+	if !errors.Is(err, ErrProcessConflict) || !IsRejectedVoteError(err) {
+		t.Errorf("err = %v, want ErrProcessConflict as a rejected vote", err)
+	}
+	if posted != 2 || voteLog.IsPosted("held") || !voteLog.IsPosted("down") || !voteLog.IsPosted("next") {
+		t.Errorf("posted %d, held logged %v, down logged %v, next logged %v", posted, voteLog.IsPosted("held"), voteLog.IsPosted("down"), voteLog.IsPosted("next"))
 	}
 }

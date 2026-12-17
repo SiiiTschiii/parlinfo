@@ -172,7 +172,7 @@ func processFor(v votes.Vote, g processGeschaeft) (*votes.Process, string) {
 		if strings.Contains(name, "Textänderung") {
 			return nil, "Textänderung im Verlauf (\"" + name + "\"): der Schritt der Abstimmung hat dann eine eigene Form"
 		}
-		steps = append(steps, votes.ProcessStep{Label: name, Detail: strings.TrimSpace(s.Datum.Text), State: votes.StepDone})
+		steps = append(steps, votes.ProcessStep{Label: name, Detail: strings.TrimSpace(s.Datum.Text), State: votes.StepDone, Verdict: stepVerdict(name)})
 	}
 
 	switch strings.TrimSpace(v.Decision) {
@@ -215,6 +215,21 @@ var typeAbout = map[string]string{
 // that led up to it.
 func isResultStep(name string) bool {
 	return strings.HasPrefix(name, "Überweisung") || name == stepAblehnung || strings.HasPrefix(name, "Umwandlung")
+}
+
+// stepVerdict is the mark of a PARIS step taken before the vote: adopted where
+// the council took the business, rejected where it refused it. None for the
+// rest: a business coming in or going to a committee ("Überweisung, SK
+// PRD/SSD"), what the Stadtrat thinks of it ("Stadtrat, Entgegennahme",
+// "Stadtrat, Ablehnung"), and "Ablehnung, beantragt", one member's request.
+func stepVerdict(name string) votes.StepVerdict {
+	switch {
+	case strings.HasPrefix(name, "Überweisung, Frist"), strings.HasPrefix(name, "Überweisung mit Textänderung"):
+		return votes.VerdictAdopted
+	case name == stepAblehnung:
+		return votes.VerdictRejected
+	}
+	return votes.VerdictNone
 }
 
 // hasStep reports whether a step of the history carries the given label.

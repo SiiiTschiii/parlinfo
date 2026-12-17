@@ -141,6 +141,13 @@ type ProcessStep struct {
 	// goes on whichever way it went (a Gesamtabstimmung rejected as first
 	// chamber still goes to the Ständerat), so the state alone does not say.
 	// Unset claims nothing, and a card draws no tick for it.
+	//
+	// On a StepDone step it is what parliament decided then: a council or one
+	// of its committees adopted or refused the business. Every other step
+	// leaves it unset: one that decides nothing ("eingereicht", "Botschaft",
+	// "Vorberatung"), the government's opinion ("Antrag: Ablehnung",
+	// "Stadtrat, Entgegennahme"), and one whose words the adapter does not
+	// know. The rule is the same for every body.
 	Verdict StepVerdict
 	// Skipped is how many steps a StepSkipped placeholder stands for.
 	Skipped int
@@ -329,9 +336,10 @@ func (p Process) Validate() error {
 
 // ProcessSource is implemented by a Source that can say where a group's
 // business stands. For a business it has no rule for, or cannot read with
-// certainty, Process returns a NoProcess saying why; any other error is a
-// source it could not reach. Either way the group posts without a process —
-// see voteposting.PrepareVoteGroups.
+// certainty, Process returns a NoProcess saying why; a ProcessConflict is a next
+// step the source contradicts, and holds the group back; any other error is a
+// source it could not reach. But for a conflict the group posts without a
+// process — see voteposting.PrepareVoteGroups.
 type ProcessSource interface {
 	Process(group []Vote) (*Process, error)
 }
@@ -356,6 +364,19 @@ type BillProcessSource interface {
 type NoProcess struct{ Reason string }
 
 func (n NoProcess) Error() string { return "kein Prozess: " + n.Reason }
+
+// ProcessConflict is a ProcessSource's answer for a group whose next step the
+// source records differently from what the adapter's rule says. One of them is
+// wrong, so unlike every other answer it holds the post back: the group is not
+// posted until the two agree (see voteposting.ErrProcessConflict).
+type ProcessConflict struct {
+	Rule     string // the next step, or closing status, the rule gives
+	Recorded string // the status the source records
+}
+
+func (c ProcessConflict) Error() string {
+	return fmt.Sprintf("the source records %q, our rule says %q", c.Recorded, c.Rule)
+}
 
 // Equal reports whether p and q describe the same process.
 func (p *Process) Equal(q *Process) bool {

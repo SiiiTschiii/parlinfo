@@ -229,7 +229,7 @@ func TestBuildPath_BeforeTheServiceRecords(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := stepLines(p.Steps)
-		want := "Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 00\n" +
+		want := "Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 01\n" +
 			"Kommission des Ständerats | KVF-S · Vorberatung | 00\n" +
 			"Ständerat | Zweitrat · 03.06.2026 · Gesamtabstimmung: angenommen | 11\n" +
 			"Schlussabstimmungen beider Räte |  | 30\n"
@@ -262,8 +262,8 @@ func TestBuildPath_BeforeTheServiceRecords(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := stepLines(p.Steps)
-		want := "Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 00\n" +
-			"Ständerat | Zweitrat · 03.06.2026 · angenommen, ohne Abweichungen | 00\n" +
+		want := "Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 01\n" +
+			"Ständerat | Zweitrat · 03.06.2026 · angenommen, ohne Abweichungen | 01\n" +
 			"Schlussabstimmung Nationalrat | 19.06.2026 · angenommen, 120:70 | 11\n" +
 			"Schlussabstimmung Ständerat | 19.06.2026 | 30\n"
 		if got != want {
@@ -291,9 +291,9 @@ func TestBuildPath_BeforeTheServiceRecords(t *testing.T) {
 		}
 		got := stepLines(p.Steps)
 		want := "Bundesrat | 28.05.2025 · Botschaft | 00\n" +
-			"Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 00\n" +
+			"Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 01\n" +
 			"Ständerat | 03.06.2026 · Rückweisung an den Bundesrat | 00\n" +
-			"Ständerat | Zweitrat · 15.09.2026 · angenommen, ohne Abweichungen | 00\n" +
+			"Ständerat | Zweitrat · 15.09.2026 · angenommen, ohne Abweichungen | 01\n" +
 			"Schlussabstimmung Nationalrat | 18.12.2026 · angenommen, 120:70 | 11\n" +
 			"Schlussabstimmung Ständerat | 18.12.2026 | 30\n"
 		if got != want {
@@ -316,8 +316,8 @@ func TestBuildPath_BeforeTheServiceRecords(t *testing.T) {
 			t.Fatal(err)
 		}
 		got := stepLines(p.Steps)
-		want := "Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 00\n" +
-			"Ständerat | Zweitrat · 03.06.2026 · angenommen, mit Abweichungen | 00\n" +
+		want := "Nationalrat | Erstrat · 09.03.2026 · angenommen, mit Änderungen am Entwurf | 01\n" +
+			"Ständerat | Zweitrat · 03.06.2026 · angenommen, mit Abweichungen | 01\n" +
 			"Differenzen und Einigungskonferenz | 16.09.–15.12.2026 · bereinigt | 00\n" +
 			"Ständerat | 21.09.2026 · Sistierung | 00\n" +
 			"Schlussabstimmung Ständerat | 18.12.2026 · angenommen, 40:3 | 11\n" +
@@ -414,9 +414,9 @@ func TestStaenderat_FiledCards(t *testing.T) {
 		want                                    string
 		next                                    string
 	}{
-		{"8763", "20253246", typeMotion, "angenommen", outcomeFailed, swiss(2026, 12, 10, 10, 9), "Antrag der Mehrheit (Ablehnung)", "Antrag der Minderheit (Annahme)", "Nationalrat | 20.03.2025 · eingereicht | 00\nBundesrat | 14.05.2025 · Antrag: Ablehnung | 00\nNationalrat | Erstrat · 15.12.2025 · angenommen | 00\nStänderat | Zweitrat · 10.12.2026 · abgelehnt | 20\n", "Erledigt"},
+		{"8763", "20253246", typeMotion, "angenommen", outcomeFailed, swiss(2026, 12, 10, 10, 9), "Antrag der Mehrheit (Ablehnung)", "Antrag der Minderheit (Annahme)", "Nationalrat | 20.03.2025 · eingereicht | 00\nBundesrat | 14.05.2025 · Antrag: Ablehnung | 00\nNationalrat | Erstrat · 15.12.2025 · angenommen | 01\nStänderat | Zweitrat · 10.12.2026 · abgelehnt | 20\n", "Erledigt"},
 		{"8767", "20264121", typePostulat, "abgelehnt", outcomeFailed, swiss(2026, 12, 10, 10, 49), "Annahme des Postulats", "Ablehnung des Postulats", "Ständerat | 15.09.2026 · eingereicht | 00\nBundesrat | 25.11.2026 · Antrag: Ablehnung | 00\nStänderat | 10.12.2026 · abgelehnt | 20\n", "Erledigt"},
-		{"8682", "20240419", typeParlIv, "angenommen", outcomeNoLeave, swiss(2026, 12, 3, 12, 3), "Antrag der Mehrheit (keine Folge geben)", "Antrag der Minderheit (Folge geben)", "Nationalrat | 17.04.2024 · eingereicht | 00\nKommission des Nationalrats | RK-N · 20.06.2024 · Folge gegeben | 00\nKommission des Ständerats | RK-S · 29.10.2024 · keine Folge gegeben | 00\nNationalrat | 17.09.2025 · Folge gegeben | 00\nStänderat | 03.12.2026 · keine Folge gegeben | 20\n", "Erledigt"},
+		{"8682", "20240419", typeParlIv, "angenommen", outcomeNoLeave, swiss(2026, 12, 3, 12, 3), "Antrag der Mehrheit (keine Folge geben)", "Antrag der Minderheit (Folge geben)", "Nationalrat | 17.04.2024 · eingereicht | 00\nKommission des Nationalrats | RK-N · 20.06.2024 · Folge gegeben | 01\nKommission des Ständerats | RK-S · 29.10.2024 · keine Folge gegeben | 02\nNationalrat | 17.09.2025 · Folge gegeben | 01\nStänderat | 03.12.2026 · keine Folge gegeben | 20\n", "Erledigt"},
 	} {
 		t.Run(tt.vote, func(t *testing.T) {
 			c := newPathClient(t, "sr_filed")
@@ -514,10 +514,10 @@ func TestFiledPath_TodaysDecision(t *testing.T) {
 		want     string
 	}{
 		{"20254556", councilNational, swiss(2026, 9, 22, 9, 0), true,
-			"Ständerat | 17.12.2025 · eingereicht | 00\nBundesrat | 11.02.2026 · Antrag: Annahme | 00\nStänderat | Erstrat · 10.03.2026 · angenommen | 00\n" +
+			"Ständerat | 17.12.2025 · eingereicht | 00\nBundesrat | 11.02.2026 · Antrag: Annahme | 00\nStänderat | Erstrat · 10.03.2026 · angenommen | 01\n" +
 				"Nationalrat | Zweitrat · 22.09.2026 · angenommen, mit Änderung | 11\n"},
 		{"20254556", councilNational, swiss(2026, 9, 22, 9, 0), false,
-			"Ständerat | 17.12.2025 · eingereicht | 00\nBundesrat | 11.02.2026 · Antrag: Annahme | 00\nStänderat | Erstrat · 10.03.2026 · angenommen | 00\n" +
+			"Ständerat | 17.12.2025 · eingereicht | 00\nBundesrat | 11.02.2026 · Antrag: Annahme | 00\nStänderat | Erstrat · 10.03.2026 · angenommen | 01\n" +
 				"Nationalrat | Zweitrat · 22.09.2026 · angenommen, mit Änderung | 11\nIn Kommission des Ständerats |  | 30\n"},
 		{"20254392", councilNational, swiss(2025, 12, 15, 9, 0), false,
 			"Nationalrat | 14.10.2025 · eingereicht | 00\nBundesrat | 26.11.2025 · Antrag: Ablehnung | 00\nNationalrat | 15.12.2025 · angenommen | 11\n" +

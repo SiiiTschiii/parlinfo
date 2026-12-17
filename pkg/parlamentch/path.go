@@ -280,7 +280,7 @@ func (c *Client) billPath(id int64, v pathVote) (*votes.Process, error) {
 		// take it for its own.
 		return p, err
 	}
-	return c.withRecorded(id, v.billNumber, v.council, v.at, d.bills > 1, p), nil
+	return c.withRecorded(id, v.billNumber, v.council, v.at, d.bills > 1, p)
 }
 
 func (c *Client) pathData(id int64, v pathVote) (pathData, error) {
@@ -504,14 +504,20 @@ func (pb *pathBuilder) finalVote() error {
 	if len(st.conference) > 0 {
 		pb.conf = len(pb.hist)
 		detail := dayDE(st.conference[len(st.conference)-1].day)
+		verdict := votes.VerdictNone
 		if conferenceBoth(st.conference) {
 			detail += " · " + w.conferenceBoth
+			verdict = votes.VerdictAdopted
 		}
-		pb.add(st.conference[0].day, votes.ProcessStep{Label: w.conference, Detail: detail, State: votes.StepDone})
+		pb.add(st.conference[0].day, votes.ProcessStep{Label: w.conference, Detail: detail, State: votes.StepDone, Verdict: verdict})
 	}
 	before := d.other != nil && (d.other.at.IsZero() || d.other.at.Before(v.at))
 	if before {
-		pb.add(v.day(), votes.ProcessStep{Label: w.finals[o], Detail: d.other.detail(w, v.day()), State: votes.StepDone})
+		verdict := votes.VerdictAdopted
+		if !d.other.adopted {
+			verdict = votes.VerdictRejected
+		}
+		pb.add(v.day(), votes.ProcessStep{Label: w.finals[o], Detail: d.other.detail(w, v.day()), State: votes.StepDone, Verdict: verdict})
 	}
 	pb.cur = votes.ProcessStep{Label: w.finals[c], Detail: finalVote{adopted: v.adopted, yes: v.yes, no: v.no, tally: v.yes+v.no > 0}.detail(w, v.day())}
 	pb.p.VoteAbout = pw.finalAbout
@@ -566,7 +572,21 @@ func (pb *pathBuilder) fit() {
 }
 
 func readingStep(w pathWords, role string, r reading, word string) votes.ProcessStep {
-	return votes.ProcessStep{Label: w.councils[r.council], Detail: role + " · " + dated(r.day, word), State: votes.StepDone}
+	return votes.ProcessStep{Label: w.councils[r.council], Detail: role + " · " + dated(r.day, word), State: votes.StepDone, Verdict: codeVerdict(r.code)}
+}
+
+// codeVerdict is the verdict of a council's decision before the vote, by the
+// service's ResolutionId: adopted, with or without changes, rejected, which
+// not entering into the business is too, or none for any other code (see
+// votes.ProcessStep.Verdict).
+func codeVerdict(code int) votes.StepVerdict {
+	switch code {
+	case resolutionAdopted, resolutionLeave, resolutionAsDraft, resolutionChangedDraft, resolutionAgreed, resolutionDeviation, resolutionConference, resolutionFinalYes:
+		return votes.VerdictAdopted
+	case resolutionRejected, resolutionNoLeave, resolutionNotEntered, resolutionOverallNo, resolutionOverallNoText, resolutionFinalNo:
+		return votes.VerdictRejected
+	}
+	return votes.VerdictNone
 }
 
 func withAbbr(text, abbr string) string {

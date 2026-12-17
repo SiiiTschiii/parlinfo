@@ -129,7 +129,7 @@ func (c *Client) filedPath(id int64, f filedVote) (*votes.Process, error) {
 		// good, "Überwiesen an den Bundesrat" three days later.
 		return p, nil
 	}
-	return c.withRecorded(id, c.labels[f.v.SourceID].billNumber, f.council, f.v.Date, false, p), nil
+	return c.withRecorded(id, c.labels[f.v.SourceID].billNumber, f.council, f.v.Date, false, p)
 }
 
 // filedOpening opens the card: when and where the business was filed, and
@@ -191,7 +191,7 @@ func (c *Client) filedDecisions(id int64, f filedVote, w pathWords, outcomes fil
 			detail = w.second + " · " + detail
 		}
 		decided[r.Council] = true
-		steps = append(steps, votes.ProcessStep{Label: w.councils[r.Council], Detail: detail, State: votes.StepDone})
+		steps = append(steps, votes.ProcessStep{Label: w.councils[r.Council], Detail: detail, State: votes.StepDone, Verdict: codeVerdict(r.ResolutionID)})
 	}
 	return steps, first, decided, today, nil
 }

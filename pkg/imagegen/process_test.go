@@ -272,7 +272,8 @@ func TestPendingTail(t *testing.T) {
 	}
 }
 
-// This vote's step carries a tick only where the vote adopted what it decided:
+// A step carries a tick or a cross only for what it decided, and the plain disc
+// where it decided nothing. This vote's step follows the same rule:
 // the business goes on after a rejected Gesamtabstimmung too, so its state
 // alone would tick the 26.041 card whose drafts went both ways.
 func TestStepMarkKind(t *testing.T) {
@@ -282,7 +283,9 @@ func TestStepMarkKind(t *testing.T) {
 		verdict votes.StepVerdict
 		want    markKind
 	}{
-		{"step taken", votes.StepDone, votes.VerdictNone, markAccepted},
+		{"filed, in committee", votes.StepDone, votes.VerdictNone, markNone},
+		{"adopted before", votes.StepDone, votes.VerdictAdopted, markAccepted},
+		{"refused before, business went on", votes.StepDone, votes.VerdictRejected, markRejected},
 		{"adopted, business goes on", votes.StepCurrent, votes.VerdictAdopted, markAccepted},
 		{"rejected, business goes on", votes.StepCurrent, votes.VerdictRejected, markRejected},
 		{"bills went both ways", votes.StepCurrent, votes.VerdictNone, markNone},

@@ -34,6 +34,12 @@ var ErrUnpostableVoteType = errors.New("vote type not published")
 // ends non-zero so the failure reaches somebody.
 var ErrInconsistentDecision = errors.New("decision contradicts vote counts")
 
+// ErrProcessConflict is returned for a vote whose source records another next
+// step than our rule gives (see votes.ProcessConflict). Either can be the wrong
+// one, so the vote is skipped and the run ends non-zero; the votes after it are
+// posted, and the next run tries it again.
+var ErrProcessConflict = errors.New("recorded next step contradicts our rule")
+
 // PrepareVoteGroups fetches recent votes from a source, drops the ones already
 // posted, and groups the rest for posting. It is platform-agnostic — every
 // platform gets the same preparation.
@@ -122,7 +128,8 @@ func attachSummaries(src votes.Source, groups [][]votes.Vote) {
 // attachProcesses sets each group's process where the source can say one.
 //
 // It runs on the groups that survived dedup, so a run asks only about the
-// business it may post. Nothing here can hold a post back: a source without the
+// business it may post. One answer holds a post back, a votes.ProcessConflict:
+// the group is marked Held, and posting refuses it. Nothing else does: a source without the
 // capability, a business with no rule, a process that fails votes.Validate and
 // a source that cannot be reached all leave the group without a process, and
 // the post goes out as it would have before the feature existed. The last is
@@ -142,6 +149,9 @@ func attachProcesses(src votes.Source, groups [][]votes.Vote) {
 			attachBillProcesses(src, group)
 			continue
 		}
+		if hold(group, err) {
+			continue
+		}
 		if err != nil {
 			log.Printf("⚠️  no process for %s %s (%s): %v",
 				group[0].Jurisdiction, group[0].Affair.Number, group[0].DateString(), err)
@@ -156,6 +166,19 @@ func attachProcesses(src votes.Source, groups [][]votes.Vote) {
 	}
 }
 
+// hold marks every vote of the group Held where err is a votes.ProcessConflict,
+// and reports whether it is.
+func hold(group []votes.Vote, err error) bool {
+	var conflict votes.ProcessConflict
+	if !errors.As(err, &conflict) {
+		return false
+	}
+	for i := range group {
+		group[i].Held = conflict.Error()
+	}
+	return true
+}
+
 // attachBillProcesses gives each vote of a group on several bills its own
 // process, where the group has none it shares and the source can say one per
 // bill (see votes.BillProcessSource). A lone vote has nothing to split.
@@ -167,6 +190,9 @@ func attachBillProcesses(src votes.Source, group []votes.Vote) {
 	ps, err := bs.BillProcesses(group)
 	var none votes.NoProcess
 	if errors.As(err, &none) {
+		return
+	}
+	if hold(group, err) {
 		return
 	}
 	if err != nil {
@@ -537,7 +563,7 @@ func withoutMixedRollCalls(group []votes.Vote) []votes.Vote {
 // different words in the log: the first means the run did its job on everything
 // else, the second means it did not.
 func IsRejectedVoteError(err error) bool {
-	return errors.Is(err, ErrUnsupportedVoteType) || errors.Is(err, ErrInconsistentDecision)
+	return errors.Is(err, ErrUnsupportedVoteType) || errors.Is(err, ErrInconsistentDecision) || errors.Is(err, ErrProcessConflict)
 }
 
 // PostableGroups applies the posting filter without posting, so a preview shows
@@ -616,6 +642,10 @@ func validateVote(v votes.Vote) error {
 			voteformat.CleanVoteTitle(v.Affair.Title),
 			v.Decision, *v.Yes, *v.No,
 		)
+	}
+	if v.Held != "" {
+		return withVoteLink(v, "%w: vote %s, %s %q: %s",
+			ErrProcessConflict, v.SourceID, v.Affair.Number, voteformat.CleanVoteTitle(v.Affair.Title), v.Held)
 	}
 	return nil
 }
