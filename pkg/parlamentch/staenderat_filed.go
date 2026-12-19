@@ -17,7 +17,25 @@ import (
 // joint vote on two motions do not match: they decide something else, or more
 // than one business. Of the Ständerat's 195 votes on such business in 2026,
 // 136 match.
-var reSRFiledSubject = regexp.MustCompile(`(?i)^abstimmung über (?:die|das) (?:motion|postulat|parlamentarische initiative|pa\.? ?iv\.?|kt\.? ?iv\.?|standesinitiative)(?:[\s/]|$)`)
+//
+// The Gegenstand is typed by hand in German or in French: on 14. and
+// 16.12.2026 it read "Vote sur la motion" and "Vote sur le postulat" on 14
+// protocols. No French one on an initiative has been seen; its wording here
+// follows the German.
+var reSRFiledSubject = regexp.MustCompile(`(?i)^(?:` +
+	`abstimmung über (?:die|das) (?:motion|postulat|parlamentarische initiative|pa\.? ?iv\.?|kt\.? ?iv\.?|standesinitiative)` +
+	`|vote sur (?:la motion|le postulat|l['’](?:initiative (?:parlementaire|cantonale)|iv\. ?(?:pa|ct)\.?))` +
+	`)(?:[\s/]|$)`)
+
+// reSROrderMotion is a vote on procedure, which French also calls a motion.
+var reSROrderMotion = regexp.MustCompile(`(?i)^vote sur la motion d['’]ordre`)
+
+// decidesFiled reports whether a vote with this Gegenstand decides a filed
+// business whole.
+func decidesFiled(subject string) bool {
+	subject = strings.TrimSpace(subject)
+	return reSRFiledSubject.MatchString(subject) && !reSROrderMotion.MatchString(subject)
+}
 
 // filedKind is the German type of a vote that decides a filed business, as
 // the service states it, or "" for every other vote. The Gegenstand says the
@@ -25,7 +43,7 @@ var reSRFiledSubject = regexp.MustCompile(`(?i)^abstimmung über (?:die|das) (?:
 // in every language. A type that cannot be fetched fails the run, as it does
 // for the Nationalrat: dropping the vote would lose it once it ages out.
 func (s *Staenderat) filedKind(v votes.Vote, p *srProtocol) (string, error) {
-	if !reSRFiledSubject.MatchString(strings.TrimSpace(p.Subject)) {
+	if !decidesFiled(p.Subject) {
 		return "", nil
 	}
 	id, err := strconv.ParseInt(v.Affair.ID, 10, 64)

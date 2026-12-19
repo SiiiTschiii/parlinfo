@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -393,22 +394,23 @@ func (s *Staenderat) protocol(vote, u string) (res protocolResult, online bool, 
 	return res, true, nil
 }
 
+// reSRVoteKind is an overall or final vote's Gegenstand, in German or, since
+// it is typed by hand in either language (see reSRFiledSubject), in French.
+var reSRVoteKind = regexp.MustCompile(`(?i)^(?:(gesamtabstimmung|vote sur l['’]ensemble)|schlussabstimmung|vote final)(?:\s|$)`)
+
 // srVoteKind is "Gesamtabstimmung" or "Schlussabstimmung" for a protocol of
-// that kind, and "" for every other vote. The Gegenstand is typed by hand and
-// names the bill after the kind on a business of several
-// ("Gesamtabstimmung Bundesbeschluss 2"); only the kind is read off it.
+// that kind, and "" for every other vote. The Gegenstand names the bill after
+// the kind on a business of several ("Gesamtabstimmung Bundesbeschluss 2");
+// only the kind is read off it.
 func srVoteKind(subject string) string {
-	f := strings.Fields(subject)
-	if len(f) == 0 {
+	m := reSRVoteKind.FindStringSubmatch(strings.TrimSpace(subject))
+	switch {
+	case m == nil:
 		return ""
-	}
-	switch strings.ToLower(f[0]) {
-	case "gesamtabstimmung":
+	case m[1] != "":
 		return "Gesamtabstimmung"
-	case "schlussabstimmung":
-		return "Schlussabstimmung"
 	}
-	return ""
+	return "Schlussabstimmung"
 }
 
 // apply sets what the protocol of an overall or final vote says on its vote.
