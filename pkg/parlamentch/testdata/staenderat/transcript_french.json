@@ -1,0 +1,24 @@
+{
+ "d": {
+  "results": [
+   {
+    "ID": "428005",
+    "VoteId": "8835",
+    "MeetingDate": "20261216",
+    "IdSession": "5216",
+    "VoteBusinessNumber": 20263658,
+    "VoteBusinessShortNumber": "26.3658",
+    "VoteBusinessTitle": "Postulat Gapany Johanna.\nDeepfakes. Widerstandsfähigkeit\nder Gesellschaft gegenüber\nsynthetischen Inhalten stärken"
+   },
+   {
+    "ID": "427837",
+    "VoteId": "8830",
+    "MeetingDate": "20261216",
+    "IdSession": "5216",
+    "VoteBusinessNumber": 20253274,
+    "VoteBusinessShortNumber": "25.3274",
+    "VoteBusinessTitle": "Motion Riner Christoph.\nFehlanreize in der Asylpolitik\nreduzieren"
+   }
+  ]
+ }
+}

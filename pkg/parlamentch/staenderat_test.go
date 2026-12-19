@@ -143,6 +143,10 @@ func TestSRVoteKind(t *testing.T) {
 		"Gesamtabstimmung":                   "Gesamtabstimmung",
 		"Gesamtabstimmung Bundesbeschluss 2": "Gesamtabstimmung",
 		"Schlussabstimmung":                  "Schlussabstimmung",
+		"Vote sur l'ensemble":                "Gesamtabstimmung",
+		"Vote sur l’ensemble arrêté 2":       "Gesamtabstimmung",
+		"Vote final":                         "Schlussabstimmung",
+		"Vote sur l'entrée en matière":       "",
 		"Art. 2":                             "",
 		"Abstimmung über die Motion":         "",
 		"":                                   "",
@@ -471,6 +475,58 @@ func TestStaenderat_FiledBusiness(t *testing.T) {
 		}
 		if !votes.IsBreakdownComplete(v) {
 			t.Errorf("%s: member list does not account for the totals", c.id)
+		}
+	}
+}
+
+// A protocol written in French is posted as a German one is. On 16.12.2026,
+// 8830 rejected the motion 25.3274 with Ja standing for "rejeter", 22:21 by
+// the President's vote, and 8835 adopted the postulate 26.3658.
+func TestStaenderat_FiledBusinessInFrench(t *testing.T) {
+	s, _ := newTestStaenderatOf(t, "transcript_french.json")
+	vs, err := s.FetchRecent(50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, err := s.GroupByAffair(vs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, g := range groups {
+		for _, v := range g {
+			got[v.Number] = fmt.Sprintf("%s %s | %d:%d | %s | %s", v.Affair.Type, v.Affair.Number, *v.Yes, *v.No, v.Outcome, v.Question)
+		}
+	}
+	for n, want := range map[string]string{
+		"8830": "Motion 25.3274 | 22:21 | abgelehnt | Ja: Ablehnung der Motion",
+		"8835": "Postulat 26.3658 | 36:3 | angenommen | Ja: Annahme des Postulats",
+	} {
+		if got[n] != want {
+			t.Errorf("%s: got %q, want %q", n, got[n], want)
+		}
+	}
+}
+
+// The Gegenstand decides a filed business only where it names the whole of
+// one, in either language.
+func TestDecidesFiled(t *testing.T) {
+	for subject, want := range map[string]bool{
+		"Abstimmung über die Motion":                        true,
+		"Abstimmung über die Motion / Vote sur la motion":   true,
+		"Vote sur la motion":                                true,
+		"Vote sur le postulat":                              true,
+		"Vote sur l'initiative parlementaire":               true,
+		"Vote sur l’initiative cantonale":                   true,
+		"Abstimmung über Punkt 1 der Motion":                false,
+		"Vote sur le chiffre 1 de la motion":                false,
+		"Vote sur les motions":                              false,
+		"Vote sur l'entrée en matière":                      false,
+		"Vote sur la motion d'ordre":                        false,
+		"Abstimmung über den Antrag der Einigungskonferenz": false,
+	} {
+		if got := decidesFiled(subject); got != want {
+			t.Errorf("%q decides a filed business: %v, want %v", subject, got, want)
 		}
 	}
 }
