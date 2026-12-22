@@ -1,8 +1,8 @@
-// Package site builds parlinfo.ch: a static link hub with a landing page and
-// one page per brand, in German, French and Italian.
+// Package site builds parlinfo.ch: a static link hub with a landing page, one
+// page per brand and a legal notice, in German, French and Italian.
 //
 // The layout is /<lang>/ for the landing page and /<lang>/<brand>/ for a
-// brand, with the bare domain forwarding to a language. Everything a page
+// brand or legal/, with the bare domain forwarding to a language. Everything a page
 // links to on the site is relative, so the output works from any base path:
 // the domain, a github.io project path, or a local file server.
 //
@@ -84,6 +84,8 @@ type Page struct {
 	SupportURL string
 	MailUser   string
 	MailDomain string
+	LegalHref  string // relative; empty on the pages outside a language
+	LegalLabel string
 
 	// Landing page
 	Cards []BrandCard
@@ -93,6 +95,10 @@ type Page struct {
 	Lead      string
 	Note      string
 	Platforms []PlatformView
+
+	// Legal notice
+	Legal    *LegalText
+	Operator OperatorInfo
 
 	// Root and 404 page
 	Langs       []LangLink
@@ -143,12 +149,21 @@ func Build(dir string) error {
 				return err
 			}
 		}
+
+		legalText := LegalTexts[lang]
+		legal := newPage(lang, legalPath)
+		legal.Title = legalText.Title + " – parlinfo"
+		legal.Legal = &legalText
+		legal.Operator = Operator
+		if err := render(dir, lang+"/"+legalPath+"index.html", "legal.html", legal); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 // newPage fills in what every language page shares. path is the page's
-// directory below its language, "" or "zh/".
+// directory below its language: "", "zh/" or legalPath.
 func newPage(lang, path string) Page {
 	root := "../" + strings.Repeat("../", strings.Count(path, "/"))
 	p := Page{
@@ -161,6 +176,8 @@ func newPage(lang, path string) Page {
 		SupportURL: supportURL,
 		MailUser:   contactUser,
 		MailDomain: contactDomain,
+		LegalHref:  root + lang + "/" + legalPath,
+		LegalLabel: LegalTexts[lang].Title,
 	}
 	for _, l := range Langs {
 		p.Switcher = append(p.Switcher, LangLink{Code: l, Name: Texts[l].LangName, Href: root + l + "/" + path, Current: l == lang})
