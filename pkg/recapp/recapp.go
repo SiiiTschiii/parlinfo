@@ -88,6 +88,10 @@ type Info struct {
 	// Type is the vote type in the neutral vocabulary, or "" when the archive
 	// used a label or a votingScheme this package does not recognise.
 	Type string
+
+	// Subject names what was voted on, e.g. "Antrag 47/47a", or "" where the
+	// title names only the kind of ballot. See voteSubject.
+	Subject string
 }
 
 // Client reads vote segments from the archive.
@@ -244,8 +248,33 @@ type segment struct {
 
 func (s segment) info() Info {
 	return Info{
-		Type: voteType(s.Title, s.VotingScheme),
+		Type:    voteType(s.Title, s.VotingScheme),
+		Subject: voteSubject(s.Title),
 	}
+}
+
+// voteSubject reads what was voted on out of a segment title.
+//
+// Most titles name only the ballot ("Abstimmung", "Quorumsabstimmung"). In a
+// long debate the archive goes on to say which motion it was: every vote of the
+// December 2026 budget debate reads "Abstimmung Antrag 47/47a", "Abstimmung
+// KEF-Erklärung 34" or alike, and that is the only thing telling 100 votes of
+// one title apart. So the subject is whatever follows a leading "Abstimmung",
+// except "Ausgabenbremse", which is a kind of ballot and already the Type.
+func voteSubject(title string) string {
+	words := strings.Fields(title)
+	if len(words) < 2 || words[0] != "Abstimmung" {
+		return ""
+	}
+	words = words[1:]
+	if words[0] == "über" {
+		words = words[1:]
+	}
+	subject := strings.Join(words, " ")
+	if voteTypeFromTitle(subject) != "" {
+		return ""
+	}
+	return subject
 }
 
 // voteType combines a segment's scheme and title into one type.

@@ -46,6 +46,12 @@ type Client struct {
 	// page and a DetailSource needs the original to identify the vote.
 	sourceURLs map[string]string
 
+	// listedAffairs maps a sitting day and title to the affairs the listings
+	// gave it, and adopted maps the external_id of a vote served without its
+	// affair to the one found there. See Client.adoptAffairs.
+	listedAffairs map[string]map[int64]listedAffair
+	adopted       map[string]listedAffair
+
 	// authors caches an affair's first signatories, which enrichment would
 	// otherwise ask for once per vote in a group. See Client.authorsOf.
 	authors map[int64][]votes.Author
@@ -64,6 +70,10 @@ type Client struct {
 type VoteDetail struct {
 	// Type is the vote type in the vocabulary the formatters speak.
 	Type string
+
+	// Subject names the question voted on within the business, e.g.
+	// "Antrag 47/47a". It becomes the vote's Subtitle.
+	Subject string
 }
 
 // DetailSource resolves vote details for votings this API describes
@@ -121,6 +131,9 @@ func New(jurisdiction votes.Jurisdiction, bodyKey string) *Client {
 		votingIDs:    make(map[string]int64),
 		sourceURLs:   make(map[string]string),
 		authors:      make(map[int64][]votes.Author),
+
+		listedAffairs: make(map[string]map[int64]listedAffair),
+		adopted:       make(map[string]listedAffair),
 	}
 }
 
@@ -134,6 +147,7 @@ func (c *Client) rememberVoting(v votingDTO) {
 	if u := deref(v.URLExternalDe); u != "" {
 		c.sourceURLs[v.ExternalID] = u
 	}
+	c.rememberAffair(v)
 }
 
 // SetBaseURL points the client at another host. Used by tests to serve

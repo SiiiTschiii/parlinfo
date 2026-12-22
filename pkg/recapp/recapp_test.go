@@ -312,3 +312,27 @@ func TestItemURL(t *testing.T) {
 		}
 	}
 }
+
+// The titles are the archive's own, from the votes of June to December 2026.
+func TestVoteSubject(t *testing.T) {
+	for title, want := range map[string]string{
+		"Abstimmung Antrag 47/47a":                  "Antrag 47/47a",
+		"Abstimmung über Antrag 1/1a":               "Antrag 1/1a",
+		"Abstimmung  KEF-Erklärung 1":               "KEF-Erklärung 1",
+		"Abstimmung Minderheitsantrag 46a (2. Mal)": "Minderheitsantrag 46a (2. Mal)",
+		"Abstimmung Mehrheitsantrag vs. Antrag 13a": "Mehrheitsantrag vs. Antrag 13a",
+		"Abstimmung Ordnungsantrag":                 "Ordnungsantrag",
+		"Abstimmung Ausgabenbremse":                 "",
+		"Abstimmung":                                "",
+		"Abstimmung über":                           "",
+		"Schlussabstimmung":                         "",
+		"Quorumsabstimmung":                         "",
+		"Präsenzermittlung":                         "",
+		"Ermittlung der Anwesenden":                 "",
+		"":                                          "",
+	} {
+		if got := voteSubject(title); got != want {
+			t.Errorf("voteSubject(%q) = %q, want %q", title, got, want)
+		}
+	}
+}
