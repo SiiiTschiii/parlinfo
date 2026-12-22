@@ -48,7 +48,7 @@ a:focus-visible { outline: 3px solid var(--ja); outline-offset: 3px; border-radi
 .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .langs { display: flex; justify-content: flex-end; gap: .25rem; margin-left: auto; }
 
-/* Back to the landing page, on brand pages: the wordmark, as on most sites. */
+/* Back to the landing page, on every page below it: the wordmark, as on most sites. */
 .home {
   display: inline-flex;
   align-items: center;
@@ -176,6 +176,11 @@ li + li { margin-top: .625rem; }
   transition: filter .15s;
 }
 .button:hover { filter: brightness(1.08); }
+
+/* Legal notice and terms: running text, so left-aligned unlike the rest. */
+.legal address { font-style: normal; }
+.legal h3 { margin: 1.25rem 0 .25rem; font-size: 1rem; font-weight: 800; }
+.legal p { margin: 0; color: var(--text-2); font-size: .9375rem; text-wrap: pretty; }
 
 footer { margin-top: 2.5rem; color: var(--text-2); font-size: .9375rem; text-align: center; }
 footer p { margin: 1rem 0 0; }

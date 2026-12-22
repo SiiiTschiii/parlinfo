@@ -69,9 +69,12 @@
 <script>
 
 document.querySelectorAll("a.mail").forEach(function (a) {
-  a.href = "mailto:" + a.dataset.u + "\u0040" + a.dataset.d;
+  var address = a.dataset.u + "\u0040" + a.dataset.d;
+  a.href = "mailto:" + address;
+  if ("show" in a.dataset) { a.textContent = address; }
 });
 </script>
+<p><a href="../fr/legal/">Mentions légales et conditions d’utilisation</a></p>
 <p>Open source sur <a href="https://github.com/SiiiTschiii/parlinfo">GitHub</a></p>
 </footer>
 </div>
