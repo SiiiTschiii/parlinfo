@@ -37,7 +37,7 @@ We built it because a healthy democracy rests on two things that are easy to los
 | **Gemeinderat Stadt Zürich** | [PARIS API](https://opendatazurich.github.io/paris-api/), City of Zurich | ✅ Live |
 | **Kantonsrat Zürich**        | [OpenParlData](https://api.openparldata.ch/documentation)                | ✅ Live |
 | **Nationalrat**              | [parlament.ch OData](https://ws.parlament.ch/odata.svc/), Parlamentsdienste | ✅ Live |
-| **Ständerat**                | [parlament.ch OData](https://ws.parlament.ch/odata.svc/) and Abstimmungsprotokolle, Parlamentsdienste | 🚧 From 18.12.2026 |
+| **Ständerat**                | [parlament.ch OData](https://ws.parlament.ch/odata.svc/) and Abstimmungsprotokolle, Parlamentsdienste | ✅ Live |
 
 ## Supported Platforms
 
