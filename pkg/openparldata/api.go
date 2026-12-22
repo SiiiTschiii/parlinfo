@@ -72,6 +72,9 @@ func (c *Client) GroupByAffair(vs []votes.Vote) ([][]votes.Vote, error) {
 		return nil, nil
 	}
 
+	// Before completion, which needs the affair to find the rest of its votes.
+	c.adoptAffairs(vs)
+
 	complete, err := c.completeGroups(vs)
 	if err != nil {
 		return nil, err
@@ -218,6 +221,11 @@ func (c *Client) applyDetails(vs []votes.Vote) {
 		// stops the vote publishing. Votes the source says nothing about never
 		// reach here.
 		vs[i].Type = d.Type
+		// Over the API's voting title too: where the archive names the motion,
+		// that title is the same for every vote of the debate.
+		if d.Subject != "" {
+			vs[i].Subtitle = d.Subject
+		}
 		// Two independent gates, and a verdict needs both: the business has to
 		// be one an "angenommen" is honest for, and the ballot has to be one
 		// whose reported outcome means what it says. A threshold vote fails the
@@ -349,7 +357,12 @@ func (c *Client) enrich(v *votes.Vote) error {
 	// attendance roll calls belong to no business matter, and asking anyway
 	// spends a request to be told so.
 	if v.Affair.ID != "" {
-		affairs, err := c.fetchAffairs(votingID)
+		affairVotingID := votingID
+		if a, ok := c.adopted[v.SourceID]; ok {
+			// The API answers with no affair for the vote itself.
+			affairVotingID = a.votingID
+		}
+		affairs, err := c.fetchAffairs(affairVotingID)
 		if err != nil {
 			// The fallback affair number keeps grouping correct, so this
 			// degrades to a post without a business number rather than to no
