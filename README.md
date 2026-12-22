@@ -92,7 +92,7 @@ Help keep parlinfo running and extending it.
 
 **[Support parlinfo](https://buy.stripe.com/eVqeVedeI8CYcnPbkL9fW03?locale=en)** with a voluntary contribution in CHF.
 
-This is an independent civic tech project. Every contribution helps make local politics more accessible! 🙏
+This is an independent civic tech project. Every contribution helps make politics more accessible! 🙏
 
 ## Acknowledgments
 
