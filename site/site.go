@@ -173,7 +173,7 @@ func newPage(lang, path string) Page {
 		Canonical:  absURL(lang, path),
 		ShareURL:   absURL(lang, path),
 		RepoURL:    repoURL,
-		SupportURL: supportURL,
+		SupportURL: supportURLs[lang],
 		MailUser:   contactUser,
 		MailDomain: contactDomain,
 		LegalHref:  root + lang + "/" + legalPath,

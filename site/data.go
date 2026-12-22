@@ -14,8 +14,15 @@ var Langs = []string{"de", "fr", "it"}
 // repoURL is the one link every page carries, in the footer.
 const repoURL = "https://github.com/SiiiTschiii/parlinfo"
 
-// supportURL is where readers can support the project.
-const supportURL = "https://buymeacoffee.com/parlinfo"
+// supportURLs is where readers can support the project, by language code: one
+// Stripe payment link each, because a link's title and description exist in one
+// language only. The locale parameter sets the language of the form around them,
+// which would otherwise follow the browser. README.md has the English link.
+var supportURLs = map[string]string{
+	"de": "https://buy.stripe.com/8x2dRacaE3iEbjLewX9fW00?locale=de",
+	"fr": "https://buy.stripe.com/7sY5kE0rWdXi1Jb88z9fW01?locale=fr",
+	"it": "https://buy.stripe.com/8x26oI1w08CYdrT74v9fW02?locale=it",
+}
 
 // The contact address, in two parts: the pages never carry it whole, so
 // address harvesters scanning the HTML find nothing. A script in layout.html
