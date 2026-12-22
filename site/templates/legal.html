@@ -1,0 +1,21 @@
+{{define "main"}}<header class="hero">
+<h1>{{.Legal.Title}}</h1>
+</header>
+<section class="legal">
+<h2>{{.Legal.Operator}}</h2>
+<address>
+<strong>parlinfo</strong><br>
+{{.Operator.Name}} ({{.Legal.LegalForm}})<br>
+{{.Operator.Street}}<br>
+{{.Operator.City}}<br>
+{{.Legal.Country}}<br>
+<a class="mail" data-show data-u="{{.MailUser}}" data-d="{{.MailDomain}}">{{.MailUser}} (at) {{.MailDomain}}</a>
+</address>
+</section>
+<section class="legal">
+<h2>{{.Legal.Terms}}</h2>
+{{- range .Legal.Sections}}
+<h3>{{.Title}}</h3>
+<p>{{.Text}}</p>
+{{- end}}
+</section>{{end}}

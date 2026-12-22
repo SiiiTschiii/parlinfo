@@ -97,6 +97,66 @@ func TestTextsComplete(t *testing.T) {
 	}
 }
 
+// The legal notice says the same in every language: no string missing, and
+// as many sections as the default language has.
+func TestLegalTextsComplete(t *testing.T) {
+	sections := len(LegalTexts[DefaultLang].Sections)
+	if sections == 0 {
+		t.Fatal("the legal notice has no terms")
+	}
+	for _, lang := range Langs {
+		text := LegalTexts[lang]
+		v := reflect.ValueOf(text)
+		for i := 0; i < v.NumField(); i++ {
+			if v.Field(i).Kind() == reflect.String && v.Field(i).String() == "" {
+				t.Errorf("%s: %s is empty", lang, v.Type().Field(i).Name)
+			}
+		}
+		if len(text.Sections) != sections {
+			t.Errorf("%s: %d sections, want %d", lang, len(text.Sections), sections)
+		}
+		for i, s := range text.Sections {
+			if s.Title == "" || s.Text == "" {
+				t.Errorf("%s: section %d is incomplete", lang, i)
+			}
+		}
+	}
+}
+
+// TWINT approves a site only if it names the operator with legal form and full
+// address, shows a contact address and has terms, and every page leads there.
+func TestLegalNotice(t *testing.T) {
+	dir := t.TempDir()
+	if err := Build(dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, lang := range Langs {
+		read := func(name string) string {
+			b, err := os.ReadFile(filepath.Join(dir, lang, filepath.FromSlash(name)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(b)
+		}
+		page := read(legalPath + "index.html")
+		text := LegalTexts[lang]
+		for _, want := range []string{Operator.Name, Operator.Street, Operator.City, text.LegalForm, contactUser + " (at) " + contactDomain, "<h2>" + text.Terms + "</h2>"} {
+			if !strings.Contains(page, want) {
+				t.Errorf("%s legal notice does not show %q", lang, want)
+			}
+		}
+		pages := []string{"index.html"}
+		for _, b := range Brands {
+			pages = append(pages, b.Key+"/index.html")
+		}
+		for _, name := range pages {
+			if !strings.Contains(read(name), lang+"/"+legalPath+`"`) {
+				t.Errorf("%s/%s does not link to the legal notice", lang, name)
+			}
+		}
+	}
+}
+
 func TestBuild(t *testing.T) {
 	dir := t.TempDir()
 	if err := Build(dir); err != nil {
@@ -126,7 +186,7 @@ func TestBuild(t *testing.T) {
 
 	want := []string{"index.html", "404.html", "CNAME", ".nojekyll"}
 	for _, lang := range Langs {
-		want = append(want, lang+"/index.html")
+		want = append(want, lang+"/index.html", lang+"/"+legalPath+"index.html")
 		for _, b := range Brands {
 			want = append(want, lang+"/"+b.Key+"/index.html")
 		}
