@@ -18,4 +18,11 @@
 <h3>{{.Title}}</h3>
 <p>{{.Text}}</p>
 {{- end}}
+</section>
+<section class="legal" id="privacy">
+<h2>{{.Legal.Privacy}}</h2>
+{{- range .Legal.PrivacySections}}
+<h3>{{.Title}}</h3>
+<p>{{.Text}}</p>
+{{- end}}
 </section>{{end}}

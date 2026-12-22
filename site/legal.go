@@ -20,7 +20,7 @@ var Operator = OperatorInfo{
 	City:   "8003 Zürich",
 }
 
-// LegalText is the legal notice and terms of use in one language.
+// LegalText is the legal notice, terms of use and privacy policy in one language.
 type LegalText struct {
 	Title     string // heading, <title> and footer link
 	Operator  string // heading above the operator's details
@@ -28,9 +28,14 @@ type LegalText struct {
 	Country   string
 	Terms     string // heading above the terms
 	Sections  []LegalSection
+
+	// The privacy policy describes what the site and the services behind it
+	// do: a new service, analytics or an embed has to be added here.
+	Privacy         string // heading above it
+	PrivacySections []LegalSection
 }
 
-// LegalSection is one titled paragraph of the terms.
+// LegalSection is one titled paragraph of the terms or the privacy policy.
 type LegalSection struct {
 	Title string
 	Text  string
@@ -40,7 +45,7 @@ type LegalSection struct {
 // same, in the same order, in every language.
 var LegalTexts = map[string]LegalText{
 	"de": {
-		Title:     "Impressum und Nutzungsbedingungen",
+		Title:     "Impressum, Nutzungsbedingungen und Datenschutz",
 		Operator:  "Betreiber",
 		LegalForm: "Einzelunternehmen",
 		Country:   "Schweiz",
@@ -52,9 +57,17 @@ var LegalTexts = map[string]LegalText{
 			{"Rückerstattung", "Wer einen Beitrag zurückerhalten möchte, meldet sich innert 30 Tagen nach der Zahlung per E-Mail. Der Betrag wird über das ursprüngliche Zahlungsmittel zurückerstattet."},
 			{"Anwendbares Recht", "Es gilt Schweizer Recht. Zwingende gesetzliche Bestimmungen bleiben vorbehalten."},
 		},
+		Privacy: "Datenschutz",
+		PrivacySections: []LegalSection{
+			{"Website", "parlinfo.ch setzt keine Cookies und misst keine Besuche. Die Website wird bei GitHub Pages gehostet; GitHub (USA) verarbeitet dabei technische Daten wie die IP-Adresse, um sie auszuliefern und zu schützen. Die Verbindung ist verschlüsselt."},
+			{"Beiträge", "Zahlungen wickelt Stripe (Irland und USA) ab. Stripe erhebt dafür E-Mail-Adresse, Zahlungsangaben und technische Daten. parlinfo sieht Name, E-Mail-Adresse, Betrag und Zahlungsart, aber nie die vollständige Kartennummer, und verwendet diese Angaben nur für Abwicklung, Rückerstattung und Buchhaltung."},
+			{"Kontakt", "Wer eine E-Mail schreibt, übermittelt Adresse und Inhalt der Nachricht. Beides dient nur der Beantwortung. Das Postfach liegt bei Proton (Schweiz)."},
+			{"Personen in den Posts", "Die Posts nennen Mitglieder der Parlamente in ihrer amtlichen Funktion. Die Angaben stammen aus öffentlichen Quellen. Für die Plattformen selbst gelten deren Datenschutzbestimmungen."},
+			{"Aufbewahrung und Rechte", "Daten werden nur so lange aufbewahrt, wie es für diese Zwecke nötig oder gesetzlich vorgeschrieben ist, und nicht verkauft. Auskunft, Berichtigung oder Löschung können per E-Mail an die oben genannte Adresse verlangt werden."},
+		},
 	},
 	"fr": {
-		Title:     "Mentions légales et conditions d’utilisation",
+		Title:     "Mentions légales, conditions et confidentialité",
 		Operator:  "Exploitant",
 		LegalForm: "Entreprise individuelle",
 		Country:   "Suisse",
@@ -66,9 +79,17 @@ var LegalTexts = map[string]LegalText{
 			{"Remboursement", "Pour obtenir le remboursement d’une contribution, il suffit d’écrire un e-mail dans les 30 jours suivant le paiement. Le montant est remboursé par le moyen de paiement d’origine."},
 			{"Droit applicable", "Le droit suisse est applicable. Les dispositions légales impératives demeurent réservées."},
 		},
+		Privacy: "Protection des données",
+		PrivacySections: []LegalSection{
+			{"Site web", "parlinfo.ch n’utilise pas de cookies et ne mesure pas les visites. Le site est hébergé par GitHub Pages ; GitHub (États-Unis) traite à cette fin des données techniques telles que l’adresse IP, pour le diffuser et le protéger. La connexion est chiffrée."},
+			{"Contributions", "Les paiements sont traités par Stripe (Irlande et États-Unis). Stripe collecte à cet effet l’adresse e-mail, les données de paiement et des données techniques. parlinfo voit le nom, l’adresse e-mail, le montant et le moyen de paiement, mais jamais le numéro de carte complet, et n’utilise ces données que pour le traitement, les remboursements et la comptabilité."}, //nolint:misspell // French
+			{"Contact", "Écrire un e-mail transmet l’adresse et le contenu du message. Ils ne servent qu’à y répondre. La boîte de réception est hébergée par Proton (Suisse)."},
+			{"Personnes citées sur les réseaux sociaux", "Les publications nomment des membres des parlements dans leur fonction officielle. Les informations proviennent de sources publiques. Les plateformes elles-mêmes sont soumises à leurs propres règles de protection des données."},
+			{"Conservation et droits", "Les données ne sont conservées que le temps nécessaire à ces fins ou exigé par la loi, et ne sont pas vendues. L’accès, la rectification ou l’effacement peuvent être demandés par e-mail à l’adresse ci-dessus."},
+		},
 	},
 	"it": {
-		Title:     "Note legali e condizioni d’uso",
+		Title:     "Note legali, condizioni e privacy",
 		Operator:  "Gestore",
 		LegalForm: "Ditta individuale",
 		Country:   "Svizzera",
@@ -80,9 +101,17 @@ var LegalTexts = map[string]LegalText{
 			{"Rimborso", "Per ottenere il rimborso di un contributo basta scrivere un’e-mail entro 30 giorni dal pagamento. L’importo viene rimborsato tramite il mezzo di pagamento originario."}, //nolint:misspell // Italian
 			{"Diritto applicabile", "Si applica il diritto svizzero. Sono fatte salve le disposizioni legali imperative."},                                                                         //nolint:misspell // Italian
 		},
+		Privacy: "Protezione dei dati",
+		PrivacySections: []LegalSection{
+			{"Sito web", "parlinfo.ch non usa cookie e non misura le visite. Il sito è ospitato su GitHub Pages; GitHub (Stati Uniti) tratta a tal fine dati tecnici come l’indirizzo IP, per fornirlo e proteggerlo. La connessione è cifrata."},
+			{"Contributi", "I pagamenti sono gestiti da Stripe (Irlanda e Stati Uniti). Stripe raccoglie a tale scopo l’indirizzo e-mail, i dati di pagamento e dati tecnici. parlinfo vede il nome, l’indirizzo e-mail, l’importo e il mezzo di pagamento, ma mai il numero completo della carta, e usa questi dati solo per la gestione, i rimborsi e la contabilità."},
+			{"Contatto", "Chi scrive un’e-mail trasmette l’indirizzo e il contenuto del messaggio. Servono solo per rispondere. La casella di posta è ospitata da Proton (Svizzera)."},
+			{"Persone citate sui social media", "I post nominano membri dei parlamenti nella loro funzione ufficiale. Le informazioni provengono da fonti pubbliche. Per le piattaforme stesse valgono le rispettive disposizioni sulla protezione dei dati."},
+			{"Conservazione e diritti", "I dati sono conservati solo per il tempo necessario a questi scopi o prescritto dalla legge, e non sono venduti. L’accesso, la rettifica o la cancellazione possono essere richiesti per e-mail all’indirizzo indicato sopra."}, //nolint:misspell // Italian
+		},
 	},
 	"en": {
-		Title:     "Legal notice and terms of use",
+		Title:     "Legal notice, terms and privacy",
 		Operator:  "Operator",
 		LegalForm: "Einzelunternehmen", // the Swiss legal form, left untranslated
 		Country:   "Switzerland",
@@ -93,6 +122,14 @@ var LegalTexts = map[string]LegalText{
 			{"Payment", "The amount and currency are shown before payment. Payments are processed by an external payment provider, whose own terms and privacy policy apply."},
 			{"Refunds", "To have a contribution refunded, send an email within 30 days of the payment. The amount is refunded to the original means of payment."},
 			{"Applicable law", "Swiss law applies. Mandatory statutory provisions remain reserved."},
+		},
+		Privacy: "Privacy",
+		PrivacySections: []LegalSection{
+			{"Website", "parlinfo.ch sets no cookies and does not measure visits. The site is hosted on GitHub Pages; GitHub (USA) processes technical data such as the IP address in order to deliver and protect it. The connection is encrypted."},
+			{"Contributions", "Payments are processed by Stripe (Ireland and USA). Stripe collects the email address, payment details and technical data for this. parlinfo sees the name, email address, amount and payment method, but never the full card number, and uses this information only for processing, refunds and accounting."},
+			{"Contact", "Writing an email transmits the address and the content of the message. Both are used only to reply. The mailbox is hosted by Proton (Switzerland)."},
+			{"People named on social media", "The posts name members of the parliaments in their official capacity. The information comes from public sources. The platforms themselves are subject to their own privacy policies."},
+			{"Retention and rights", "Data is kept only as long as needed for these purposes or required by law, and is not sold. Access, correction or deletion can be requested by email at the address above."},
 		},
 	},
 }

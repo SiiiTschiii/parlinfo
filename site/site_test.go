@@ -100,9 +100,9 @@ func TestTextsComplete(t *testing.T) {
 // The legal notice says the same in every language: no string missing, and
 // as many sections as the default language has.
 func TestLegalTextsComplete(t *testing.T) {
-	sections := len(LegalTexts[DefaultLang].Sections)
-	if sections == 0 {
-		t.Fatal("the legal notice has no terms")
+	want := LegalTexts[DefaultLang]
+	if len(want.Sections) == 0 || len(want.PrivacySections) == 0 {
+		t.Fatal("the legal notice lacks its terms or its privacy policy")
 	}
 	for _, lang := range Langs {
 		text := LegalTexts[lang]
@@ -112,12 +112,20 @@ func TestLegalTextsComplete(t *testing.T) {
 				t.Errorf("%s: %s is empty", lang, v.Type().Field(i).Name)
 			}
 		}
-		if len(text.Sections) != sections {
-			t.Errorf("%s: %d sections, want %d", lang, len(text.Sections), sections)
-		}
-		for i, s := range text.Sections {
-			if s.Title == "" || s.Text == "" {
-				t.Errorf("%s: section %d is incomplete", lang, i)
+		for _, part := range []struct {
+			name      string
+			got, want []LegalSection
+		}{
+			{"terms", text.Sections, want.Sections},
+			{"privacy", text.PrivacySections, want.PrivacySections},
+		} {
+			if len(part.got) != len(part.want) {
+				t.Errorf("%s: %d %s sections, want %d", lang, len(part.got), part.name, len(part.want))
+			}
+			for i, s := range part.got {
+				if s.Title == "" || s.Text == "" {
+					t.Errorf("%s: %s section %d is incomplete", lang, part.name, i)
+				}
 			}
 		}
 	}
@@ -140,7 +148,7 @@ func TestLegalNotice(t *testing.T) {
 		}
 		page := read(legalPath + "index.html")
 		text := LegalTexts[lang]
-		for _, want := range []string{Operator.Name, Operator.Street, Operator.City, text.LegalForm, contactUser + " (at) " + contactDomain, "<h2>" + text.Terms + "</h2>"} {
+		for _, want := range []string{Operator.Name, Operator.Street, Operator.City, text.LegalForm, contactUser + " (at) " + contactDomain, "<h2>" + text.Terms + "</h2>", `id="privacy"`, "<h2>" + text.Privacy + "</h2>"} {
 			if !strings.Contains(page, want) {
 				t.Errorf("%s legal notice does not show %q", lang, want)
 			}
