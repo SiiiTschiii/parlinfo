@@ -157,6 +157,46 @@ func TestLegalNotice(t *testing.T) {
 	}
 }
 
+// The support button leads to the payment page in the page's own language, on
+// the home page and every brand page: a link pasted under the wrong language, or
+// one missing, fails this.
+func TestSupportLinkPerLanguage(t *testing.T) {
+	dir := t.TempDir()
+	if err := Build(dir); err != nil {
+		t.Fatal(err)
+	}
+	button := regexp.MustCompile(`class="button" href="(https://buy\.stripe\.com/[^"?]+)\?locale=([a-z]+)"`)
+	usedBy := map[string]string{}
+	for _, lang := range Langs {
+		html, err := os.ReadFile(filepath.Join(dir, lang, "index.html"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := button.FindStringSubmatch(string(html))
+		if m == nil {
+			t.Errorf("%s: no support button leading to a payment link", lang)
+			continue
+		}
+		if m[2] != lang {
+			t.Errorf("%s: the payment page opens in %q", lang, m[2])
+		}
+		if other, ok := usedBy[m[1]]; ok {
+			t.Errorf("%s and %s share the payment link %s", other, lang, m[1])
+		}
+		usedBy[m[1]] = lang
+
+		for _, b := range Brands {
+			html, err := os.ReadFile(filepath.Join(dir, lang, b.Key, "index.html"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := button.FindString(string(html)); got != m[0] {
+				t.Errorf("%s/%s: support button %q, want the home page's %q", lang, b.Key, got, m[0])
+			}
+		}
+	}
+}
+
 func TestBuild(t *testing.T) {
 	dir := t.TempDir()
 	if err := Build(dir); err != nil {

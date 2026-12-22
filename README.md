@@ -90,9 +90,9 @@ zuerichratsinfo is featured on the [City of Zurich's Open Government Data portal
 
 Help keep parlinfo running and extending it.
 
-<a href="https://buymeacoffee.com/parlinfo" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
+**[Support parlinfo](https://buy.stripe.com/eVqeVedeI8CYcnPbkL9fW03?locale=en)** with a voluntary contribution in CHF.
 
-This is a non-profit civic tech project. Every contribution helps make local politics more accessible! 🙏
+This is an independent civic tech project. Every contribution helps make politics more accessible! 🙏
 
 ## Acknowledgments
 
