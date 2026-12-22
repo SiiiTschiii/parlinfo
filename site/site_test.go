@@ -308,7 +308,7 @@ func TestLanguageSwitcherKeepsThePage(t *testing.T) {
 	for _, l := range p.Switcher {
 		got[l.Code] = l.Href
 	}
-	want := map[string]string{"de": "../../de/ch/", "fr": "../../fr/ch/", "it": "../../it/ch/"}
+	want := map[string]string{"de": "../../de/ch/", "fr": "../../fr/ch/", "it": "../../it/ch/", "en": "../../en/ch/"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("switcher = %v, want %v", got, want)
 	}

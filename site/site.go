@@ -1,5 +1,5 @@
 // Package site builds parlinfo.ch: a static link hub with a landing page, one
-// page per brand and a legal notice, in German, French and Italian.
+// page per brand and a legal notice, in German, French, Italian and English.
 //
 // The layout is /<lang>/ for the landing page and /<lang>/<brand>/ for a
 // brand or legal/, with the bare domain forwarding to a language. Everything a page
