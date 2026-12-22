@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <strong>🌐 <a href="https://parlinfo.ch">parlinfo.ch</a></strong>: every account in one place, in German, French and Italian
+  <strong>🌐 <a href="https://parlinfo.ch">parlinfo.ch</a></strong>: every account in one place, in German, French, Italian and English
 </p>
 
 A civic tech bot that brings parliamentary decisions to social media and tags the politicians involved, using a curated mapping of their accounts.

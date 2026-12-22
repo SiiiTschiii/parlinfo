@@ -81,4 +81,18 @@ var LegalTexts = map[string]LegalText{
 			{"Diritto applicabile", "Si applica il diritto svizzero. Sono fatte salve le disposizioni legali imperative."},                                                                         //nolint:misspell // Italian
 		},
 	},
+	"en": {
+		Title:     "Legal notice and terms of use",
+		Operator:  "Operator",
+		LegalForm: "Einzelunternehmen", // the Swiss legal form, left untranslated
+		Country:   "Switzerland",
+		Terms:     "Terms of use",
+		Sections: []LegalSection{
+			{"Service", "parlinfo publishes the decisions of Swiss parliaments on social media. The service is free of charge. The information comes from public sources and is provided without guarantee; only the official publications of the parliaments are authoritative."},
+			{"Voluntary contributions", "Anyone who wishes to support parlinfo can make a voluntary contribution. It does not entitle the contributor to anything in return and does not unlock any content. parlinfo is not a tax-exempt organization; contributions cannot be deducted from taxes as donations."},
+			{"Payment", "The amount and currency are shown before payment. Payments are processed by an external payment provider, whose own terms and privacy policy apply."},
+			{"Refunds", "To have a contribution refunded, send an email within 30 days of the payment. The amount is refunded to the original means of payment."},
+			{"Applicable law", "Swiss law applies. Mandatory statutory provisions remain reserved."},
+		},
+	},
 }

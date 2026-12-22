@@ -8,8 +8,9 @@ const Domain = "parlinfo.ch"
 const DefaultLang = "de"
 
 // Langs are the interface languages, in the order the switcher shows them.
-// Each is a top-level directory of the site.
-var Langs = []string{"de", "fr", "it"}
+// Each is a top-level directory of the site. The bot posts in the first three;
+// English is for readers of the site only, so no account has it.
+var Langs = []string{"de", "fr", "it", "en"}
 
 // repoURL is the one link every page carries, in the footer.
 const repoURL = "https://github.com/SiiiTschiii/parlinfo"
@@ -17,11 +18,12 @@ const repoURL = "https://github.com/SiiiTschiii/parlinfo"
 // supportURLs is where readers can support the project, by language code: one
 // Stripe payment link each, because a link's title and description exist in one
 // language only. The locale parameter sets the language of the form around them,
-// which would otherwise follow the browser. README.md has the English link.
+// which would otherwise follow the browser. README.md has the English link too.
 var supportURLs = map[string]string{
 	"de": "https://buy.stripe.com/8x2dRacaE3iEbjLewX9fW00?locale=de",
 	"fr": "https://buy.stripe.com/7sY5kE0rWdXi1Jb88z9fW01?locale=fr",
 	"it": "https://buy.stripe.com/8x26oI1w08CYdrT74v9fW02?locale=it",
+	"en": "https://buy.stripe.com/eVqeVedeI8CYcnPbkL9fW03?locale=en",
 }
 
 // The contact address, in two parts: the pages never carry it whole, so
@@ -224,5 +226,36 @@ var Texts = map[string]Text{
 		Overview:    "Panoramica",
 		Source:      "Open source su",
 		SwitchLabel: "Lingua",
+	},
+	"en": {
+		LangName:    "English",
+		Title:       "parlinfo – Parliament decisions on social media",
+		Description: "parlinfo brings the decisions of Swiss parliaments to social media: for more participation and accountability, where people already are.",
+		Tagline:     "Parliament decisions, where people already are.",
+		Intro:       "parlinfo brings the decisions of Swiss parliaments to social media, because a healthy democracy rests on two things that are easily lost from view:",
+		Pillars: [2]Pillar{
+			{"Participation", "Following along without sitting in the public gallery or searching the parliament’s website: the decisions come to the people, not the other way round."},
+			{"Accountability", "What parliament spends its time on: which proposals are submitted and what becomes of them. Because more proposals do not mean better work."},
+		},
+		Choose: "Parliaments",
+		BrandBodies: map[string]string{
+			"zh": "Gemeinderat Stadt Zürich (city parliament) and Kantonsrat Zürich (cantonal parliament)",
+			"ch": "Swiss Federal Parliament: National Council and Council of States",
+		},
+		BrandLead: map[string]string{
+			"zh": "Votes in the parliaments of the city of Zurich (Gemeinderat) and the canton of Zurich (Kantonsrat) – as social media posts in German, tagging the politicians behind each proposal.",
+			"ch": "Votes in the Swiss Federal Parliament (National Council and Council of States) – as social media posts, tagging the politicians behind each proposal.",
+		},
+		BrandNote: map[string]string{
+			"ch": "The posts appear in German, French and Italian, each language on its own accounts. There are none in English.",
+		},
+		Accounts:    "Accounts",
+		Support:     "Support the project",
+		SupportText: "parlinfo is independent. Help it grow – so that people can see how their parliaments work in their name.",
+		SupportCTA:  "Support",
+		Contact:     "Contact",
+		Overview:    "Overview",
+		Source:      "Open source on",
+		SwitchLabel: "Language",
 	},
 }
