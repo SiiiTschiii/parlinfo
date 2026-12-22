@@ -157,8 +157,9 @@ func TestLegalNotice(t *testing.T) {
 	}
 }
 
-// The support button leads to the payment page in the page's own language: a
-// link pasted under the wrong language, or one missing, fails this.
+// The support button leads to the payment page in the page's own language, on
+// the home page and every brand page: a link pasted under the wrong language, or
+// one missing, fails this.
 func TestSupportLinkPerLanguage(t *testing.T) {
 	dir := t.TempDir()
 	if err := Build(dir); err != nil {
@@ -183,6 +184,16 @@ func TestSupportLinkPerLanguage(t *testing.T) {
 			t.Errorf("%s and %s share the payment link %s", other, lang, m[1])
 		}
 		usedBy[m[1]] = lang
+
+		for _, b := range Brands {
+			html, err := os.ReadFile(filepath.Join(dir, lang, b.Key, "index.html"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := button.FindString(string(html)); got != m[0] {
+				t.Errorf("%s/%s: support button %q, want the home page's %q", lang, b.Key, got, m[0])
+			}
+		}
 	}
 }
 
