@@ -121,7 +121,11 @@ type Text struct {
 	Intro       string            // why the project exists, leading into the pillars
 	Pillars     [2]Pillar         // participation and accountability, as in README.md
 	Choose      string            // heading above the brand cards
-	BrandBodies map[string]string // by Brand.Key: the parliaments a brand covers
+	BrandPlace  map[string]string // by Brand.Key: whose parliaments a brand covers, the title of its card
+	BrandBodies map[string]string // by Brand.Key: the parliaments themselves, below that
+	Next        string            // the card asking which parliament should follow
+	NextText    string            // examples, only ones OpenParlData has votes by member for; differs by language
+	NextSubject string            // of the mail that card opens; one per language, so answers can be told apart
 	BrandLead   map[string]string // by Brand.Key: what the accounts post, under a brand page's title
 	BrandNote   map[string]string // by Brand.Key: only for brands posting in several languages
 	Accounts    string            // heading of a brand page's list
@@ -151,10 +155,17 @@ var Texts = map[string]Text{
 			{"Rechenschaft", "Worauf das Parlament seine Zeit verwendet: welche Vorstösse eingereicht werden und was aus ihnen wird. Denn mehr Vorstösse heisst noch nicht bessere Arbeit."},
 		},
 		Choose: "Parlamente",
-		BrandBodies: map[string]string{
-			"zh": "Gemeinderat Stadt Zürich und Kantonsrat Zürich",
-			"ch": "Eidgenössisches Parlament: Nationalrat und Ständerat",
+		BrandPlace: map[string]string{
+			"zh": "Stadt und Kanton Zürich",
+			"ch": "Eidgenössisches Parlament",
 		},
+		BrandBodies: map[string]string{
+			"zh": "Gemeinderat und Kantonsrat",
+			"ch": "Nationalrat und Ständerat",
+		},
+		Next:        "Welches Parlament soll als Nächstes kommen?",
+		NextText:    "Zum Beispiel Stadt Bern oder Basel-Stadt? Schreiben Sie uns.",
+		NextSubject: "Nächstes Parlament für parlinfo",
 		BrandLead: map[string]string{
 			"zh": "Abstimmungen im Gemeinderat der Stadt Zürich und im Kantonsrat Zürich – als Posts auf Social Media, mit den Politikerinnen und Politikern markiert, die den Vorstoss verantworten.",
 			"ch": "Abstimmungen im eidgenössischen Parlament (Nationalrat und Ständerat) – als Posts auf Social Media, mit den Politikerinnen und Politikern markiert, die den Vorstoss verantworten.",
@@ -186,10 +197,17 @@ var Texts = map[string]Text{
 			{"Responsabilité", "Ce à quoi le parlement consacre son temps : quelles interventions sont déposées et ce qu’il en advient. Car plus d’interventions ne veut pas dire meilleur travail."},
 		},
 		Choose: "Parlements",
-		BrandBodies: map[string]string{
-			"zh": "Gemeinderat Stadt Zürich (parlement de la ville) et Kantonsrat Zürich (parlement cantonal)",
-			"ch": "Parlement fédéral : Conseil national et Conseil des États",
+		BrandPlace: map[string]string{
+			"zh": "Ville et canton de Zurich",
+			"ch": "Parlement fédéral",
 		},
+		BrandBodies: map[string]string{
+			"zh": "Gemeinderat (parlement de la ville) et Kantonsrat (parlement cantonal)",
+			"ch": "Conseil national et Conseil des États",
+		},
+		Next:        "Quel parlement devrait suivre ?",
+		NextText:    "Par exemple Genève ou le Valais ? Écrivez-nous.", //nolint:misspell // French
+		NextSubject: "Prochain parlement pour parlinfo",
 		BrandLead: map[string]string{
 			"zh": "Les votes du Gemeinderat de la ville de Zurich et du Kantonsrat zurichois – publiés sur les réseaux sociaux, en mentionnant les élu·e·s qui portent l’intervention.",
 			"ch": "Les votes du Parlement fédéral (Conseil national et Conseil des États) – publiés sur les réseaux sociaux, en mentionnant les élu·e·s qui portent l’intervention.",
@@ -221,10 +239,17 @@ var Texts = map[string]Text{
 			{"Responsabilità", "A cosa dedica il suo tempo il parlamento: quali atti parlamentari vengono presentati e che fine fanno. Perché più atti non significa lavoro migliore."},
 		},
 		Choose: "Parlamenti",
-		BrandBodies: map[string]string{
-			"zh": "Gemeinderat Stadt Zürich (parlamento cittadino) e Kantonsrat Zürich (parlamento cantonale)",
-			"ch": "Parlamento federale: Consiglio nazionale e Consiglio degli Stati",
+		BrandPlace: map[string]string{
+			"zh": "Città e Cantone di Zurigo",
+			"ch": "Parlamento federale",
 		},
+		BrandBodies: map[string]string{
+			"zh": "Gemeinderat (parlamento cittadino) e Kantonsrat (parlamento cantonale)",
+			"ch": "Consiglio nazionale e Consiglio degli Stati",
+		},
+		Next:        "Quale parlamento dovrebbe essere il prossimo?",
+		NextText:    "Per esempio il Ticino? Scriveteci.",
+		NextSubject: "Prossimo parlamento per parlinfo",
 		BrandLead: map[string]string{
 			"zh": "Le votazioni del Gemeinderat della città di Zurigo e del Kantonsrat zurighese – pubblicate sui social media, menzionando le e i politici che firmano l’atto parlamentare.",
 			"ch": "Le votazioni del Parlamento federale (Consiglio nazionale e Consiglio degli Stati) – pubblicate sui social media, menzionando le e i politici che firmano l’atto parlamentare.",
@@ -256,10 +281,17 @@ var Texts = map[string]Text{
 			{"Accountability", "What parliament spends its time on: which proposals are submitted and what becomes of them. Because more proposals do not mean better work."},
 		},
 		Choose: "Parliaments",
-		BrandBodies: map[string]string{
-			"zh": "Gemeinderat Stadt Zürich (city parliament) and Kantonsrat Zürich (cantonal parliament)",
-			"ch": "Swiss Federal Parliament: National Council and Council of States",
+		BrandPlace: map[string]string{
+			"zh": "City and canton of Zurich",
+			"ch": "Swiss Federal Parliament",
 		},
+		BrandBodies: map[string]string{
+			"zh": "Gemeinderat (city parliament) and Kantonsrat (cantonal parliament)",
+			"ch": "National Council and Council of States",
+		},
+		Next:        "Which parliament should come next?",
+		NextText:    "The city of Bern or Geneva, for example? Write to us.",
+		NextSubject: "Next parliament for parlinfo",
 		BrandLead: map[string]string{
 			"zh": "Votes in the parliaments of the city of Zurich (Gemeinderat) and the canton of Zurich (Kantonsrat) – as social media posts in German, tagging the politicians behind each proposal.",
 			"ch": "Votes in the Swiss Federal Parliament (National Council and Council of States) – as social media posts, tagging the politicians behind each proposal.",
