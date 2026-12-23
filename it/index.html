@@ -61,9 +61,29 @@
 </ul>
 </section>
 <section class="support">
-<h2>Sostieni il progetto</h2>
-<p>parlinfo è indipendente. Aiutateci a farlo crescere – perché le persone vedano come i loro parlamenti lavorano in loro nome.</p>
-<a class="button" href="https://buy.stripe.com/8x26oI1w08CYdrT74v9fW02?locale=it">Sostenere</a>
+<h2>Perché tutti vedano cosa decidono i parlamenti</h2>
+<p>parlinfo è un progetto indipendente. Il vostro contributo aiuta a mantenerlo e a svilupparlo.</p>
+<a class="button" href="https://buy.stripe.com/8x26oI1w08CYdrT74v9fW02?locale=it">Contribuire</a>
+<small>TWINT o carta · una tantum · importo libero</small>
+<div class="also">
+<a class="mail" data-u="chparlinfo" data-d="proton.me">Idee o commenti</a>
+<button type="button" id="share" data-url="https://parlinfo.ch/it/" data-done="Link copiato" aria-live="polite" hidden>Condividere</button>
+</div>
+<script>
+
+(function () {
+  var b = document.getElementById("share");
+  if (!navigator.share && !navigator.clipboard) { return; }
+  b.hidden = false;
+  b.addEventListener("click", function () {
+    if (navigator.share) {
+      navigator.share({ title: document.title, url: b.dataset.url }).catch(function () {});
+      return;
+    }
+    navigator.clipboard.writeText(b.dataset.url).then(function () { b.textContent = b.dataset.done; }, function () {});
+  });
+})();
+</script>
 </section>
 </main>
 <footer>

@@ -68,9 +68,29 @@
 </ul>
 </section>
 <section class="support">
-<h2>Projekt unterstützen</h2>
-<p>parlinfo ist unabhängig. Helfen Sie mit, dass es wächst – damit die Menschen sehen, wie ihre Parlamente in ihrem Namen arbeiten.</p>
-<a class="button" href="https://buy.stripe.com/8x2dRacaE3iEbjLewX9fW00?locale=de">Unterstützen</a>
+<h2>Damit alle sehen, was Parlamente entscheiden</h2>
+<p>parlinfo ist ein unabhängiges Projekt. Ihr Beitrag hilft, es zu betreiben und weiterzuentwickeln.</p>
+<a class="button" href="https://buy.stripe.com/8x2dRacaE3iEbjLewX9fW00?locale=de">Beitrag leisten</a>
+<small>TWINT oder Karte · einmalig · Betrag frei wählbar</small>
+<div class="also">
+<a class="mail" data-u="chparlinfo" data-d="proton.me">Idee oder Feedback</a>
+<button type="button" id="share" data-url="https://parlinfo.ch/de/zh/" data-done="Link kopiert" aria-live="polite" hidden>Weiterempfehlen</button>
+</div>
+<script>
+
+(function () {
+  var b = document.getElementById("share");
+  if (!navigator.share && !navigator.clipboard) { return; }
+  b.hidden = false;
+  b.addEventListener("click", function () {
+    if (navigator.share) {
+      navigator.share({ title: document.title, url: b.dataset.url }).catch(function () {});
+      return;
+    }
+    navigator.clipboard.writeText(b.dataset.url).then(function () { b.textContent = b.dataset.done; }, function () {});
+  });
+})();
+</script>
 </section>
 </main>
 <footer>
