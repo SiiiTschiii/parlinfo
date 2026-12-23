@@ -163,14 +163,35 @@ li + li { margin-top: .625rem; }
   background: var(--petrol-raised);
   text-align: center;
 }
-.support h2 { color: var(--text); font-size: 1.0625rem; letter-spacing: 0; text-transform: none; font-weight: 800; margin-bottom: .375rem; }
+.support h2 { color: var(--text); font-size: 1.0625rem; letter-spacing: 0; text-transform: none; font-weight: 800; margin-bottom: .375rem; text-wrap: balance; }
 .support p { margin: 0 0 1rem; color: var(--text-2); font-size: .9375rem; text-wrap: pretty; }
+.support small { display: block; margin-top: .75rem; color: var(--text-2); font-size: .8125rem; text-wrap: balance; }
+/* Ways to help without paying, quieter than the button. */
+.also { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--petrol-line); }
+.also a, .also button {
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  border: 1px solid var(--petrol-line);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: .875rem;
+  line-height: 1.625rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color .15s;
+}
+.also a:hover, .also button:hover { border-color: var(--ja); }
+.also button:focus-visible { outline: 3px solid var(--ja); outline-offset: 3px; }
+.also [hidden] { display: none; }
 .button {
   display: inline-block;
-  padding: .75rem 1.25rem;
+  padding: .875rem 1.75rem;
   border-radius: 999px;
   background: var(--ja);
   color: var(--petrol);
+  font-size: 1.0625rem;
   font-weight: 800;
   text-decoration: none;
   transition: filter .15s;
@@ -193,5 +214,5 @@ footer .mail { color: var(--text); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card, .chips a, .button, .home { transition: none; }
+  .card, .chips a, .also a, .also button, .button, .home { transition: none; }
 }

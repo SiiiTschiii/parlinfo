@@ -19,6 +19,8 @@ const repoURL = "https://github.com/SiiiTschiii/parlinfo"
 // Stripe payment link each, because a link's title and description exist in one
 // language only. The locale parameter sets the language of the form around them,
 // which would otherwise follow the browser. README.md has the English link too.
+// The links take an amount of the supporter's choice, once, and offer TWINT:
+// SupportHint says so, and has to change with them.
 var supportURLs = map[string]string{
 	"de": "https://buy.stripe.com/8x2dRacaE3iEbjLewX9fW00?locale=de",
 	"fr": "https://buy.stripe.com/7sY5kE0rWdXi1Jb88z9fW01?locale=fr",
@@ -126,6 +128,10 @@ type Text struct {
 	Support     string            // heading of the support box
 	SupportText string
 	SupportCTA  string // the button
+	SupportHint string // under the button: how one can pay, and that the amount is open
+	Feedback    string // link below that: opens the visitor's mail app
+	Share       string // next to it: the device's share sheet, or copies the link
+	ShareDone   string // replaces Share once the link is copied
 	Contact     string // footer link that opens the visitor's mail app
 	Overview    string // link back to the landing page
 	Source      string // footer, before the repository link
@@ -157,9 +163,13 @@ var Texts = map[string]Text{
 			"ch": "Die Beiträge erscheinen auf Deutsch, Französisch und Italienisch, je auf eigenen Accounts.",
 		},
 		Accounts:    "Accounts",
-		Support:     "Projekt unterstützen",
-		SupportText: "parlinfo ist unabhängig. Helfen Sie mit, dass es wächst – damit die Menschen sehen, wie ihre Parlamente in ihrem Namen arbeiten.",
-		SupportCTA:  "Unterstützen",
+		Support:     "Damit alle sehen, was Parlamente entscheiden",
+		SupportText: "parlinfo ist ein unabhängiges Projekt. Ihr Beitrag hilft, es zu betreiben und weiterzuentwickeln.",
+		SupportCTA:  "Beitrag leisten",
+		SupportHint: "TWINT oder Karte · einmalig · Betrag frei wählbar",
+		Feedback:    "Idee oder Feedback",
+		Share:       "Weiterempfehlen",
+		ShareDone:   "Link kopiert",
 		Contact:     "Kontakt",
 		Overview:    "Übersicht",
 		Source:      "Open Source auf",
@@ -188,9 +198,13 @@ var Texts = map[string]Text{
 			"ch": "Les publications paraissent en allemand, en français et en italien, chaque langue sur ses propres comptes.",
 		},
 		Accounts:    "Comptes",
-		Support:     "Soutenir le projet",
-		SupportText: "parlinfo est indépendant. Aidez-nous à le faire grandir – pour que les gens voient comment leurs parlements travaillent en leur nom.",
-		SupportCTA:  "Soutenir",
+		Support:     "Pour que chacun voie ce que décident les parlements",
+		SupportText: "parlinfo est un projet indépendant. Votre contribution aide à le faire vivre et à le développer.",
+		SupportCTA:  "Contribuer", //nolint:misspell // French
+		SupportHint: "TWINT ou carte · paiement\u00a0unique · montant libre",
+		Feedback:    "Idée ou remarque",
+		Share:       "Partager",
+		ShareDone:   "Lien copié",
 		Contact:     "Contact",
 		Overview:    "Aperçu",
 		Source:      "Open source sur",
@@ -219,9 +233,13 @@ var Texts = map[string]Text{
 			"ch": "I post sono pubblicati in tedesco, francese e italiano, ogni lingua sui propri account.",
 		},
 		Accounts:    "Account",
-		Support:     "Sostieni il progetto",
-		SupportText: "parlinfo è indipendente. Aiutateci a farlo crescere – perché le persone vedano come i loro parlamenti lavorano in loro nome.",
-		SupportCTA:  "Sostenere",
+		Support:     "Perché tutti vedano cosa decidono i parlamenti",
+		SupportText: "parlinfo è un progetto indipendente. Il vostro contributo aiuta a mantenerlo e a svilupparlo.", //nolint:misspell // Italian: "contributo"
+		SupportCTA:  "Contribuire",
+		SupportHint: "TWINT o carta · una\u00a0tantum · importo libero",
+		Feedback:    "Idee o commenti",
+		Share:       "Condividere",
+		ShareDone:   "Link copiato",
 		Contact:     "Contatto",
 		Overview:    "Panoramica",
 		Source:      "Open source su",
@@ -250,9 +268,13 @@ var Texts = map[string]Text{
 			"ch": "The posts appear in German, French and Italian, each language on its own accounts. There are none in English.",
 		},
 		Accounts:    "Accounts",
-		Support:     "Support the project",
-		SupportText: "parlinfo is independent. Help it grow – so that people can see how their parliaments work in their name.",
-		SupportCTA:  "Support",
+		Support:     "So that everyone can see what parliaments decide",
+		SupportText: "parlinfo is an independent project. Your contribution helps to run it and develop it further.",
+		SupportCTA:  "Contribute",
+		SupportHint: "TWINT or card · one-time · choose your amount",
+		Feedback:    "Idea or feedback",
+		Share:       "Share",
+		ShareDone:   "Link copied",
 		Contact:     "Contact",
 		Overview:    "Overview",
 		Source:      "Open source on",
