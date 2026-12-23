@@ -69,8 +69,10 @@ func (b *Brand) Langs() []string {
 
 // Brands lists every account the bot posts to. The URLs are those of the
 // "Supported Platforms" table in README.md, which site_test.go holds this
-// list against, plus the two LinkedIn Pages. A brand page shows one row per
-// platform, in the order a platform first appears here.
+// list against. The LinkedIn Pages are left out on purpose: they are posted to
+// by hand, so a follower there does not get what the bot's accounts carry. A
+// brand page shows one row per platform, in the order a platform first appears
+// here.
 var Brands = []Brand{
 	{
 		Key:  "zh",
@@ -81,7 +83,6 @@ var Brands = []Brand{
 			{"Facebook", "de", "ZueriRatsinfo", "https://www.facebook.com/people/ZueriRatsinfo/1063164230212573/"},
 			{"X", "de", "@zuerichratsinfo", "https://x.com/zuerichratsinfo"},
 			{"Bluesky", "de", "@zuerichratsinfo.bsky.social", "https://bsky.app/profile/zuerichratsinfo.bsky.social"},
-			{"LinkedIn", "de", "Züri Ratsinfo", "https://www.linkedin.com/company/zueriratsinfo"},
 		},
 	},
 	{
@@ -99,7 +100,6 @@ var Brands = []Brand{
 			{"Bluesky", "de", "@chparlinfo.bsky.social", "https://bsky.app/profile/chparlinfo.bsky.social"},
 			{"Bluesky", "fr", "@chparlinfo-fr.bsky.social", "https://bsky.app/profile/chparlinfo-fr.bsky.social"},
 			{"Bluesky", "it", "@chparlinfo-it.bsky.social", "https://bsky.app/profile/chparlinfo-it.bsky.social"},
-			{"LinkedIn", "", "CH Parl Info", "https://www.linkedin.com/company/chparlinfo"},
 		},
 	},
 }
