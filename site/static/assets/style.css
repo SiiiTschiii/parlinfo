@@ -124,6 +124,9 @@ li + li { margin-top: .625rem; }
 .card span { flex: 1; min-width: 0; }
 .card strong { display: block; font-size: 1.0625rem; font-weight: 800; }
 .card small { display: block; color: var(--text-2); font-size: .9375rem; overflow-wrap: anywhere; }
+.card .name { margin-top: .125rem; color: var(--text); font-size: .8125rem; font-weight: 700; }
+/* Not a parliament yet: the question which one should follow. */
+.card.next { border-style: dashed; background: none; hyphens: manual; }
 .card::after { content: "→"; color: var(--text-2); font-size: 1.25rem; }
 .card:hover::after { color: var(--ja); }
 

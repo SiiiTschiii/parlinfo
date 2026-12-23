@@ -46,6 +46,7 @@ type AltLink struct {
 // BrandCard is a brand as the landing page shows it.
 type BrandCard struct {
 	Brand
+	Place  string
 	Bodies string
 	Href   string
 }
@@ -131,7 +132,7 @@ func Build(dir string) error {
 		home := newPage(lang, "")
 		home.Title = t.Title
 		for _, b := range Brands {
-			home.Cards = append(home.Cards, BrandCard{Brand: b, Bodies: t.BrandBodies[b.Key], Href: b.Key + "/"})
+			home.Cards = append(home.Cards, BrandCard{Brand: b, Place: t.BrandPlace[b.Key], Bodies: t.BrandBodies[b.Key], Href: b.Key + "/"})
 		}
 		if err := render(dir, lang+"/index.html", "home.html", home); err != nil {
 			return err

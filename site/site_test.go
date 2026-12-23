@@ -78,6 +78,9 @@ func TestTextsComplete(t *testing.T) {
 			}
 		}
 		for _, b := range Brands {
+			if text.BrandPlace[b.Key] == "" {
+				t.Errorf("%s: no BrandPlace for %q", lang, b.Key)
+			}
 			if text.BrandBodies[b.Key] == "" {
 				t.Errorf("%s: no BrandBodies for %q", lang, b.Key)
 			}

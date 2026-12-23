@@ -14,9 +14,12 @@
 {{- range .Cards}}
 <li><a class="card" href="{{.Href}}">
 <img src="{{$.Root}}assets/{{.Mark}}" alt="" width="64" height="64">
-<span><strong>{{.Name}}</strong><small>{{.Bodies}}</small></span>
+<span><strong>{{.Place}}</strong><small>{{.Bodies}}</small><small class="name">{{.Name}}</small></span>
 </a></li>
 {{- end}}
+<li><a class="card mail next" data-u="{{.MailUser}}" data-d="{{.MailDomain}}" data-subject="{{.T.NextSubject}}">
+<span><strong>{{.T.Next}}</strong><small>{{.T.NextText}}</small></span>
+</a></li>
 </ul>
 </section>
 {{template "support" .}}{{end}}
