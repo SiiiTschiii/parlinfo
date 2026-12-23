@@ -11,13 +11,6 @@ import (
 	"testing"
 )
 
-// notInReadme are the links the README's platform table does not carry: the
-// LinkedIn Pages exist but the bot does not post there yet.
-var notInReadme = map[string]bool{
-	"https://www.linkedin.com/company/zueriratsinfo": true,
-	"https://www.linkedin.com/company/chparlinfo":    true,
-}
-
 // The site and the README list the same accounts. A new account added to one
 // and not the other, or a URL mistyped here, fails this.
 func TestBrandsMatchReadmePlatformTable(t *testing.T) {
@@ -46,7 +39,7 @@ func TestBrandsMatchReadmePlatformTable(t *testing.T) {
 	for _, b := range Brands {
 		for _, a := range b.Accounts {
 			onSite[a.URL] = true
-			if !inReadme[a.URL] && !notInReadme[a.URL] {
+			if !inReadme[a.URL] {
 				t.Errorf("%s %s: %s is not in the README's platform table", b.Name, a.Platform, a.URL)
 			}
 		}
@@ -337,14 +330,14 @@ func brand(t *testing.T, key string) *Brand {
 }
 
 // A multilingual brand gets one row per platform with a chip per language,
-// the handle shown being the reader's; a platform without one is a plain link.
+// the handle shown being the reader's; an account without one is a plain link.
 func TestPlatformViewsMultilingual(t *testing.T) {
 	rows := platformViews(brand(t, "ch"), "fr")
 	var platforms []string
 	for _, r := range rows {
 		platforms = append(platforms, r.Platform)
 	}
-	if want := []string{"Instagram", "Facebook", "X", "Bluesky", "LinkedIn"}; !reflect.DeepEqual(platforms, want) {
+	if want := []string{"Instagram", "Facebook", "X", "Bluesky"}; !reflect.DeepEqual(platforms, want) {
 		t.Fatalf("platforms = %q, want %q", platforms, want)
 	}
 
@@ -383,8 +376,15 @@ func TestPlatformViewsMultilingual(t *testing.T) {
 	if x := rows[2]; len(x.Chips) != 1 || x.Chips[0].Lang != "de" || x.Handle != "@chparlinfo" || x.URL != x.Chips[0].URL {
 		t.Errorf("X row = %+v, want one German chip", x)
 	}
-	if li := rows[4]; li.URL == "" || len(li.Chips) != 0 {
-		t.Errorf("LinkedIn row = %+v, want a plain link", li)
+
+	// An account tied to no language is a plain link among the chip rows.
+	mixed := &Brand{Accounts: []Account{
+		{"Instagram", "de", "@de", "https://example.org/de"},
+		{"Instagram", "fr", "@fr", "https://example.org/fr"},
+		{"Mastodon", "", "@all", "https://example.org/all"},
+	}}
+	if rows := platformViews(mixed, "fr"); len(rows) != 2 || rows[1].URL != "https://example.org/all" || len(rows[1].Chips) != 0 {
+		t.Errorf("rows = %+v, want the account without a language as a plain link", rows)
 	}
 }
 
