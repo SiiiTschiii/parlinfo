@@ -52,11 +52,14 @@
 <ul class="cards">
 <li><a class="card" href="zh/">
 <img src="../assets/parlinfo-zh-mark.svg" alt="" width="64" height="64">
-<span><strong>Züri Ratsinfo</strong><small>Gemeinderat Stadt Zürich (parlamento cittadino) e Kantonsrat Zürich (parlamento cantonale)</small></span>
+<span><strong>Città e Cantone di Zurigo</strong><small>Gemeinderat (parlamento cittadino) e Kantonsrat (parlamento cantonale)</small><small class="name">Züri Ratsinfo</small></span>
 </a></li>
 <li><a class="card" href="ch/">
 <img src="../assets/parlinfo-ch-mark.svg" alt="" width="64" height="64">
-<span><strong>CH Parl Info</strong><small>Parlamento federale: Consiglio nazionale e Consiglio degli Stati</small></span>
+<span><strong>Parlamento federale</strong><small>Consiglio nazionale e Consiglio degli Stati</small><small class="name">CH Parl Info</small></span>
+</a></li>
+<li><a class="card mail next" data-u="chparlinfo" data-d="proton.me" data-subject="Prossimo parlamento per parlinfo">
+<span><strong>Quale parlamento dovrebbe essere il prossimo?</strong><small>Per esempio il Ticino? Scriveteci.</small></span>
 </a></li>
 </ul>
 </section>
@@ -92,7 +95,7 @@
 
 document.querySelectorAll("a.mail").forEach(function (a) {
   var address = a.dataset.u + "\u0040" + a.dataset.d;
-  a.href = "mailto:" + address;
+  a.href = "mailto:" + address + (a.dataset.subject ? "?subject=" + encodeURIComponent(a.dataset.subject) : "");
   if ("show" in a.dataset) { a.textContent = address; }
 });
 </script>

@@ -99,7 +99,7 @@
 
 document.querySelectorAll("a.mail").forEach(function (a) {
   var address = a.dataset.u + "\u0040" + a.dataset.d;
-  a.href = "mailto:" + address;
+  a.href = "mailto:" + address + (a.dataset.subject ? "?subject=" + encodeURIComponent(a.dataset.subject) : "");
   if ("show" in a.dataset) { a.textContent = address; }
 });
 </script>

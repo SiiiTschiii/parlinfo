@@ -52,11 +52,14 @@
 <ul class="cards">
 <li><a class="card" href="zh/">
 <img src="../assets/parlinfo-zh-mark.svg" alt="" width="64" height="64">
-<span><strong>Züri Ratsinfo</strong><small>Gemeinderat Stadt Zürich (city parliament) and Kantonsrat Zürich (cantonal parliament)</small></span>
+<span><strong>City and canton of Zurich</strong><small>Gemeinderat (city parliament) and Kantonsrat (cantonal parliament)</small><small class="name">Züri Ratsinfo</small></span>
 </a></li>
 <li><a class="card" href="ch/">
 <img src="../assets/parlinfo-ch-mark.svg" alt="" width="64" height="64">
-<span><strong>CH Parl Info</strong><small>Swiss Federal Parliament: National Council and Council of States</small></span>
+<span><strong>Swiss Federal Parliament</strong><small>National Council and Council of States</small><small class="name">CH Parl Info</small></span>
+</a></li>
+<li><a class="card mail next" data-u="chparlinfo" data-d="proton.me" data-subject="Next parliament for parlinfo">
+<span><strong>Which parliament should come next?</strong><small>The city of Bern or Geneva, for example? Write to us.</small></span>
 </a></li>
 </ul>
 </section>
@@ -92,7 +95,7 @@
 
 document.querySelectorAll("a.mail").forEach(function (a) {
   var address = a.dataset.u + "\u0040" + a.dataset.d;
-  a.href = "mailto:" + address;
+  a.href = "mailto:" + address + (a.dataset.subject ? "?subject=" + encodeURIComponent(a.dataset.subject) : "");
   if ("show" in a.dataset) { a.textContent = address; }
 });
 </script>
