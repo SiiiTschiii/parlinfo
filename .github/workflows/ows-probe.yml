@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2, 3, 4, 5]
+        runner: [1]
     steps:
       - name: Call both services
         run: |
@@ -29,3 +29,10 @@ jobs:
           probe ows-api 'https://ws.parl.ch/api/v1/votes-cs?size=1&lang=de'
           probe ows-docs 'https://ws.parl.ch/doc/changelog.html'
           probe odata 'https://ws.parlament.ch/odata.svc/Session?$top=1&$format=json'
+      - name: Show the block page
+        run: |
+          curl -sS -m 20 https://ws.parl.ch/doc/changelog.html | python3 -c "
+          import re, sys, html
+          t = re.sub(r'(?s)<(style|script).*?</\1>', '', sys.stdin.read())
+          t = html.unescape(re.sub(r'<[^>]+>', ' ', t))
+          print('PAGE', ' '.join(t.split())[:3000])"
