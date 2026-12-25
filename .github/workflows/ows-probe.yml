@@ -1,0 +1,31 @@
+name: OWS reachability probe
+
+# Temporary, for #240: can a GitHub-hosted runner reach the new Open Data
+# Webservice, and the old one? Several runners, because a block may be by
+# address. Without a key, a JSON 401 from OWS means the API was reached.
+
+on:
+  push:
+    branches: [claude/ows-runner-probe]
+
+permissions: {}
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [1, 2, 3, 4, 5]
+    steps:
+      - name: Call both services
+        run: |
+          probe() {
+            code=$(curl -sS -m 20 -o body -w '%{http_code} %{content_type} %{time_total}s' "$2") || true
+            echo "RESULT $1 | $code | $(head -c 160 body | tr '\n\r' '  ')"
+            rm -f body
+          }
+          probe ows-api 'https://ws.parl.ch/api/v1/votes-cs?size=1&lang=de'
+          probe ows-docs 'https://ws.parl.ch/doc/changelog.html'
+          probe odata 'https://ws.parlament.ch/odata.svc/Session?$top=1&$format=json'
