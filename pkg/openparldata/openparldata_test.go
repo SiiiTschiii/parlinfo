@@ -1345,6 +1345,9 @@ func TestGroupByAffairDropsUpstreamVerdictWithoutDetails(t *testing.T) {
 			if v.Decision != "" {
 				t.Errorf("vote %s: Decision = %q, want none without a detail entry", v.SourceID, v.Decision)
 			}
+			if want := v.Type == "Normal"; v.QuestionUnpublished != want {
+				t.Errorf("vote %s (%s): QuestionUnpublished = %v, want %v", v.SourceID, v.Type, v.QuestionUnpublished, want)
+			}
 		}
 	}
 }

@@ -217,6 +217,11 @@ func (c *Client) applyDetails(vs []votes.Vote) {
 			// as Normal — so neither gate can be trusted to run, and the
 			// verdict is withheld rather than guessed.
 			vs[i].Decision = ""
+			// Still posted on the API's own type, so it needs the notice as
+			// much as a vote the archive leaves unnamed. During an outage the
+			// archive may hold a name we could not read; bare counts would
+			// mislead more than that.
+			vs[i].QuestionUnpublished = ballotStatesItsOutcome(vs[i].Type)
 			continue
 		}
 		// Assigned even when empty. A vote the detail source knows but cannot
