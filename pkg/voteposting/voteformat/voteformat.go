@@ -586,12 +586,21 @@ func Verdict(v votes.Vote) string {
 	return v.Decision
 }
 
+// QuestionNotPublished is what a post says about a vote whose question the
+// source does not publish (votes.Vote.QuestionUnpublished). German only, since
+// only the Kantonsrat's votes come without one.
+const QuestionNotPublished = "Abstimmungsfrage nicht publiziert"
+
 // QuestionLine is the line a post prints below the title saying what a Ja
-// supported, or "" when there is none. Only a lone vote has one: a group's
-// votes are each labelled by their own heading.
+// supported, or that this was not published, or "" when there is nothing to
+// say. Only a lone vote has one: a group's votes are each labelled by their
+// own heading, which carries the notice too (see SubVoteLabel).
 func QuestionLine(group []votes.Vote) string {
 	if len(group) != 1 {
 		return ""
+	}
+	if group[0].QuestionUnpublished {
+		return QuestionNotPublished
 	}
 	return strings.TrimSpace(group[0].Question)
 }
@@ -1259,7 +1268,8 @@ func LinkLine(group []votes.Vote) string {
 //
 // The vote type is appended after all of that, when it is one worth naming (see
 // typeLabels). Unlike the clock it is not there to tell two votes apart, but to
-// stop a quorum vote's lopsided tally reading as near-unanimous agreement.
+// stop a quorum vote's lopsided tally reading as near-unanimous agreement. The
+// notice that a vote's question was not published is appended the same way.
 func SubVoteLabel(v votes.Vote, index, groupSize int) string {
 	return subVoteLabel(v, index, groupSize, true)
 }
@@ -1282,7 +1292,11 @@ func subVoteLabel(v votes.Vote, index, groupSize int, withClock bool) string {
 			base += clockSuffix(v.Date)
 		}
 	}
-	return joinTypeLabel(base, v.Type)
+	label := joinTypeLabel(base, v.Type)
+	if v.QuestionUnpublished {
+		label += " · " + QuestionNotPublished
+	}
+	return label
 }
 
 // clockSuffix is the " (14:32)" a text label appends for the time a vote was

@@ -201,6 +201,11 @@ func (c *Client) applyDetails(vs []votes.Vote) {
 		}
 	}
 
+	// A vote the archive does not name says so (QuestionUnpublished). On a
+	// motion or an initiative the chamber often votes on the committee's proposal
+	// to reject it: the 170 to 1 on 14/2023 did, and bare counts under the title
+	// read as support for it. A quorum or an Ausgabenbremse gets no notice. It is
+	// labelled with its type and counts support for the business itself.
 	for i := range vs {
 		d, ok := details[vs[i].SourceID]
 		if !ok {
@@ -226,15 +231,22 @@ func (c *Client) applyDetails(vs []votes.Vote) {
 		if d.Subject != "" {
 			vs[i].Subtitle = d.Subject
 		}
-		// Two independent gates, and a verdict needs both: the business has to
-		// be one an "angenommen" is honest for, and the ballot has to be one
-		// whose reported outcome means what it says. A threshold vote fails the
-		// second even on a Vorlage, which passes the first. They apply to the
-		// decision whatever its source: OpenParlData fills it for binary
-		// Kanton Zürich votes, and an Ausgabenbremse arrives as one of those.
-		if !affairStatesItsOutcome(vs[i].Affair.Type) || !ballotStatesItsOutcome(vs[i].Type) {
+		// Three independent gates, and a verdict needs them all: the business has
+		// to be one an "angenommen" is honest for, the ballot has to be one
+		// whose reported outcome means what it says, and the archive has to name
+		// the motion. The decision says that the motion carried, never which one
+		// it was: a Vorlage also collects a Ja majority for not entering into it
+		// (98 to 75 on 6010) or for rejecting it (171 to 5 on 5996), and
+		// "✅ Angenommen" above its title would then report the opposite. A
+		// threshold vote fails the second even on a Vorlage, which passes the
+		// first. They apply to the decision whatever its source: OpenParlData
+		// fills it for binary Kanton Zürich votes, and an Ausgabenbremse arrives
+		// as one of those.
+		named := d.Subject != ""
+		if !named || !affairStatesItsOutcome(vs[i].Affair.Type) || !ballotStatesItsOutcome(vs[i].Type) {
 			vs[i].Decision = ""
 		}
+		vs[i].QuestionUnpublished = !named && ballotStatesItsOutcome(vs[i].Type)
 	}
 }
 
@@ -464,11 +476,12 @@ func (c *Client) fetchMemberVotes(votingID int64) ([]votes.MemberVote, error) {
 	return out, nil
 }
 
-// verdictBearingAffairTypes are the kinds of business for which a carried vote
-// really does mean "angenommen".
+// verdictBearingAffairTypes are the kinds of business on which a motion that
+// carried may be called "angenommen", once the archive names that motion (see
+// applyDetails).
 //
-// It is an allowlist because a Ja does not mean the same thing everywhere. A
-// Vorlage that carries is adopted. An Einzelinitiative that carries is only
+// It is an allowlist because the word itself is wrong elsewhere, even where Ja
+// supported the business. An Einzelinitiative that carries is only
 // *vorläufig unterstützt* and goes on to the Regierungsrat — the Kantonsrat's
 // own record for the 17.08.2026 Sprungbeschwerde reads "Vorläufig unterstützt
 // (79 Stimmen)" and lists the business as still pending, while a post calling

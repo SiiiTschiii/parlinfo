@@ -2381,6 +2381,7 @@ Daten: Open Data Zürich
 🗳️  Kantonsrat ZH | Abstimmung vom 06.07.2026 (10:21)
 
 Einzelinitiative betreffend Ausbau des Angebots an Tagesschulen und familienergänzender Betreuung im Kanton Zürich
+Abstimmungsfrage nicht publiziert
 
 👇 Details im Thread
 
@@ -2408,6 +2409,7 @@ AL 0/5/0/0
 🗳️  Kantonsrat ZH | Abstimmung vom 06.07.2026 (10:21)
 
 Einzelinitiative betreffend Ausbau des Angebots an Tagesschulen und familienergänzender Betreuung im Kanton Zürich
+Abstimmungsfrage nicht publiziert
 
 👇 Details im Thread
 
@@ -2434,6 +2436,7 @@ AL 0/5/0/0
 🗳️ Kantonsrat ZH | Abstimmung vom 06.07.2026 (10:21)
 
 Einzelinitiative betreffend Ausbau des Angebots an Tagesschulen und familienergänzender Betreuung im Kanton Zürich
+Abstimmungsfrage nicht publiziert
 
 👇 Details im Thread
 
@@ -2467,6 +2470,7 @@ AL 0/5/0/0
 🗳️ Kantonsrat ZH | Abstimmung vom 06.07.2026 (10:21)
 
 Einzelinitiative betreffend Ausbau des Angebots an Tagesschulen und familienergänzender Betreuung im Kanton Zürich
+Abstimmungsfrage nicht publiziert
 
 📊 83 Ja | 87 Nein | 0 Enthaltung | 10 Abwesend
 
@@ -2491,6 +2495,7 @@ Daten: OpenParlData.ch
 🗳️ Kantonsrat ZH | Abstimmung vom 06.07.2026 (10:21)
 
 Einzelinitiative betreffend Ausbau des Angebots an Tagesschulen und familienergänzender Betreuung im Kanton Zürich
+Abstimmungsfrage nicht publiziert
 
 📊 83 Ja | 87 Nein | 0 Enthaltung | 10 Abwesend
 
@@ -2526,7 +2531,7 @@ Staatsbeitrag Bau Verlängerung Glattalbahn, Flughafen bis Kloten Industrie, Obj
 Daten: OpenParlData.ch
 
 [post 2]
-Abstimmung 1 (11:29)
+Abstimmung 1 (11:29) · Abstimmungsfrage nicht publiziert
 📊 130 Ja | 44 Nein | 0 Enthaltung | 6 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
@@ -2554,7 +2559,7 @@ EVP 7/0
 AL 5/0
 
 [post 4]
-Abstimmung 3 (11:40)
+Abstimmung 3 (11:40) · Abstimmungsfrage nicht publiziert
 📊 129 Ja | 44 Nein | 0 Enthaltung | 7 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
@@ -2610,7 +2615,7 @@ Staatsbeitrag Bau Verlängerung Glattalbahn, Flughafen bis Kloten Industrie, Obj
 Daten: OpenParlData.ch
 
 [post 2]
-Abstimmung 1 (11:29)
+Abstimmung 1 (11:29) · Abstimmungsfrage nicht publiziert
 📊 130 Ja | 44 Nein | 0 Enthaltung | 6 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
@@ -2638,7 +2643,7 @@ EVP 7/0
 AL 5/0
 
 [post 4]
-Abstimmung 3 (11:40)
+Abstimmung 3 (11:40) · Abstimmungsfrage nicht publiziert
 📊 129 Ja | 44 Nein | 0 Enthaltung | 7 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
@@ -2699,7 +2704,7 @@ Daten: OpenParlData.ch
 [facet] {Index:{ByteStart:14 ByteEnd:118} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-06-15&startDate=2026-06-15 DID: Tag:}]}
 
 [post 3]
-Abstimmung 1 (11:29)
+Abstimmung 1 (11:29) · Abstimmungsfrage nicht publiziert
 📊 130 Ja | 44 Nein | 0 Enth. | 6 Abw.
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
@@ -2727,7 +2732,7 @@ EVP 7/0
 AL 5/0
 
 [post 5]
-Abstimmung 3 (11:40)
+Abstimmung 3 (11:40) · Abstimmungsfrage nicht publiziert
 📊 129 Ja | 44 Nein | 0 Enth. | 7 Abw.
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
@@ -2775,7 +2780,7 @@ AL 5/0
 
 Staatsbeitrag Bau Verlängerung Glattalbahn, Flughafen bis Kloten Industrie, Objektkredite Velohauptverbindung und Hochwasserschutzmassnahmen in Kloten
 
-Abstimmung 1 (11:29)
+Abstimmung 1 (11:29) · Abstimmungsfrage nicht publiziert
 📊 130 Ja | 44 Nein | 0 Enthaltung | 6 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
@@ -2801,7 +2806,7 @@ Die Mitte 12/0
 EVP 7/0
 AL 5/0
 
-Abstimmung 3 (11:40)
+Abstimmung 3 (11:40) · Abstimmungsfrage nicht publiziert
 📊 129 Ja | 44 Nein | 0 Enthaltung | 7 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
@@ -2857,7 +2862,7 @@ Staatsbeitrag Bau Verlängerung Glattalbahn, Flughafen bis Kloten Industrie, Obj
 📄 Sitzung: https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-06-15&startDate=2026-06-15
 Daten: OpenParlData.ch
 [caption of image 2]
-Abstimmung 1 (11:29)
+Abstimmung 1 (11:29) · Abstimmungsfrage nicht publiziert
 📊 130 Ja | 44 Nein | 0 Enthaltung | 6 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
@@ -2887,7 +2892,7 @@ AL 5/0
 
 🎬 Video: https://zh.recapp.ch/shareparl?agendaItemUid=c2c4b880-e83b-4ecc-aadb-5895d0f80f13&segmentUid=fc47bda1-dbb3-447f-bd3e-ce1d95ccea59
 [caption of image 4]
-Abstimmung 3 (11:40)
+Abstimmung 3 (11:40) · Abstimmungsfrage nicht publiziert
 📊 129 Ja | 44 Nein | 0 Enthaltung | 7 Abwesend
 
 🏛️ Fraktionen (Ja/Nein/Enth/Abw):
@@ -3293,6 +3298,7 @@ AL 5/0
 
 Postulat von Tobias Weidmann @Z7f3a94241 (SVP)
 Verbindliche Richtlinien – keine Smartphones an Volksschulen
+Abstimmungsfrage nicht publiziert
 
 👇 Details im Thread
 
@@ -3321,6 +3327,7 @@ AL 0/5/0/0
 
 Postulat von Tobias Weidmann @Z7f3a94241 (SVP)
 Verbindliche Richtlinien – keine Smartphones an Volksschulen
+Abstimmungsfrage nicht publiziert
 
 👇 Details im Thread
 
@@ -3348,6 +3355,7 @@ AL 0/5/0/0
 
 Postulat von Tobias Weidmann (SVP)
 Verbindliche Richtlinien – keine Smartphones an Volksschulen
+Abstimmungsfrage nicht publiziert
 
 👇 Details im Thread
 [mention] zri-testbot-7f3a.bsky.social @ 72-87
@@ -3383,6 +3391,7 @@ AL 0/5/0/0
 
 Postulat von Tobias Weidmann @zueri835 (SVP)
 Verbindliche Richtlinien – keine Smartphones an Volksschulen
+Abstimmungsfrage nicht publiziert
 
 📊 92 Ja | 82 Nein | 2 Enthaltung | 4 Abwesend
 
@@ -3408,6 +3417,7 @@ Daten: OpenParlData.ch
 
 Postulat von Tobias Weidmann (SVP)
 Verbindliche Richtlinien – keine Smartphones an Volksschulen
+Abstimmungsfrage nicht publiziert
 
 📊 92 Ja | 82 Nein | 2 Enthaltung | 4 Abwesend
 
@@ -3426,14 +3436,133 @@ AL 0/5/0/0
 📄 Sitzung: https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-08-31&startDate=2026-08-31
 Daten: OpenParlData.ch
 
+################ FIXTURE kantonsrat-motion-two-votes ################
+
+---- X (limit 280) ----
+[post 0]
+🗳️  Kantonsrat ZH | Abstimmung vom 31.08.2026
+
+Motion von Tobias Infortuna (SVP)
+Keine Unterdrückung von Frauen und Mädchen an Zürcher Schulen und Kindergärten
+
+👇 Details im Thread
+
+[post 1]
+🔗 Geschäft: https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=76b864649a28487aba45f01b88c51249
+🎬 Video: https://zh.recapp.ch/shareparl?agendaItemUid=8aa6071e-7d41-4916-8a92-53a38a8ad3f1
+📄 Sitzung: https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-08-31&startDate=2026-08-31
+Daten: OpenParlData.ch
+
+[post 2]
+Abstimmung 1 (15:28) · Abstimmungsfrage nicht publiziert
+📊 89 Ja | 74 Nein | 2 Enthaltung | 15 Abwesend
+
+[post 3]
+Abstimmung 2 (15:31) · Abstimmungsfrage nicht publiziert
+📊 87 Ja | 82 Nein | 6 Enthaltung | 5 Abwesend
+
+---- X (limit 2000) ----
+[post 0]
+🗳️  Kantonsrat ZH | Abstimmung vom 31.08.2026
+
+Motion von Tobias Infortuna (SVP)
+Keine Unterdrückung von Frauen und Mädchen an Zürcher Schulen und Kindergärten
+
+👇 Details im Thread
+
+[post 1]
+🔗 Geschäft: https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=76b864649a28487aba45f01b88c51249
+🎬 Video: https://zh.recapp.ch/shareparl?agendaItemUid=8aa6071e-7d41-4916-8a92-53a38a8ad3f1
+📄 Sitzung: https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-08-31&startDate=2026-08-31
+Daten: OpenParlData.ch
+
+[post 2]
+Abstimmung 1 (15:28) · Abstimmungsfrage nicht publiziert
+📊 89 Ja | 74 Nein | 2 Enthaltung | 15 Abwesend
+
+[post 3]
+Abstimmung 2 (15:31) · Abstimmungsfrage nicht publiziert
+📊 87 Ja | 82 Nein | 6 Enthaltung | 5 Abwesend
+
+---- Bluesky ----
+[post 0]
+🗳️ Kantonsrat ZH | Abstimmung vom 31.08.2026
+
+Motion von Tobias Infortuna (SVP)
+Keine Unterdrückung von Frauen und Mädchen an Zürcher Schulen und Kindergärten
+
+👇 Details im Thread
+
+[post 1]
+🔗 Geschäft: https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=76b864649a28487aba45f01b88c51249
+🎬 Video: https://zh.recapp.ch/shareparl?agendaItemUid=8aa6071e-7d41-4916-8a92-53a38a8ad3f1
+[facet] {Index:{ByteStart:16 ByteEnd:102} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=76b864649a28487aba45f01b88c51249 DID: Tag:}]}
+[facet] {Index:{ByteStart:115 ByteEnd:196} Features:[{Type:app.bsky.richtext.facet#link URI:https://zh.recapp.ch/shareparl?agendaItemUid=8aa6071e-7d41-4916-8a92-53a38a8ad3f1 DID: Tag:}]}
+
+[post 2]
+📄 Sitzung: https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-08-31&startDate=2026-08-31
+Daten: OpenParlData.ch
+[facet] {Index:{ByteStart:14 ByteEnd:118} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-08-31&startDate=2026-08-31 DID: Tag:}]}
+
+[post 3]
+Abstimmung 1 (15:28) · Abstimmungsfrage nicht publiziert
+📊 89 Ja | 74 Nein | 2 Enth. | 15 Abw.
+
+[post 4]
+Abstimmung 2 (15:31) · Abstimmungsfrage nicht publiziert
+📊 87 Ja | 82 Nein | 6 Enth. | 5 Abw.
+
+---- Instagram ----
+[images] 3
+[caption]
+🗳️ Kantonsrat ZH | Abstimmung vom 31.08.2026
+
+Motion von Tobias Infortuna (SVP)
+Keine Unterdrückung von Frauen und Mädchen an Zürcher Schulen und Kindergärten
+
+Abstimmung 1 (15:28) · Abstimmungsfrage nicht publiziert
+📊 89 Ja | 74 Nein | 2 Enthaltung | 15 Abwesend
+
+Abstimmung 2 (15:31) · Abstimmungsfrage nicht publiziert
+📊 87 Ja | 82 Nein | 6 Enthaltung | 5 Abwesend
+
+🔗 Geschäft: https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=76b864649a28487aba45f01b88c51249
+🎬 Video: https://zh.recapp.ch/shareparl?agendaItemUid=8aa6071e-7d41-4916-8a92-53a38a8ad3f1
+📄 Sitzung: https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-08-31&startDate=2026-08-31
+Daten: OpenParlData.ch
+
+---- Facebook ----
+[images] 3
+[message]
+🗳️ Kantonsrat ZH | Abstimmung vom 31.08.2026
+
+Motion von Tobias Infortuna (SVP)
+Keine Unterdrückung von Frauen und Mädchen an Zürcher Schulen und Kindergärten
+
+🔗 Geschäft: https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=76b864649a28487aba45f01b88c51249
+🎬 Video: https://zh.recapp.ch/shareparl?agendaItemUid=8aa6071e-7d41-4916-8a92-53a38a8ad3f1
+📄 Sitzung: https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-08-31&startDate=2026-08-31
+Daten: OpenParlData.ch
+[caption of image 2]
+Abstimmung 1 (15:28) · Abstimmungsfrage nicht publiziert
+📊 89 Ja | 74 Nein | 2 Enthaltung | 15 Abwesend
+
+🎬 Video: https://zh.recapp.ch/shareparl?agendaItemUid=8aa6071e-7d41-4916-8a92-53a38a8ad3f1&segmentUid=0b58b0ac-7d21-4f21-973d-3bf53509822d
+[caption of image 3]
+Abstimmung 2 (15:31) · Abstimmungsfrage nicht publiziert
+📊 87 Ja | 82 Nein | 6 Enthaltung | 5 Abwesend
+
+🎬 Video: https://zh.recapp.ch/shareparl?agendaItemUid=8aa6071e-7d41-4916-8a92-53a38a8ad3f1&segmentUid=698e3431-48e1-40d1-9220-ee40d20c3873
+
 ################ FIXTURE kantonsrat-co-signed-business ################
 
 ---- X (limit 280) ----
 [post 0]
 🗳️  Kantonsrat ZH | Abstimmung vom 08.06.2026 (09:15)
 
-Postulat von Hannah Pfalzgraf (SP), Yvonne Bürgin (Die Mitte), Andrea Gisler (GLP) und Silvia Rigoni (Grüne) u. a.
+Postulat von Hannah Pfalzgraf (SP), Yvonne Bürgin (Die Mitte) und Andrea Gisler (GLP) u. a.
 Gleichstellung von LGBTI-Menschen und Massnahmen gegen Hasskommunikation
+Abstimmungsfrage nicht publiziert
 
 👇 Details im Thread
 
@@ -3443,7 +3572,7 @@ Gleichstellung von LGBTI-Menschen und Massnahmen gegen Hasskommunikation
 📄 Sitzung: https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-06-08&startDate=2026-06-08
 Daten: OpenParlData.ch
 
-✍️ Weitere Unterzeichnende: Judith Anna Stofer (AL)
+✍️ Weitere Unterzeichnende: Silvia Rigoni (Grüne) und Judith Anna Stofer (AL)
 
 📊 99 Ja | 74 Nein | 0 Enthaltung | 7 Abwesend
 
@@ -3464,6 +3593,7 @@ AL 5/0/0/0
 
 Postulat von Hannah Pfalzgraf (SP), Yvonne Bürgin (Die Mitte), Andrea Gisler (GLP), Silvia Rigoni (Grüne) und Judith Anna Stofer (AL)
 Gleichstellung von LGBTI-Menschen und Massnahmen gegen Hasskommunikation
+Abstimmungsfrage nicht publiziert
 
 👇 Details im Thread
 
@@ -3489,8 +3619,9 @@ AL 5/0/0/0
 [post 0]
 🗳️ Kantonsrat ZH | Abstimmung vom 08.06.2026 (09:15)
 
-Postulat von Hannah Pfalzgraf (SP), Yvonne Bürgin (Die Mitte), Andrea Gisler (GLP), Silvia Rigoni (Grüne) und Judith Anna Stofer (AL)
+Postulat von Hannah Pfalzgraf (SP), Yvonne Bürgin (Die Mitte), Andrea Gisler (GLP) und Silvia Rigoni (Grüne) u. a.
 Gleichstellung von LGBTI-Menschen und Massnahmen gegen Hasskommunikation
+Abstimmungsfrage nicht publiziert
 
 👇 Details im Thread
 
@@ -3503,6 +3634,8 @@ Gleichstellung von LGBTI-Menschen und Massnahmen gegen Hasskommunikation
 [post 2]
 📄 Sitzung: https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-06-08&startDate=2026-06-08
 Daten: OpenParlData.ch
+
+✍️ Weitere Unterzeichnende: Judith Anna Stofer (AL)
 
 📊 99 Ja | 74 Nein | 0 Enth. | 7 Abw.
 [facet] {Index:{ByteStart:14 ByteEnd:118} Features:[{Type:app.bsky.richtext.facet#link URI:https://www.kantonsrat.zh.ch/ratsbetrieb/sitzungenundprotokolle/?endDate=2026-06-08&startDate=2026-06-08 DID: Tag:}]}
@@ -3525,6 +3658,7 @@ AL 5/0/0/0
 
 Postulat von Hannah Pfalzgraf (SP), Yvonne Bürgin (Die Mitte), Andrea Gisler (GLP), Silvia Rigoni (Grüne) und Judith Anna Stofer (AL)
 Gleichstellung von LGBTI-Menschen und Massnahmen gegen Hasskommunikation
+Abstimmungsfrage nicht publiziert
 
 📊 99 Ja | 74 Nein | 0 Enthaltung | 7 Abwesend
 
@@ -3550,6 +3684,7 @@ Daten: OpenParlData.ch
 
 Postulat von Hannah Pfalzgraf (SP), Yvonne Bürgin (Die Mitte), Andrea Gisler (GLP), Silvia Rigoni (Grüne) und Judith Anna Stofer (AL)
 Gleichstellung von LGBTI-Menschen und Massnahmen gegen Hasskommunikation
+Abstimmungsfrage nicht publiziert
 
 📊 99 Ja | 74 Nein | 0 Enthaltung | 7 Abwesend
 

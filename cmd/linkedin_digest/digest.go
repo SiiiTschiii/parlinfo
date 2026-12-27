@@ -713,7 +713,13 @@ func highlightEntry(n int, subject string, group []votes.Vote, i int) string {
 	} else if label := voteformat.TypeLabel(v.Type); label != "" {
 		lead = label + " · " + lead
 	}
-	if q := strings.TrimSpace(v.Question); q != "" {
+	q := strings.TrimSpace(v.Question)
+	if len(group) == 1 {
+		// Also says when the question was not published; in a larger group the
+		// vote's own label does.
+		q = voteformat.QuestionLine(group)
+	}
+	if q != "" {
 		lead += " · " + q
 	}
 	return fmt.Sprintf("%d. %s · %s%s\n", n, lead, subject, which)

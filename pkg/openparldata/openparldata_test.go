@@ -1198,7 +1198,7 @@ func TestGroupByAffairWithholdsVerdictFromAnInitiative(t *testing.T) {
 	byVoting := make(map[string]VoteDetail, len(vs))
 	for i, v := range vs {
 		vs[i].Decision = "angenommen"
-		byVoting[v.SourceID] = VoteDetail{Type: "Normal"}
+		byVoting[v.SourceID] = VoteDetail{Type: "Normal", Subject: "Antrag 1"}
 	}
 	c.WithDetails(&stubDetails{byVoting: byVoting})
 
@@ -1249,7 +1249,7 @@ func upstreamVerdictVotes(t *testing.T, c *Client, ballot string) []votes.Vote {
 	byVoting := make(map[string]VoteDetail, len(vs))
 	for i := range vs {
 		vs[i].Decision = "Ja"
-		byVoting[vs[i].SourceID] = VoteDetail{Type: ballot}
+		byVoting[vs[i].SourceID] = VoteDetail{Type: ballot, Subject: "Antrag 1"}
 	}
 	c.WithDetails(&stubDetails{byVoting: byVoting})
 	return vs
@@ -1346,5 +1346,65 @@ func TestGroupByAffairDropsUpstreamVerdictWithoutDetails(t *testing.T) {
 				t.Errorf("vote %s: Decision = %q, want none without a detail entry", v.SourceID, v.Decision)
 			}
 		}
+	}
+}
+
+// A decision says the motion carried, not which motion it was. So a verdict
+// needs the archive to name the motion, and an ordinary vote it does not name
+// says that its question was not published.
+func TestGroupByAffairNeedsTheMotionNamedForAVerdict(t *testing.T) {
+	for _, tt := range []struct {
+		name        string
+		detail      VoteDetail
+		wantVerdict bool // on a Vorlage; no other business gets one
+		wantNotice  bool
+	}{
+		{"named", VoteDetail{Type: "Normal", Subject: "Antrag 47/47a"}, true, false},
+		{"unnamed", VoteDetail{Type: "Normal"}, false, true},
+		{"quorum", VoteDetail{Type: "Quorum"}, false, false},
+		{"Ausgabenbremse", VoteDetail{Type: "Ausgabenbremse"}, false, false},
+		{"roll call", VoteDetail{Type: votes.AttendanceType}, false, false},
+		{"unreadable type", VoteDetail{}, false, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c, _ := newTestClient(t)
+			vs, err := c.FetchRecent(12)
+			if err != nil {
+				t.Fatalf("FetchRecent: %v", err)
+			}
+			byVoting := make(map[string]VoteDetail, len(vs))
+			for i, v := range vs {
+				vs[i].Decision = "Ja"
+				byVoting[v.SourceID] = tt.detail
+			}
+			c.WithDetails(&stubDetails{byVoting: byVoting})
+			groups, err := c.GroupByAffair(vs)
+			if err != nil {
+				t.Fatalf("GroupByAffair: %v", err)
+			}
+			var vorlagen, others int
+			for _, g := range groups {
+				for _, v := range g {
+					if _, ok := byVoting[v.SourceID]; !ok {
+						continue // added by group completion, unknown to the stub
+					}
+					bearing := affairStatesItsOutcome(v.Affair.Type)
+					if bearing {
+						vorlagen++
+					} else {
+						others++
+					}
+					if got, want := v.Decision != "", tt.wantVerdict && bearing; got != want {
+						t.Errorf("vote %s (%s): verdict = %v, want %v", v.SourceID, v.Affair.Type, got, want)
+					}
+					if v.QuestionUnpublished != tt.wantNotice {
+						t.Errorf("vote %s (%s): QuestionUnpublished = %v, want %v", v.SourceID, v.Affair.Type, v.QuestionUnpublished, tt.wantNotice)
+					}
+				}
+			}
+			if vorlagen == 0 || others == 0 {
+				t.Fatalf("fixtures no longer cover both kinds of business (%d, %d)", vorlagen, others)
+			}
+		})
 	}
 }

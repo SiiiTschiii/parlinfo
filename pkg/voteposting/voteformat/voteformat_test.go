@@ -1464,6 +1464,25 @@ func TestLongFormHeadingPrintsTheQuestionBelowTheTitle(t *testing.T) {
 	}
 }
 
+// A vote whose question nobody published says so: below the title when it is
+// alone, in its own label when it is one of several.
+func TestUnpublishedQuestionIsSaid(t *testing.T) {
+	v := votes.Vote{Title: "Titel", Type: "Normal", QuestionUnpublished: true}
+	if got := LongFormHeading([]votes.Vote{v}, Tags{}); !strings.Contains(got, "Titel\nAbstimmungsfrage nicht publiziert\n\n") {
+		t.Errorf("heading %q", got)
+	}
+	if got := QuestionLine([]votes.Vote{v, v}); got != "" {
+		t.Errorf("a group printed the question line %q", got)
+	}
+	if got, want := SubVoteLabel(v, 0, 2), "Abstimmung 1 · Abstimmungsfrage nicht publiziert"; got != want {
+		t.Errorf("SubVoteLabel = %q, want %q", got, want)
+	}
+	v.QuestionUnpublished = false
+	if got := SubVoteLabel(v, 0, 2) + QuestionLine([]votes.Vote{v}); got != "Abstimmung 1" {
+		t.Errorf("a vote without the flag printed %q", got)
+	}
+}
+
 // TestFitLabelSubject pins where a label line may be cut: inside the
 // Abstimmungsgegenstand at its end, never among the authors before it — a line
 // a platform has already tagged included, whose handles a cut would split.
