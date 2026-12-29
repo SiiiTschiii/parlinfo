@@ -172,8 +172,8 @@ func questionFromMeaning(meaning, affairType, decision string) question {
 
 // applyQuestions gives each ordinary Ja/Nein vote its question and, where that
 // says what became of the business, its verdict. A vote without one loses the
-// API's decision and is flagged, so its post says that the question was not
-// published.
+// API's decision and is flagged, so its post says that the meaning of Ja
+// and Nein was not published.
 //
 // Threshold ballots and roll calls get neither: they are labelled with their
 // type, and their decision only says that Ja outnumbered a Nein that is always
@@ -193,7 +193,7 @@ func (c *Client) applyQuestions(vs []votes.Vote) {
 			q, ok = c.questionFromHistory(*v, vs)
 		}
 		if !ok {
-			v.QuestionUnpublished = true
+			v.MeaningUnpublished = true
 			continue
 		}
 		v.Question = "Ja: " + q.yes

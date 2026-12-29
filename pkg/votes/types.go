@@ -184,13 +184,13 @@ type Vote struct {
 	// Empty for every other vote.
 	Question string
 
-	// QuestionUnpublished says the source records this Ja/Nein vote without
+	// MeaningUnpublished says the source records this Ja/Nein vote without
 	// what was put to it, so nobody can tell from the counts what a Ja
 	// supported. Posts print a notice in place of Question.
 	//
-	// Set only by an adapter that knows the question is missing. An empty
+	// Set only by an adapter that knows the meaning is missing. An empty
 	// Question alone does not mean that: most votes need none.
-	QuestionUnpublished bool
+	MeaningUnpublished bool
 
 	// Attribution is the "Daten: …" line naming the source, closing the link
 	// block of every post. Two sources' terms require it (OpenParlData's CC BY

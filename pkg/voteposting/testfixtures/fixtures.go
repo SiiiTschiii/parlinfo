@@ -621,13 +621,13 @@ func KantonsratVote() []votes.Vote {
 		Type: "Normal",
 		// Kanton Zürich reports no decision, and none is derived, so cantonal
 		// posts state the counts and no outcome.
-		Decision:            "",
-		QuestionUnpublished: true,
-		Yes:                 intPtr(83),
-		No:                  intPtr(87),
-		Abstention:          intPtr(0),
-		Absent:              intPtr(10),
-		SourceURL:           "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=3e9a314a447f42f6bc8ed5995d9ae47e",
+		Decision:           "",
+		MeaningUnpublished: true,
+		Yes:                intPtr(83),
+		No:                 intPtr(87),
+		Abstention:         intPtr(0),
+		Absent:             intPtr(10),
+		SourceURL:          "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=3e9a314a447f42f6bc8ed5995d9ae47e",
 		// OpenParlData is CC BY 4.0; the credit is a licence obligation, so it
 		// must actually appear in the rendered post.
 		Attribution: "Daten: OpenParlData.ch",
@@ -711,15 +711,15 @@ func KantonsratMultiVote() []votes.Vote {
 			Type:         sv.voteType,
 			// Empty for the same reason as KantonsratVote: the source reports
 			// no outcome for any cantonal vote.
-			Decision:            "",
-			QuestionUnpublished: sv.voteType == "Normal",
-			Yes:                 intPtr(sv.ja),
-			No:                  intPtr(sv.nein),
-			Abstention:          intPtr(sv.enth),
-			Absent:              intPtr(sv.abw),
-			SourceURL:           geschaeft,
-			GroupURL:            geschaeft,
-			Attribution:         "Daten: OpenParlData.ch",
+			Decision:           "",
+			MeaningUnpublished: sv.voteType == "Normal",
+			Yes:                intPtr(sv.ja),
+			No:                 intPtr(sv.nein),
+			Abstention:         intPtr(sv.enth),
+			Absent:             intPtr(sv.abw),
+			SourceURL:          geschaeft,
+			GroupURL:           geschaeft,
+			Attribution:        "Daten: OpenParlData.ch",
 			Affair: votes.Affair{
 				Number: "6031",
 				Title:  title,
@@ -750,7 +750,7 @@ func KantonsratDecisionReported() []votes.Vote {
 	group := KantonsratMultiVote()[:2]
 	for i := range group {
 		group[i].Decision = "Ja"
-		group[i].QuestionUnpublished = false
+		group[i].MeaningUnpublished = false
 	}
 	return group
 }
@@ -833,7 +833,7 @@ func KantonsratMemberBusiness() []votes.Vote {
 // KantonsratMotionTwoVotes is Motion 379/2025 on 31.08.2026: a motion to close
 // the list of speakers, then the vote on the business itself. The source gives
 // the two the same title and never says which is which, so each has to carry
-// the notice that its question was not published.
+// the notice that the meaning of Ja and Nein was not published.
 func KantonsratMotionTwoVotes() []votes.Vote {
 	const title = "Keine Unterdrückung von Frauen und Mädchen an Zürcher Schulen und Kindergärten"
 	const geschaeft = "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=76b864649a28487aba45f01b88c51249"
@@ -849,21 +849,21 @@ func KantonsratMotionTwoVotes() []votes.Vote {
 	} {
 		at := time.Date(2026, 8, 31, 15, sv.minute, 0, 0, time.UTC)
 		v := votes.Vote{
-			SourceID:            sv.segment,
-			Jurisdiction:        "zurich-canton",
-			Body:                "Kantonsrat ZH",
-			Date:                at,
-			Sequence:            fmt.Sprintf("%d", at.Unix()),
-			Title:               title,
-			Type:                "Normal",
-			QuestionUnpublished: true,
-			Yes:                 intPtr(sv.ja),
-			No:                  intPtr(sv.nein),
-			Abstention:          intPtr(sv.enth),
-			Absent:              intPtr(sv.abw),
-			SourceURL:           geschaeft,
-			GroupURL:            geschaeft,
-			Attribution:         "Daten: OpenParlData.ch",
+			SourceID:           sv.segment,
+			Jurisdiction:       "zurich-canton",
+			Body:               "Kantonsrat ZH",
+			Date:               at,
+			Sequence:           fmt.Sprintf("%d", at.Unix()),
+			Title:              title,
+			Type:               "Normal",
+			MeaningUnpublished: true,
+			Yes:                intPtr(sv.ja),
+			No:                 intPtr(sv.nein),
+			Abstention:         intPtr(sv.enth),
+			Absent:             intPtr(sv.abw),
+			SourceURL:          geschaeft,
+			GroupURL:           geschaeft,
+			Attribution:        "Daten: OpenParlData.ch",
 			Affair: votes.Affair{
 				Number:  "379/2025",
 				Title:   title,
@@ -940,22 +940,22 @@ func KantonsratCoSignedBusiness() []votes.Vote {
 	const title = "Gleichstellung von LGBTI-Menschen und Massnahmen gegen Hasskommunikation"
 
 	v := votes.Vote{
-		SourceID:            "08E65A77-2230-1903-47C7-3295F674EF43",
-		Jurisdiction:        "zurich-canton",
-		Body:                "Kantonsrat ZH",
-		Date:                time.Date(2026, 6, 8, 9, 15, 20, 0, time.UTC),
-		Sequence:            "1780909-520",
-		Title:               title,
-		Type:                "Normal",
-		Decision:            "",
-		QuestionUnpublished: true,
-		Yes:                 intPtr(99),
-		No:                  intPtr(74),
-		Abstention:          intPtr(0),
-		Absent:              intPtr(7),
-		SourceURL:           "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=d463146e155b46589279b3228ea48c01",
-		GroupURL:            "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=d463146e155b46589279b3228ea48c01",
-		Attribution:         "Daten: OpenParlData.ch",
+		SourceID:           "08E65A77-2230-1903-47C7-3295F674EF43",
+		Jurisdiction:       "zurich-canton",
+		Body:               "Kantonsrat ZH",
+		Date:               time.Date(2026, 6, 8, 9, 15, 20, 0, time.UTC),
+		Sequence:           "1780909-520",
+		Title:              title,
+		Type:               "Normal",
+		Decision:           "",
+		MeaningUnpublished: true,
+		Yes:                intPtr(99),
+		No:                 intPtr(74),
+		Abstention:         intPtr(0),
+		Absent:             intPtr(7),
+		SourceURL:          "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=d463146e155b46589279b3228ea48c01",
+		GroupURL:           "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=d463146e155b46589279b3228ea48c01",
+		Attribution:        "Daten: OpenParlData.ch",
 		Affair: votes.Affair{
 			Number: "377/2020",
 			Title:  title,

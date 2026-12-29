@@ -595,10 +595,10 @@ func Verdict(v votes.Vote) string {
 	return v.Decision
 }
 
-// QuestionNotPublished is what a post says about a vote whose question the
-// source does not publish (votes.Vote.QuestionUnpublished). German only, since
+// MeaningNotPublished is what a post says about a vote whose Ja and Nein the
+// source does not explain (votes.Vote.MeaningUnpublished). German only, since
 // only the Kantonsrat's votes come without one.
-const QuestionNotPublished = "Abstimmungsfrage nicht publiziert!"
+const MeaningNotPublished = "Bedeutung von Ja/Nein nicht publiziert!"
 
 // QuestionLine is the line a post prints below the title: what a Ja supported,
 // or that this was not published, or "" when there is nothing to say. In a
@@ -610,7 +610,7 @@ func QuestionLine(group []votes.Vote) string {
 	}
 	missing := 0
 	for _, v := range group {
-		if v.QuestionUnpublished {
+		if v.MeaningUnpublished {
 			missing++
 		}
 	}
@@ -618,16 +618,16 @@ func QuestionLine(group []votes.Vote) string {
 	case 0:
 		return ""
 	case len(group):
-		return QuestionNotPublished
+		return MeaningNotPublished
 	}
-	return fmt.Sprintf("Abstimmungsfrage bei %d von %d Abstimmungen nicht publiziert!", missing, len(group))
+	return fmt.Sprintf("Bedeutung von Ja/Nein bei %d von %d Abstimmungen nicht publiziert!", missing, len(group))
 }
 
 // VoteQuestion is the line below one vote's own heading: what a Ja supported,
 // or that this was not published, or "".
 func VoteQuestion(v votes.Vote) string {
-	if v.QuestionUnpublished {
-		return QuestionNotPublished
+	if v.MeaningUnpublished {
+		return MeaningNotPublished
 	}
 	return strings.TrimSpace(v.Question)
 }

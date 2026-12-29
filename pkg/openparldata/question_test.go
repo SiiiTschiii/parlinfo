@@ -88,12 +88,12 @@ func TestGroupByAffairStatesAVerdictOnlyWithTheQuestion(t *testing.T) {
 	if len(report) != 1 || len(budget) != 5 {
 		t.Fatalf("fixtures changed: %d and %d votes", len(report), len(budget))
 	}
-	if v := report[0]; v.Question != "Ja: Genehmigung des Tätigkeitsberichts" || v.Decision != "Ja" || v.Outcome != outcomeAccepted || v.QuestionUnpublished {
-		t.Errorf("207/2026: %q, %q, %q, unpublished %v", v.Question, v.Decision, v.Outcome, v.QuestionUnpublished)
+	if v := report[0]; v.Question != "Ja: Genehmigung des Tätigkeitsberichts" || v.Decision != "Ja" || v.Outcome != outcomeAccepted || v.MeaningUnpublished {
+		t.Errorf("207/2026: %q, %q, %q, unpublished %v", v.Question, v.Decision, v.Outcome, v.MeaningUnpublished)
 	}
 	for _, v := range budget {
-		if v.Question != "" || v.Decision != "" || v.Outcome != "" || !v.QuestionUnpublished {
-			t.Errorf("6087 at %d:%d: %q, %q, %q, unpublished %v", *v.Yes, *v.No, v.Question, v.Decision, v.Outcome, v.QuestionUnpublished)
+		if v.Question != "" || v.Decision != "" || v.Outcome != "" || !v.MeaningUnpublished {
+			t.Errorf("6087 at %d:%d: %q, %q, %q, unpublished %v", *v.Yes, *v.No, v.Question, v.Decision, v.Outcome, v.MeaningUnpublished)
 		}
 	}
 	if n := rec.countMatching("/affairs/313093/events"); n != 1 {
@@ -126,8 +126,8 @@ func TestGroupByAffairFlagsOnlyOrdinaryBallots(t *testing.T) {
 			t.Fatalf("GroupByAffair: %v", err)
 		}
 		for _, want := range vs {
-			if v, ok := findVote(groups, want.SourceID); !ok || v.QuestionUnpublished || v.Question != "" {
-				t.Errorf("%q vote %s: found %v, question %q, unpublished %v", ballot, want.SourceID, ok, v.Question, v.QuestionUnpublished)
+			if v, ok := findVote(groups, want.SourceID); !ok || v.MeaningUnpublished || v.Question != "" {
+				t.Errorf("%q vote %s: found %v, question %q, unpublished %v", ballot, want.SourceID, ok, v.Question, v.MeaningUnpublished)
 			}
 		}
 	}
