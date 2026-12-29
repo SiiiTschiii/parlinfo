@@ -14,6 +14,9 @@ as top-level sections**, with nothing above them:
   understands the solution before opening the diff. Name the files, functions
   and migrations that carry it.
 
+Then `## Visuals`: before and after images of any change to a vote card, a post
+or the site, or `No visual change.` CLAUDE.md says how to render and upload them.
+
 Then `## Testing`, which is required rather than offered — commands run,
 environment, edge cases covered and what was not. A change nobody exercised
 beyond CI says so. Issue links go last; a closing keyword closes that issue on
