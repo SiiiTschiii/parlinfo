@@ -83,6 +83,8 @@ func fixtureFor(r *http.Request) (string, bool) {
 	switch {
 	case len(parts) == 3 && parts[0] == "affairs" && parts[2] == "docs":
 		return "zh_docs_" + parts[1] + ".json", true
+	case len(parts) == 3 && parts[0] == "affairs" && parts[2] == "events":
+		return "zh_events_" + parts[1] + ".json", true
 	case len(parts) == 3 && parts[0] == "affairs" && parts[2] == "contributors":
 		return "zh_contributors_" + parts[1] + ".json", true
 	case len(parts) == 3 && parts[0] == "groups" && parts[2] == "memberships":
@@ -947,9 +949,8 @@ func TestGroupByAffairAppliesDetailTypes(t *testing.T) {
 	}
 	// The type is applied; the verdict offered alongside it is not. This is a
 	// threshold vote, and the archive reports one as carried whether or not it
-	// cleared its threshold — see binaryBallotTypes. The verdict that *is* kept
-	// on an ordinary ballot is covered by
-	// TestGroupByAffairWithholdsVerdictFromAnInitiative.
+	// cleared its threshold — see binaryBallotTypes. The verdict that *is* stated
+	// on an ordinary ballot is covered in question_test.go.
 	if found.Decision != "" {
 		t.Errorf("Decision = %q, want none on a threshold vote", found.Decision)
 	}
@@ -1064,47 +1065,6 @@ func TestGroupByAffairAsksTheDetailSourceForTheVotesOwnURL(t *testing.T) {
 	}
 }
 
-// TestDetailVerdictOnlyWhereItIsHonest is the guard against overstating what a
-// vote achieved.
-//
-// A Vorlage that carries is adopted, so "angenommen" is true of it. An
-// Einzelinitiative that carries is only *vorläufig unterstützt* and passes to
-// the Regierungsrat — the Kantonsrat's own record for the 17.08.2026
-// Sprungbeschwerde reads "Vorläufig unterstützt (79 Stimmen)" and still lists
-// the business as pending, so a post saying "Angenommen" would tell a reader it
-// had passed into law.
-func TestDetailVerdictOnlyWhereItIsHonest(t *testing.T) {
-	tests := []struct {
-		affairType  string
-		wantVerdict bool
-	}{
-		{"Vorlage", true},
-		{"Rechenschaftsbericht", true},
-		{"Geschäftsbericht", true},
-		{"Tätigkeitsbericht", true},
-		// A Ja here means provisional support, not adoption.
-		{"Einzelinitiative", false},
-		{"Parlamentarische Initiative", false},
-		// Überwiesen rather than angenommen.
-		{"Motion", false},
-		{"Postulat", false},
-		{"Wahl", false},
-		// No affair at all: a procedural motion with nothing to state.
-		{"", false},
-		// A kind of business we have not classified stays silent.
-		{"Behördeninitiative", false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.affairType, func(t *testing.T) {
-			if got := affairStatesItsOutcome(tt.affairType); got != tt.wantVerdict {
-				t.Errorf("affairStatesItsOutcome(%q) = %v, want %v",
-					tt.affairType, got, tt.wantVerdict)
-			}
-		})
-	}
-}
-
 func TestDetailVerdictOnlyFromABinaryBallot(t *testing.T) {
 	tests := []struct {
 		voteType    string
@@ -1139,7 +1099,7 @@ func TestDetailVerdictOnlyFromABinaryBallot(t *testing.T) {
 
 // TestGroupByAffairWithholdsVerdictFromAThresholdVote covers the case that
 // makes the ballot gate worth having: an Ausgabenbremse sits on a Vorlage, so
-// the affair gate alone lets it through, and a spending brake that failed its
+// its history entries can state a verdict, and a spending brake that failed its
 // 91-vote threshold would be published as "angenommen".
 func TestGroupByAffairWithholdsVerdictFromAThresholdVote(t *testing.T) {
 	c, _ := newTestClient(t)
@@ -1167,7 +1127,7 @@ func TestGroupByAffairWithholdsVerdictFromAThresholdVote(t *testing.T) {
 	var checked bool
 	for _, g := range groups {
 		for _, v := range g {
-			if !affairStatesItsOutcome(v.Affair.Type) {
+			if approvals[v.Affair.Type] == "" {
 				continue
 			}
 			// The business would take a verdict; the ballot must not give one.
@@ -1180,60 +1140,6 @@ func TestGroupByAffairWithholdsVerdictFromAThresholdVote(t *testing.T) {
 	}
 	if !checked {
 		t.Fatal("fixtures no longer contain a verdict-bearing business to test the ballot gate against")
-	}
-}
-
-// TestGroupByAffairWithholdsVerdictFromAnInitiative runs the gate through the
-// real pipeline, so a future reordering that resolved details before the affair
-// type was known would fail here rather than in production.
-func TestGroupByAffairWithholdsVerdictFromAnInitiative(t *testing.T) {
-	c, _ := newTestClient(t)
-
-	vs, err := c.FetchRecent(12)
-	if err != nil {
-		t.Fatalf("FetchRecent: %v", err)
-	}
-
-	// Offer a verdict for every vote; the gate decides which may keep it.
-	byVoting := make(map[string]VoteDetail, len(vs))
-	for i, v := range vs {
-		vs[i].Decision = "angenommen"
-		byVoting[v.SourceID] = VoteDetail{Type: "Normal", Subject: "Antrag 1"}
-	}
-	c.WithDetails(&stubDetails{byVoting: byVoting})
-
-	groups, err := c.GroupByAffair(vs)
-	if err != nil {
-		t.Fatalf("GroupByAffair: %v", err)
-	}
-
-	var checkedWithheld, checkedKept bool
-	for _, g := range groups {
-		for _, v := range g {
-			switch {
-			case v.Affair.Type == "Wahl":
-				// An election states no accept/reject outcome.
-				if v.Decision != "" {
-					t.Errorf("vote %s (%s): Decision = %q, want none",
-						v.SourceID, v.Affair.Type, v.Decision)
-				}
-				checkedWithheld = true
-			case affairStatesItsOutcome(v.Affair.Type):
-				if v.Decision != "angenommen" {
-					t.Errorf("vote %s (%s): Decision = %q, want %q",
-						v.SourceID, v.Affair.Type, v.Decision, "angenommen")
-				}
-				checkedKept = true
-			}
-			// The type is never affected by the verdict gate.
-			if v.Type != "Normal" {
-				t.Errorf("vote %s: Type = %q, want the detail source's %q", v.SourceID, v.Type, "Normal")
-			}
-		}
-	}
-	if !checkedWithheld || !checkedKept {
-		t.Fatalf("fixtures no longer cover both sides of the gate (withheld=%v kept=%v)",
-			checkedWithheld, checkedKept)
 	}
 }
 
@@ -1273,7 +1179,7 @@ func TestGroupByAffairDropsUpstreamVerdictOnAThresholdVote(t *testing.T) {
 			var checked bool
 			for _, g := range groups {
 				for _, v := range g {
-					if affairStatesItsOutcome(v.Affair.Type) {
+					if approvals[v.Affair.Type] != "" {
 						checked = true
 					}
 					if v.Decision != "" {
@@ -1288,42 +1194,10 @@ func TestGroupByAffairDropsUpstreamVerdictOnAThresholdVote(t *testing.T) {
 	}
 }
 
-// TestGroupByAffairKeepsUpstreamVerdictOnAGatedBinaryVote pins both halves of
-// the affair gate for a decision that arrives pre-set: kept on an allowlisted
-// affair type, dropped on any other.
-func TestGroupByAffairKeepsUpstreamVerdictOnAGatedBinaryVote(t *testing.T) {
-	c, _ := newTestClient(t)
-	vs := upstreamVerdictVotes(t, c, "Normal")
-
-	groups, err := c.GroupByAffair(vs)
-	if err != nil {
-		t.Fatalf("GroupByAffair: %v", err)
-	}
-	var kept, dropped bool
-	for _, g := range groups {
-		for _, v := range g {
-			if affairStatesItsOutcome(v.Affair.Type) {
-				if v.Decision != "Ja" {
-					t.Errorf("vote %s (%s): Decision = %q, want upstream's %q", v.SourceID, v.Affair.Type, v.Decision, "Ja")
-				}
-				kept = true
-				continue
-			}
-			if v.Decision != "" {
-				t.Errorf("vote %s (%s): Decision = %q, want none on a non-allowlisted affair type", v.SourceID, v.Affair.Type, v.Decision)
-			}
-			dropped = true
-		}
-	}
-	if !kept || !dropped {
-		t.Fatalf("fixtures no longer cover both sides of the gate (kept=%v dropped=%v)", kept, dropped)
-	}
-}
-
 // TestGroupByAffairDropsUpstreamVerdictWithoutDetails: a vote the detail source
 // says nothing about has an unverified type — type_de reads an Ausgabenbremse
-// as Normal — so neither gate can vouch for upstream's verdict, and it is
-// withheld. A failing source therefore costs the outcome line, never a wrong one.
+// as Normal — so upstream's decision alone never makes a verdict. One stated in
+// the business's own history stands: it does not depend on the archive.
 func TestGroupByAffairDropsUpstreamVerdictWithoutDetails(t *testing.T) {
 	c, _ := newTestClient(t)
 	vs, err := c.FetchRecent(12)
@@ -1342,72 +1216,12 @@ func TestGroupByAffairDropsUpstreamVerdictWithoutDetails(t *testing.T) {
 	}
 	for _, g := range groups {
 		for _, v := range g {
-			if v.Decision != "" {
-				t.Errorf("vote %s: Decision = %q, want none without a detail entry", v.SourceID, v.Decision)
+			if v.Decision != "" && v.Question == "" {
+				t.Errorf("vote %s: Decision = %q without a question", v.SourceID, v.Decision)
 			}
-			if want := v.Type == "Normal"; v.QuestionUnpublished != want {
+			if want := v.Type == "Normal" && v.Question == ""; v.QuestionUnpublished != want {
 				t.Errorf("vote %s (%s): QuestionUnpublished = %v, want %v", v.SourceID, v.Type, v.QuestionUnpublished, want)
 			}
 		}
-	}
-}
-
-// A decision says the motion carried, not which motion it was. So a verdict
-// needs the archive to name the motion, and an ordinary vote it does not name
-// says that its question was not published.
-func TestGroupByAffairNeedsTheMotionNamedForAVerdict(t *testing.T) {
-	for _, tt := range []struct {
-		name        string
-		detail      VoteDetail
-		wantVerdict bool // on a Vorlage; no other business gets one
-		wantNotice  bool
-	}{
-		{"named", VoteDetail{Type: "Normal", Subject: "Antrag 47/47a"}, true, false},
-		{"unnamed", VoteDetail{Type: "Normal"}, false, true},
-		{"quorum", VoteDetail{Type: "Quorum"}, false, false},
-		{"Ausgabenbremse", VoteDetail{Type: "Ausgabenbremse"}, false, false},
-		{"roll call", VoteDetail{Type: votes.AttendanceType}, false, false},
-		{"unreadable type", VoteDetail{}, false, false},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			c, _ := newTestClient(t)
-			vs, err := c.FetchRecent(12)
-			if err != nil {
-				t.Fatalf("FetchRecent: %v", err)
-			}
-			byVoting := make(map[string]VoteDetail, len(vs))
-			for i, v := range vs {
-				vs[i].Decision = "Ja"
-				byVoting[v.SourceID] = tt.detail
-			}
-			c.WithDetails(&stubDetails{byVoting: byVoting})
-			groups, err := c.GroupByAffair(vs)
-			if err != nil {
-				t.Fatalf("GroupByAffair: %v", err)
-			}
-			var vorlagen, others int
-			for _, g := range groups {
-				for _, v := range g {
-					if _, ok := byVoting[v.SourceID]; !ok {
-						continue // added by group completion, unknown to the stub
-					}
-					bearing := affairStatesItsOutcome(v.Affair.Type)
-					if bearing {
-						vorlagen++
-					} else {
-						others++
-					}
-					if got, want := v.Decision != "", tt.wantVerdict && bearing; got != want {
-						t.Errorf("vote %s (%s): verdict = %v, want %v", v.SourceID, v.Affair.Type, got, want)
-					}
-					if v.QuestionUnpublished != tt.wantNotice {
-						t.Errorf("vote %s (%s): QuestionUnpublished = %v, want %v", v.SourceID, v.Affair.Type, v.QuestionUnpublished, tt.wantNotice)
-					}
-				}
-			}
-			if vorlagen == 0 || others == 0 {
-				t.Fatalf("fixtures no longer cover both kinds of business (%d, %d)", vorlagen, others)
-			}
-		})
 	}
 }

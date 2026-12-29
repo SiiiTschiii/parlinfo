@@ -1,0 +1,33 @@
+{
+  "data": [
+    {
+      "id": 956935,
+      "date": "2026-06-09T00:00:00",
+      "position": 1,
+      "title_de": "Antrag JUKO",
+      "title_harmonized_de": "Beantwortet",
+      "affair_id": 335152
+    },
+    {
+      "id": 962129,
+      "date": "2026-07-06T00:00:00",
+      "position": 2,
+      "title_de": "Zustimmung mit 171 JA, 0 NEIN, 0 ENTH.",
+      "title_harmonized_de": "Erledigt",
+      "affair_id": 335152
+    }
+  ],
+  "meta": {
+    "offset": 0,
+    "limit": 100,
+    "total_records": 2,
+    "total_pages": 1,
+    "current_page": 1,
+    "has_more": false,
+    "next_page": null,
+    "prev_page": null,
+    "first_page": "https://api.openparldata.ch/v1/affairs/335152/events?offset=0&limit=100",
+    "last_page": "https://api.openparldata.ch/v1/affairs/335152/events?offset=0&limit=100",
+    "self": "https://api.openparldata.ch/v1/affairs/335152/events?offset=0&limit=100"
+  }
+}

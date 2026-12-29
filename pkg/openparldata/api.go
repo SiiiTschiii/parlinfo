@@ -86,8 +86,8 @@ func (c *Client) GroupByAffair(vs []votes.Vote) ([][]votes.Vote, error) {
 		}
 	}
 
-	// After enrichment, because whether a detail source's verdict may be
-	// published depends on the affair type that enrichment fetches.
+	// After enrichment, because reading what a vote was about depends on the
+	// affair type that enrichment fetches.
 	c.applyDetails(complete)
 
 	// After applyDetails, because which votes need a Bulletin depends on the
@@ -201,27 +201,9 @@ func (c *Client) applyDetails(vs []votes.Vote) {
 		}
 	}
 
-	// A vote the archive does not name says so (QuestionUnpublished). On a
-	// motion or an initiative the chamber often votes on the committee's proposal
-	// to reject it: the 170 to 1 on 14/2023 did, and bare counts under the title
-	// read as support for it. A quorum or an Ausgabenbremse gets no notice. It is
-	// labelled with its type and counts support for the business itself.
 	for i := range vs {
 		d, ok := details[vs[i].SourceID]
 		if !ok {
-			// Temporary guard, retired once upstream identifies the
-			// Ausgabenbremse (OpenParlData GitLab #183). The API's own
-			// decision arrives pre-set for binary votes, and the Ausgabenbremse
-			// is one of them as far as it can tell. Without a detail entry
-			// this vote's type is unverified — type_de reads an Ausgabenbremse
-			// as Normal — so neither gate can be trusted to run, and the
-			// verdict is withheld rather than guessed.
-			vs[i].Decision = ""
-			// Still posted on the API's own type, so it needs the notice as
-			// much as a vote the archive leaves unnamed. During an outage the
-			// archive may hold a name we could not read; bare counts would
-			// mislead more than that.
-			vs[i].QuestionUnpublished = ballotStatesItsOutcome(vs[i].Type)
 			continue
 		}
 		// Assigned even when empty. A vote the detail source knows but cannot
@@ -236,23 +218,11 @@ func (c *Client) applyDetails(vs []votes.Vote) {
 		if d.Subject != "" {
 			vs[i].Subtitle = d.Subject
 		}
-		// Three independent gates, and a verdict needs them all: the business has
-		// to be one an "angenommen" is honest for, the ballot has to be one
-		// whose reported outcome means what it says, and the archive has to name
-		// the motion. The decision says that the motion carried, never which one
-		// it was: a Vorlage also collects a Ja majority for not entering into it
-		// (98 to 75 on 6010) or for rejecting it (171 to 5 on 5996), and
-		// "✅ Angenommen" above its title would then report the opposite. A
-		// threshold vote fails the second even on a Vorlage, which passes the
-		// first. They apply to the decision whatever its source: OpenParlData
-		// fills it for binary Kanton Zürich votes, and an Ausgabenbremse arrives
-		// as one of those.
-		named := d.Subject != ""
-		if !named || !affairStatesItsOutcome(vs[i].Affair.Type) || !ballotStatesItsOutcome(vs[i].Type) {
-			vs[i].Decision = ""
-		}
-		vs[i].QuestionUnpublished = !named && ballotStatesItsOutcome(vs[i].Type)
 	}
+
+	// After the types, because only an ordinary ballot has a question to look
+	// for. Votes the archive says nothing about are included.
+	c.applyQuestions(vs)
 }
 
 // completeGroups fetches the other votings of each affair already present, so a
@@ -481,41 +451,6 @@ func (c *Client) fetchMemberVotes(votingID int64) ([]votes.MemberVote, error) {
 	return out, nil
 }
 
-// verdictBearingAffairTypes are the kinds of business on which a motion that
-// carried may be called "angenommen", once the archive names that motion (see
-// applyDetails).
-//
-// It is an allowlist because the word itself is wrong elsewhere, even where Ja
-// supported the business. An Einzelinitiative that carries is only
-// *vorläufig unterstützt* and goes on to the Regierungsrat — the Kantonsrat's
-// own record for the 17.08.2026 Sprungbeschwerde reads "Vorläufig unterstützt
-// (79 Stimmen)" and lists the business as still pending, while a post calling
-// it "Angenommen" would tell a reader the initiative had passed. The same holds
-// for a Parlamentarische Initiative, and a Motion or Postulat is *überwiesen*
-// rather than accepted.
-//
-// Roughly a sixth of recent Kanton Zürich votes belong to one of those, so this
-// is not a corner case. Where the wording is not certain the formatters print
-// the counts and claim nothing, which is what they did for every cantonal vote
-// before a decision was available at all.
-//
-// Naming the right verb per business type would be better than silence, but the
-// archive does not publish which procedural step a given vote served, and
-// deriving it would be inventing an outcome — the exact thing this pipeline is
-// built not to do.
-var verdictBearingAffairTypes = map[string]bool{
-	"Vorlage":              true,
-	"Geschäftsbericht":     true,
-	"Rechenschaftsbericht": true,
-	"Tätigkeitsbericht":    true,
-}
-
-// affairStatesItsOutcome reports whether "angenommen"/"abgelehnt" is an honest
-// label for a vote on this kind of business.
-func affairStatesItsOutcome(affairType string) bool {
-	return verdictBearingAffairTypes[strings.TrimSpace(affairType)]
-}
-
 // binaryBallotTypes are the ballot types whose reported outcome can be taken at
 // face value, because Ja and Nein are the two sides of one question: "more Ja
 // than Nein" and "the question carried" are then the same statement.
@@ -532,9 +467,8 @@ func affairStatesItsOutcome(affairType string) bool {
 // derivation this package removed from decision(), for the same reason.
 //
 // What makes that urgent rather than theoretical is the Ausgabenbremse. It is
-// a threshold vote, needing 91 of 180, and it sits on a Vorlage, which
-// verdictBearingAffairTypes does allow — so without this second gate a
-// spending brake that failed would be published as "✅ Angenommen". Every
+// a threshold vote, needing 91 of 180, and it sits on a Vorlage, whose
+// history entries do state a verdict — so without this gate a spending brake that failed would be published as "✅ Angenommen". Every
 // Ausgabenbremse in that window cleared 91, so nothing wrong has gone out.
 //
 // Deriving the outcome ourselves is possible in principle, since the

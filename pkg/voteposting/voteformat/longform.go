@@ -126,6 +126,9 @@ func LongFormVote(group []votes.Vote, i int, tags Tags) string {
 				GetVoteResultEmoji(Verdict(vote)), GetVoteResultText(vote.Language, Verdict(vote)), voteTitle)
 		}
 		sb.WriteString("\n")
+		if q := VoteQuestion(vote); q != "" {
+			sb.WriteString(q + "\n")
+		}
 	} else {
 		// Single vote: the ballot type when it is one worth naming, then the
 		// result line. A lone threshold vote needs the label most — there is

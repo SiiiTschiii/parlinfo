@@ -20,6 +20,9 @@ To re-record, fetch each URL with `lang_format=flat` and prune to the fields in
     /v1/votings/<id>/votes?limit=500                          -> zh_votes_<id>.json
     /v1/votings/<id>/affairs                                  -> zh_affairs_<id>.json
     /v1/votings/?body_key=ZH&affair_id=<id>&limit=100         -> zh_votings_affair_<id>.json
+    /v1/affairs/<id>/events?limit=100                         -> zh_events_<id>.json
+
+The history entries (`zh_events_*`) were recorded on 2026-12-29.
 
 The roster fixtures behind `FetchMembers` are cut down rather than captured
 whole: the real listings run to 46 groups, 913 memberships and 834 persons, and

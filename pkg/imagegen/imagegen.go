@@ -1355,7 +1355,15 @@ func layoutResultCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.Vo
 		// the results rather than pushing Fraktionen off the bottom. It keeps
 		// its face — these labels are short enough that shrinking would only
 		// make the common card worse — and is cut with an ellipsis instead.
-		available := titleBudget(inset, resultBottomReserve(fonts, len(fraktionCounts), conclusionOf(*v).height(fonts)))
+		// What Ja supported, or that nobody published it, in the quiet small
+		// face the combined card uses below its title.
+		var question []string
+		questionHeight := 0
+		if q := voteformat.VoteQuestion(*v); q != "" {
+			question = wrapText(fonts.partyNum, q, maxTextWidth)
+			questionHeight = frac(fonts.partyNum, 0.2) + len(question)*lineHeight(fonts.partyNum)
+		}
+		available := titleBudget(inset, resultBottomReserve(fonts, len(fraktionCounts), conclusionOf(*v).height(fonts))+questionHeight)
 		subLines = ellipsizeLines(fonts.boldHeading, subLines, maxTextWidth, available)
 		for _, line := range subLines {
 			if img != nil {
@@ -1363,6 +1371,13 @@ func layoutResultCard(img *image.RGBA, cur *layoutCursor, inset int, v *votes.Vo
 			}
 			cur.advance(fonts.boldHeading)
 			cur.gap(fonts.boldHeading, 0.15)
+		}
+		if len(question) > 0 {
+			cur.gap(fonts.partyNum, 0.2)
+			for _, line := range question {
+				drawCenteredPlain(img, fonts.partyNum, cur.baseline(fonts.partyNum), line, blend(bg, kickerAlpha))
+				cur.advance(fonts.partyNum)
+			}
 		}
 		cur.gap(fonts.boldHeading, 0.5)
 	}

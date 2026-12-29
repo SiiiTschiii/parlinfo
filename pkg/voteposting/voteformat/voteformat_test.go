@@ -1465,21 +1465,26 @@ func TestLongFormHeadingPrintsTheQuestionBelowTheTitle(t *testing.T) {
 }
 
 // A vote whose question nobody published says so: below the title when it is
-// alone, in its own label when it is one of several.
+// alone, below its own label when it is one of several.
 func TestUnpublishedQuestionIsSaid(t *testing.T) {
 	v := votes.Vote{Title: "Titel", Type: "Normal", QuestionUnpublished: true}
-	if got := LongFormHeading([]votes.Vote{v}, Tags{}); !strings.Contains(got, "Titel\nAbstimmungsfrage nicht publiziert\n\n") {
+	if got := LongFormHeading([]votes.Vote{v}, Tags{}); !strings.Contains(got, "Titel\nAbstimmungsfrage nicht publiziert!\n\n") {
 		t.Errorf("heading %q", got)
 	}
-	if got := QuestionLine([]votes.Vote{v, v}); got != "" {
-		t.Errorf("a group printed the question line %q", got)
+	if got := LongFormVote([]votes.Vote{v, v}, 1, Tags{}); !strings.HasPrefix(got, "Abstimmung 2\nAbstimmungsfrage nicht publiziert!\n") {
+		t.Errorf("vote of a group %q", got)
 	}
-	if got, want := SubVoteLabel(v, 0, 2), "Abstimmung 1 · Abstimmungsfrage nicht publiziert"; got != want {
-		t.Errorf("SubVoteLabel = %q, want %q", got, want)
-	}
-	v.QuestionUnpublished = false
-	if got := SubVoteLabel(v, 0, 2) + QuestionLine([]votes.Vote{v}); got != "Abstimmung 1" {
-		t.Errorf("a vote without the flag printed %q", got)
+	// Below a shared title it says how many votes it is true of.
+	known := votes.Vote{Title: "Titel", Type: "Normal", Question: "Ja: Zustimmung zur Vorlage"}
+	for want, group := range map[string][]votes.Vote{
+		"Abstimmungsfrage nicht publiziert!":                          {v, v},
+		"Abstimmungsfrage bei 2 von 3 Abstimmungen nicht publiziert!": {v, known, v},
+		"":                           {known, known},
+		"Ja: Zustimmung zur Vorlage": {known},
+	} {
+		if got := QuestionLine(group); got != want {
+			t.Errorf("QuestionLine = %q, want %q", got, want)
+		}
 	}
 }
 

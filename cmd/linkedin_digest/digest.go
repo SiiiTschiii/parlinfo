@@ -713,13 +713,7 @@ func highlightEntry(n int, subject string, group []votes.Vote, i int) string {
 	} else if label := voteformat.TypeLabel(v.Type); label != "" {
 		lead = label + " · " + lead
 	}
-	q := strings.TrimSpace(v.Question)
-	if len(group) == 1 {
-		// Also says when the question was not published; in a larger group the
-		// vote's own label does.
-		q = voteformat.QuestionLine(group)
-	}
-	if q != "" {
+	if q := voteformat.VoteQuestion(v); q != "" {
 		lead += " · " + q
 	}
 	return fmt.Sprintf("%d. %s · %s%s\n", n, lead, subject, which)
@@ -808,7 +802,11 @@ func groupEntry(n int, subject string, group []votes.Vote) string {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "%d. %s\n", n, subject)
 	for i, v := range group {
-		fmt.Fprintf(&sb, "   %s · %s\n", result(v), voteformat.SubVoteLabel(v, i, len(group)))
+		fmt.Fprintf(&sb, "   %s · %s", result(v), voteformat.SubVoteLabel(v, i, len(group)))
+		if q := voteformat.VoteQuestion(v); q != "" {
+			sb.WriteString(" · " + q)
+		}
+		sb.WriteString("\n")
 	}
 	return sb.String()
 }

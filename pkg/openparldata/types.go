@@ -44,6 +44,10 @@ type votingDTO struct {
 	AffairTitleDe *string `json:"affair_title_de"`
 	TypeDe        *string `json:"type_de"`
 	URLExternalDe *string `json:"url_external_de"`
+
+	// MeaningOfYesDe says what a Ja supported. Kanton Zürich has never filled
+	// it as of December 2026.
+	MeaningOfYesDe *string `json:"meaning_of_yes_de"`
 }
 
 type votesResponse struct {
@@ -204,6 +208,17 @@ type contributorDTO struct {
 	// signatory last. Sorting by it keeps a co-signed business reading the same
 	// way twice running.
 	Position *int `json:"position"`
+}
+
+type eventsResponse struct {
+	Data []eventDTO `json:"data"`
+}
+
+// eventDTO is one entry in a business's history (Ablaufschritte), e.g.
+// "Zustimmung mit 170 JA, 1 NEIN, 0 ENTH. (Ablehnung PI)".
+type eventDTO struct {
+	Date    *string `json:"date"`
+	TitleDe *string `json:"title_de"`
 }
 
 type meetingsResponse struct {

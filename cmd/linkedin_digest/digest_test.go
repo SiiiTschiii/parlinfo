@@ -193,7 +193,7 @@ func TestGroupEntrySaysWhatJaSupported(t *testing.T) {
 
 func TestDigestSaysWhenTheQuestionWasNotPublished(t *testing.T) {
 	const notice = "Abstimmungsfrage nicht publiziert"
-	one, two := testfixtures.KantonsratMemberBusiness(), testfixtures.KantonsratMotionTwoVotes()
+	one, two := testfixtures.KantonsratVote(), testfixtures.KantonsratMotionTwoVotes()
 	for name, tt := range map[string]struct {
 		got  string
 		want int
