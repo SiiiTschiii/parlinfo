@@ -77,9 +77,10 @@ right now — rules in [CLAUDE.md](../../../CLAUDE.md), "Pull request
 descriptions". Also: no `closes #nn` unless you mean to close that issue.
 
 Read the body back before pushing it. It opens with `## What`, `## Why` and
-`## How`, in that order and with nothing above them, then `## Testing`; it is
-200–400 words; and nothing in it is addressed to the reviewer rather than to
-someone reading `git log`.
+`## How`, in that order and with nothing above them, then `## Visuals` and
+`## Testing`; the images still show what the branch renders; it is 200–400
+words; and nothing in it is addressed to the reviewer rather than to someone
+reading `git log`.
 
 ```bash
 gh pr edit <pr> --body-file <file>
