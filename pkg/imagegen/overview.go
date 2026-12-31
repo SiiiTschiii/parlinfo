@@ -326,7 +326,7 @@ func fitOverviewTitle(group []votes.Vote, title string, ol overviewLayout, inset
 // starting at maxSize.
 func fitOverviewTitleFrom(group []votes.Vote, title string, ol overviewLayout, inset, maxWidth int, fonts *fontSet, maxSize float64) (titleBlock, bool, error) {
 	reserve := titleTrailingGap() + overviewHeadHeight(fonts) + ol.height() + padding
-	return cardTitleFullyFrom(group, title, "", maxWidth, titleBudget(inset, reserve), maxSize)
+	return cardTitleFullyFrom(group, title, voteformat.QuestionLine(group), maxWidth, titleBudget(inset, reserve), maxSize)
 }
 
 // overviewTitleFloor is the smallest size the overview sets the business title

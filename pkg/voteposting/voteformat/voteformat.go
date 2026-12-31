@@ -37,7 +37,7 @@ func GetVoteResultEmoji(result string) string {
 	if strings.Contains(result, "keine folge") {
 		return "❌"
 	}
-	if strings.Contains(result, "angenommen") || strings.Contains(result, "folge gegeben") || result == "ja" {
+	if strings.Contains(result, "angenommen") || strings.Contains(result, "folge gegeben") || result == "ja" || result == "überwiesen" {
 		return "✅"
 	}
 	return "❌"
@@ -58,6 +58,15 @@ func GetVoteResultText(l votes.Language, result string) string {
 	}
 	if strings.Contains(result, "angenommen") || result == "ja" {
 		return W(l).Accepted
+	}
+	// The Kantonsrat's own words, and it posts in German only: a Motion is
+	// referred rather than adopted, and a Vorlage it does not enter into is
+	// never voted on itself.
+	switch result {
+	case "überwiesen":
+		return "Überwiesen"
+	case "nicht eingetreten":
+		return "Nicht eingetreten"
 	}
 	return W(l).Rejected
 }
@@ -574,8 +583,8 @@ func CountsOf(v votes.Vote) VoteCounts {
 // vote serves, which type_de does not say. So the honest rendering is silence.
 //
 // Kanton Zürich reports a decision for binary votes only, and the openparldata
-// client clears it again unless the business and the ballot both state their
-// outcome, so threshold votes still arrive here without one.
+// client clears it again unless a source says what Ja supported, so most of
+// its votes arrive here without one.
 // Verdict is the outcome a post states for a vote: what it did to the
 // business where the source says (votes.Vote.Outcome), otherwise whether Ja
 // carried. Feed it to GetVoteResultEmoji and GetVoteResultText.
@@ -586,14 +595,41 @@ func Verdict(v votes.Vote) string {
 	return v.Decision
 }
 
-// QuestionLine is the line a post prints below the title saying what a Ja
-// supported, or "" when there is none. Only a lone vote has one: a group's
-// votes are each labelled by their own heading.
+// MeaningNotPublished is what a post says about a vote whose Ja and Nein the
+// source does not explain (votes.Vote.MeaningUnpublished). German only, since
+// only the Kantonsrat's votes come without one.
+const MeaningNotPublished = "Bedeutung von Ja/Nein nicht publiziert!"
+
+// QuestionLine is the line a post prints below the title: what a Ja supported,
+// or that this was not published, or "" when there is nothing to say. In a
+// group the questions belong to the votes (see VoteQuestion), so below the
+// shared title it only says how many of them are missing.
 func QuestionLine(group []votes.Vote) string {
-	if len(group) != 1 {
-		return ""
+	if len(group) == 1 {
+		return VoteQuestion(group[0])
 	}
-	return strings.TrimSpace(group[0].Question)
+	missing := 0
+	for _, v := range group {
+		if v.MeaningUnpublished {
+			missing++
+		}
+	}
+	switch missing {
+	case 0:
+		return ""
+	case len(group):
+		return MeaningNotPublished
+	}
+	return fmt.Sprintf("Bedeutung von Ja/Nein bei %d von %d Abstimmungen nicht publiziert!", missing, len(group))
+}
+
+// VoteQuestion is the line below one vote's own heading: what a Ja supported,
+// or that this was not published, or "".
+func VoteQuestion(v votes.Vote) string {
+	if v.MeaningUnpublished {
+		return MeaningNotPublished
+	}
+	return strings.TrimSpace(v.Question)
 }
 
 func HasVerdict(v votes.Vote) bool {

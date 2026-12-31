@@ -1464,6 +1464,30 @@ func TestLongFormHeadingPrintsTheQuestionBelowTheTitle(t *testing.T) {
 	}
 }
 
+// A vote whose Ja nobody explained says so: below the title when it is
+// alone, below its own label when it is one of several.
+func TestUnpublishedQuestionIsSaid(t *testing.T) {
+	v := votes.Vote{Title: "Titel", Type: "Normal", MeaningUnpublished: true}
+	if got := LongFormHeading([]votes.Vote{v}, Tags{}); !strings.Contains(got, "Titel\nBedeutung von Ja/Nein nicht publiziert!\n\n") {
+		t.Errorf("heading %q", got)
+	}
+	if got := LongFormVote([]votes.Vote{v, v}, 1, Tags{}); !strings.HasPrefix(got, "Abstimmung 2\nBedeutung von Ja/Nein nicht publiziert!\n") {
+		t.Errorf("vote of a group %q", got)
+	}
+	// Below a shared title it says how many votes it is true of.
+	known := votes.Vote{Title: "Titel", Type: "Normal", Question: "Ja: Zustimmung zur Vorlage"}
+	for want, group := range map[string][]votes.Vote{
+		"Bedeutung von Ja/Nein nicht publiziert!":                          {v, v},
+		"Bedeutung von Ja/Nein bei 2 von 3 Abstimmungen nicht publiziert!": {v, known, v},
+		"":                           {known, known},
+		"Ja: Zustimmung zur Vorlage": {known},
+	} {
+		if got := QuestionLine(group); got != want {
+			t.Errorf("QuestionLine = %q, want %q", got, want)
+		}
+	}
+}
+
 // TestFitLabelSubject pins where a label line may be cut: inside the
 // Abstimmungsgegenstand at its end, never among the authors before it — a line
 // a platform has already tagged included, whose handles a cut would split.

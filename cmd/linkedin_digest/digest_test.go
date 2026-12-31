@@ -191,6 +191,24 @@ func TestGroupEntrySaysWhatJaSupported(t *testing.T) {
 	}
 }
 
+func TestDigestSaysWhenTheQuestionWasNotPublished(t *testing.T) {
+	const notice = "Bedeutung von Ja/Nein nicht publiziert"
+	one, two := testfixtures.KantonsratVote(), testfixtures.KantonsratMotionTwoVotes()
+	for name, tt := range map[string]struct {
+		got  string
+		want int
+	}{
+		"entry, one vote":      {groupEntry(1, "Postulat", one), 1},
+		"entry, two votes":     {groupEntry(1, "Motion", two), 2},
+		"highlight, one vote":  {highlightEntry(1, "Postulat", one, 0), 1},
+		"highlight, two votes": {highlightEntry(1, "Motion", two, 0), 1},
+	} {
+		if n := strings.Count(tt.got, notice); n != tt.want {
+			t.Errorf("%s: notice printed %d times, want %d: %q", name, n, tt.want, tt.got)
+		}
+	}
+}
+
 func TestRenderPostsEachSittingOnItsOwn(t *testing.T) {
 	first := testfixtures.SingleVoteAngenommen()
 	second := testfixtures.SingleVoteAbgelehnt()

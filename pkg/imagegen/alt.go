@@ -150,6 +150,10 @@ func resultAlt(group []votes.Vote, i int) string {
 		label = fmt.Sprintf("%s %s: %s", voteformat.GetVoteResultEmoji(voteformat.Verdict(v)), voteformat.GetVoteResultText(v.Language, voteformat.Verdict(v)), label)
 	}
 
+	if q := voteformat.VoteQuestion(v); q != "" {
+		label += "\n" + q
+	}
+
 	if stamp := joinStamp(voteformat.FormatVoteDateTime(v.Date), voteformat.CitedAffair(v)); stamp != "" {
 		label = stamp + "\n" + label
 	}

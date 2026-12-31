@@ -621,12 +621,13 @@ func KantonsratVote() []votes.Vote {
 		Type: "Normal",
 		// Kanton Zürich reports no decision, and none is derived, so cantonal
 		// posts state the counts and no outcome.
-		Decision:   "",
-		Yes:        intPtr(83),
-		No:         intPtr(87),
-		Abstention: intPtr(0),
-		Absent:     intPtr(10),
-		SourceURL:  "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=3e9a314a447f42f6bc8ed5995d9ae47e",
+		Decision:           "",
+		MeaningUnpublished: true,
+		Yes:                intPtr(83),
+		No:                 intPtr(87),
+		Abstention:         intPtr(0),
+		Absent:             intPtr(10),
+		SourceURL:          "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=3e9a314a447f42f6bc8ed5995d9ae47e",
 		// OpenParlData is CC BY 4.0; the credit is a licence obligation, so it
 		// must actually appear in the rendered post.
 		Attribution: "Daten: OpenParlData.ch",
@@ -710,14 +711,15 @@ func KantonsratMultiVote() []votes.Vote {
 			Type:         sv.voteType,
 			// Empty for the same reason as KantonsratVote: the source reports
 			// no outcome for any cantonal vote.
-			Decision:    "",
-			Yes:         intPtr(sv.ja),
-			No:          intPtr(sv.nein),
-			Abstention:  intPtr(sv.enth),
-			Absent:      intPtr(sv.abw),
-			SourceURL:   geschaeft,
-			GroupURL:    geschaeft,
-			Attribution: "Daten: OpenParlData.ch",
+			Decision:           "",
+			MeaningUnpublished: sv.voteType == "Normal",
+			Yes:                intPtr(sv.ja),
+			No:                 intPtr(sv.nein),
+			Abstention:         intPtr(sv.enth),
+			Absent:             intPtr(sv.abw),
+			SourceURL:          geschaeft,
+			GroupURL:           geschaeft,
+			Attribution:        "Daten: OpenParlData.ch",
 			Affair: votes.Affair{
 				Number: "6031",
 				Title:  title,
@@ -748,6 +750,7 @@ func KantonsratDecisionReported() []votes.Vote {
 	group := KantonsratMultiVote()[:2]
 	for i := range group {
 		group[i].Decision = "Ja"
+		group[i].MeaningUnpublished = false
 	}
 	return group
 }
@@ -777,14 +780,19 @@ func KantonsratMemberBusiness() []votes.Vote {
 		Sequence:     "1788171668",
 		Title:        title,
 		Type:         "Normal",
-		Decision:     "",
-		Yes:          intPtr(92),
-		No:           intPtr(82),
-		Abstention:   intPtr(2),
-		Absent:       intPtr(4),
-		SourceURL:    "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=2904da3a36db41d8bcae242155d64ae1",
-		GroupURL:     "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=2904da3a36db41d8bcae242155d64ae1",
-		Attribution:  "Daten: OpenParlData.ch",
+		// As the adapter reads them from the business's history entry,
+		// "Überweisung an Regierungsrat mit 92 JA, 82 NEIN, 2 ENTH."; see
+		// openparldata.Client.applyQuestions.
+		Decision:    "Ja",
+		Outcome:     "überwiesen",
+		Question:    "Ja: Überweisung an den Regierungsrat",
+		Yes:         intPtr(92),
+		No:          intPtr(82),
+		Abstention:  intPtr(2),
+		Absent:      intPtr(4),
+		SourceURL:   "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=2904da3a36db41d8bcae242155d64ae1",
+		GroupURL:    "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=2904da3a36db41d8bcae242155d64ae1",
+		Attribution: "Daten: OpenParlData.ch",
 		Affair: votes.Affair{
 			Number: "367/2025",
 			Title:  title,
@@ -822,6 +830,99 @@ func KantonsratMemberBusiness() []votes.Vote {
 	return []votes.Vote{v}
 }
 
+// KantonsratMotionTwoVotes is Motion 379/2025 on 31.08.2026: a motion to close
+// the list of speakers, then the vote on the business itself. The source gives
+// the two the same title and never says which is which, so each has to carry
+// the notice that the meaning of Ja and Nein was not published.
+func KantonsratMotionTwoVotes() []votes.Vote {
+	const title = "Keine Unterdrückung von Frauen und Mädchen an Zürcher Schulen und Kindergärten"
+	const geschaeft = "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=76b864649a28487aba45f01b88c51249"
+
+	var group []votes.Vote
+	for _, sv := range []struct {
+		segment             string
+		minute              int
+		ja, nein, enth, abw int
+	}{
+		{"0b58b0ac-7d21-4f21-973d-3bf53509822d", 28, 89, 74, 2, 15},
+		{"698e3431-48e1-40d1-9220-ee40d20c3873", 31, 87, 82, 6, 5},
+	} {
+		at := time.Date(2026, 8, 31, 15, sv.minute, 0, 0, time.UTC)
+		v := votes.Vote{
+			SourceID:           sv.segment,
+			Jurisdiction:       "zurich-canton",
+			Body:               "Kantonsrat ZH",
+			Date:               at,
+			Sequence:           fmt.Sprintf("%d", at.Unix()),
+			Title:              title,
+			Type:               "Normal",
+			MeaningUnpublished: true,
+			Yes:                intPtr(sv.ja),
+			No:                 intPtr(sv.nein),
+			Abstention:         intPtr(sv.enth),
+			Absent:             intPtr(sv.abw),
+			SourceURL:          geschaeft,
+			GroupURL:           geschaeft,
+			Attribution:        "Daten: OpenParlData.ch",
+			Affair: votes.Affair{
+				Number:  "379/2025",
+				Title:   title,
+				ID:      "285335",
+				URL:     geschaeft,
+				Type:    "Motion",
+				Authors: []votes.Author{{Name: "Tobias Infortuna", Party: "SVP"}},
+			},
+		}
+		withCantonLinks(&v, "8aa6071e-7d41-4916-8a92-53a38a8ad3f1", sv.segment)
+		group = append(group, v)
+	}
+	return group
+}
+
+// KantonsratInitiativeRejected is the real 24.08.2026 vote on initiative
+// 14/2023: 170 Ja to 1 Nein, for the proposal to reject it. The counts alone
+// read as support, so the verdict and what Ja stood for have to be on the post.
+func KantonsratInitiativeRejected() []votes.Vote {
+	const title = "Abschaffung Unternutzungsabzug infolge nicht genutzten Wohnraums im Steuergesetz"
+	const geschaeft = "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=0f6fd84c70504b538d6b90b31f6ac424"
+
+	at := time.Date(2026, 8, 24, 7, 15, 56, 0, time.UTC)
+	v := votes.Vote{
+		SourceID:     "428CA008-EC13-2A9E-BC56-E1129C7C0E6D",
+		Jurisdiction: "zurich-canton",
+		Body:         "Kantonsrat ZH",
+		Date:         at,
+		Sequence:     fmt.Sprintf("%d", at.Unix()),
+		Title:        title,
+		Type:         "Normal",
+		Decision:     "Ja",
+		Outcome:      "abgelehnt",
+		Question:     "Ja: Ablehnung der Initiative",
+		Yes:          intPtr(170),
+		No:           intPtr(1),
+		Abstention:   intPtr(0),
+		Absent:       intPtr(9),
+		SourceURL:    geschaeft,
+		GroupURL:     geschaeft,
+		Attribution:  "Daten: OpenParlData.ch",
+		Affair: votes.Affair{
+			Number: "14/2023",
+			Title:  title,
+			ID:     "218358",
+			URL:    geschaeft,
+			Type:   "Parlamentarische Initiative",
+			Authors: []votes.Author{
+				{Name: "Sonja Gehrig", Party: "GLP"},
+				{Name: "Andreas Hasler", Party: "GLP"},
+				{Name: "Melissa Näf", Party: "GLP"},
+			},
+		},
+	}
+	withCantonLinks(&v, "47d0de55-e9f0-4b67-9236-3cae4a4ec1bb", "9a573932-c731-4e57-8afd-eec9e321d718")
+	v.MemberVotes = kantonsratRoster(170, 1, 9)
+	return []votes.Vote{v}
+}
+
 // KantonsratCoSignedBusiness is the real 08.06.2026 vote on Postulat 377/2020,
 // filed by Hannah Pfalzgraf (SP) and co-signed across four other parties.
 //
@@ -839,21 +940,22 @@ func KantonsratCoSignedBusiness() []votes.Vote {
 	const title = "Gleichstellung von LGBTI-Menschen und Massnahmen gegen Hasskommunikation"
 
 	v := votes.Vote{
-		SourceID:     "08E65A77-2230-1903-47C7-3295F674EF43",
-		Jurisdiction: "zurich-canton",
-		Body:         "Kantonsrat ZH",
-		Date:         time.Date(2026, 6, 8, 9, 15, 20, 0, time.UTC),
-		Sequence:     "1780909-520",
-		Title:        title,
-		Type:         "Normal",
-		Decision:     "",
-		Yes:          intPtr(99),
-		No:           intPtr(74),
-		Abstention:   intPtr(0),
-		Absent:       intPtr(7),
-		SourceURL:    "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=d463146e155b46589279b3228ea48c01",
-		GroupURL:     "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=d463146e155b46589279b3228ea48c01",
-		Attribution:  "Daten: OpenParlData.ch",
+		SourceID:           "08E65A77-2230-1903-47C7-3295F674EF43",
+		Jurisdiction:       "zurich-canton",
+		Body:               "Kantonsrat ZH",
+		Date:               time.Date(2026, 6, 8, 9, 15, 20, 0, time.UTC),
+		Sequence:           "1780909-520",
+		Title:              title,
+		Type:               "Normal",
+		Decision:           "",
+		MeaningUnpublished: true,
+		Yes:                intPtr(99),
+		No:                 intPtr(74),
+		Abstention:         intPtr(0),
+		Absent:             intPtr(7),
+		SourceURL:          "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=d463146e155b46589279b3228ea48c01",
+		GroupURL:           "https://www.kantonsrat.zh.ch/geschaefte/geschaeft/?id=d463146e155b46589279b3228ea48c01",
+		Attribution:        "Daten: OpenParlData.ch",
 		Affair: votes.Affair{
 			Number: "377/2020",
 			Title:  title,
@@ -997,8 +1099,7 @@ func KantonsratWahlgeschaeft() []votes.Vote {
 		Sequence:     "1789366779",
 		Title:        title,
 		Type:         votes.AttendanceType,
-		// Withheld for every Wahl affair, same as KantonsratVote — see
-		// openparldata.affairStatesItsOutcome.
+		// A roll call has no outcome; see openparldata.binaryBallotTypes.
 		Decision: "",
 		// The roll call's own tally: who was in the chamber, not a ballot on
 		// any candidate. Nothing on this path renders them.
@@ -1097,6 +1198,8 @@ var FixtureNames = []string{
 	"kantonsrat-lone-quorum-vote",
 	"kantonsrat-decision-reported",
 	"kantonsrat-member-business",
+	"kantonsrat-motion-two-votes",
+	"kantonsrat-initiative-rejected",
 	"kantonsrat-co-signed-business",
 	"kantonsrat-wahlgeschaeft",
 	"kantonsrat-wahlgeschaeft-two-rounds",
@@ -1133,6 +1236,8 @@ func AllFixtures() map[string][]votes.Vote {
 		"kantonsrat-lone-quorum-vote":         KantonsratLoneQuorumVote(),
 		"kantonsrat-decision-reported":        KantonsratDecisionReported(),
 		"kantonsrat-member-business":          KantonsratMemberBusiness(),
+		"kantonsrat-motion-two-votes":         KantonsratMotionTwoVotes(),
+		"kantonsrat-initiative-rejected":      KantonsratInitiativeRejected(),
 		"kantonsrat-co-signed-business":       KantonsratCoSignedBusiness(),
 		"kantonsrat-wahlgeschaeft":            KantonsratWahlgeschaeft(),
 		"kantonsrat-wahlgeschaeft-two-rounds": KantonsratWahlgeschaeftTwoRounds(),

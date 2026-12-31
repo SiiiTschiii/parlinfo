@@ -86,8 +86,8 @@ func (c *Client) GroupByAffair(vs []votes.Vote) ([][]votes.Vote, error) {
 		}
 	}
 
-	// After enrichment, because whether a detail source's verdict may be
-	// published depends on the affair type that enrichment fetches.
+	// After enrichment, because reading what a vote was about depends on the
+	// affair type that enrichment fetches.
 	c.applyDetails(complete)
 
 	// After applyDetails, because which votes need a Bulletin depends on the
@@ -204,14 +204,6 @@ func (c *Client) applyDetails(vs []votes.Vote) {
 	for i := range vs {
 		d, ok := details[vs[i].SourceID]
 		if !ok {
-			// Temporary guard, retired once upstream identifies the
-			// Ausgabenbremse (OpenParlData GitLab #183). The API's own
-			// decision arrives pre-set for binary votes, and the Ausgabenbremse
-			// is one of them as far as it can tell. Without a detail entry
-			// this vote's type is unverified — type_de reads an Ausgabenbremse
-			// as Normal — so neither gate can be trusted to run, and the
-			// verdict is withheld rather than guessed.
-			vs[i].Decision = ""
 			continue
 		}
 		// Assigned even when empty. A vote the detail source knows but cannot
@@ -226,16 +218,11 @@ func (c *Client) applyDetails(vs []votes.Vote) {
 		if d.Subject != "" {
 			vs[i].Subtitle = d.Subject
 		}
-		// Two independent gates, and a verdict needs both: the business has to
-		// be one an "angenommen" is honest for, and the ballot has to be one
-		// whose reported outcome means what it says. A threshold vote fails the
-		// second even on a Vorlage, which passes the first. They apply to the
-		// decision whatever its source: OpenParlData fills it for binary
-		// Kanton Zürich votes, and an Ausgabenbremse arrives as one of those.
-		if !affairStatesItsOutcome(vs[i].Affair.Type) || !ballotStatesItsOutcome(vs[i].Type) {
-			vs[i].Decision = ""
-		}
 	}
+
+	// After the types, because only an ordinary ballot has a question to look
+	// for. Votes the archive says nothing about are included.
+	c.applyQuestions(vs)
 }
 
 // completeGroups fetches the other votings of each affair already present, so a
@@ -464,40 +451,6 @@ func (c *Client) fetchMemberVotes(votingID int64) ([]votes.MemberVote, error) {
 	return out, nil
 }
 
-// verdictBearingAffairTypes are the kinds of business for which a carried vote
-// really does mean "angenommen".
-//
-// It is an allowlist because a Ja does not mean the same thing everywhere. A
-// Vorlage that carries is adopted. An Einzelinitiative that carries is only
-// *vorläufig unterstützt* and goes on to the Regierungsrat — the Kantonsrat's
-// own record for the 17.08.2026 Sprungbeschwerde reads "Vorläufig unterstützt
-// (79 Stimmen)" and lists the business as still pending, while a post calling
-// it "Angenommen" would tell a reader the initiative had passed. The same holds
-// for a Parlamentarische Initiative, and a Motion or Postulat is *überwiesen*
-// rather than accepted.
-//
-// Roughly a sixth of recent Kanton Zürich votes belong to one of those, so this
-// is not a corner case. Where the wording is not certain the formatters print
-// the counts and claim nothing, which is what they did for every cantonal vote
-// before a decision was available at all.
-//
-// Naming the right verb per business type would be better than silence, but the
-// archive does not publish which procedural step a given vote served, and
-// deriving it would be inventing an outcome — the exact thing this pipeline is
-// built not to do.
-var verdictBearingAffairTypes = map[string]bool{
-	"Vorlage":              true,
-	"Geschäftsbericht":     true,
-	"Rechenschaftsbericht": true,
-	"Tätigkeitsbericht":    true,
-}
-
-// affairStatesItsOutcome reports whether "angenommen"/"abgelehnt" is an honest
-// label for a vote on this kind of business.
-func affairStatesItsOutcome(affairType string) bool {
-	return verdictBearingAffairTypes[strings.TrimSpace(affairType)]
-}
-
 // binaryBallotTypes are the ballot types whose reported outcome can be taken at
 // face value, because Ja and Nein are the two sides of one question: "more Ja
 // than Nein" and "the question carried" are then the same statement.
@@ -514,9 +467,8 @@ func affairStatesItsOutcome(affairType string) bool {
 // derivation this package removed from decision(), for the same reason.
 //
 // What makes that urgent rather than theoretical is the Ausgabenbremse. It is
-// a threshold vote, needing 91 of 180, and it sits on a Vorlage, which
-// verdictBearingAffairTypes does allow — so without this second gate a
-// spending brake that failed would be published as "✅ Angenommen". Every
+// a threshold vote, needing 91 of 180, and it sits on a Vorlage, whose
+// history entries do state a verdict — so without this gate a spending brake that failed would be published as "✅ Angenommen". Every
 // Ausgabenbremse in that window cleared 91, so nothing wrong has gone out.
 //
 // Deriving the outcome ourselves is possible in principle, since the

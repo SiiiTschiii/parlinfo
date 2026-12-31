@@ -1,0 +1,41 @@
+{
+  "data": [
+    {
+      "id": 931876,
+      "date": "2026-05-20T00:00:00",
+      "position": 1,
+      "title_de": "Antrag Regierungsrat",
+      "title_harmonized_de": "Eingereicht",
+      "affair_id": 330310
+    },
+    {
+      "id": 958017,
+      "date": "2026-06-25T00:00:00",
+      "position": 2,
+      "title_de": "Antrag FIKO (gleichlautend)",
+      "title_harmonized_de": "Beantwortet",
+      "affair_id": 330310
+    },
+    {
+      "id": 962148,
+      "date": "2026-07-06T00:00:00",
+      "position": 3,
+      "title_de": "Pos. 1: Zustimmung mit 114 JA, 28 NEIN, 1 ENTH.",
+      "title_harmonized_de": "Angenommen",
+      "affair_id": 330310
+    }
+  ],
+  "meta": {
+    "offset": 0,
+    "limit": 100,
+    "total_records": 3,
+    "total_pages": 1,
+    "current_page": 1,
+    "has_more": false,
+    "next_page": null,
+    "prev_page": null,
+    "first_page": "https://api.openparldata.ch/v1/affairs/330310/events?offset=0&limit=100",
+    "last_page": "https://api.openparldata.ch/v1/affairs/330310/events?offset=0&limit=100",
+    "self": "https://api.openparldata.ch/v1/affairs/330310/events?offset=0&limit=100"
+  }
+}

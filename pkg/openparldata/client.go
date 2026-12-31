@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 	// Embeds the IANA zone database, so resolving Europe/Zurich does not depend
 	// on the host having tzdata installed. Vote times are published to readers.
@@ -56,7 +57,12 @@ type Client struct {
 	// otherwise ask for once per vote in a group. See Client.authorsOf.
 	authors map[int64][]votes.Author
 
-	// details optionally supplies the vote type and outcome this API omits.
+	// meanings maps external_id to the voting's meaning_of_yes, and histories
+	// an affair's id to its history entries. See question.go.
+	meanings  map[string]string
+	histories map[string][]eventDTO
+
+	// details optionally supplies the vote type and subject this API omits.
 	// Nil for every body that has no such source, which is all but one.
 	details DetailSource
 
@@ -131,6 +137,8 @@ func New(jurisdiction votes.Jurisdiction, bodyKey string) *Client {
 		votingIDs:    make(map[string]int64),
 		sourceURLs:   make(map[string]string),
 		authors:      make(map[int64][]votes.Author),
+		meanings:     make(map[string]string),
+		histories:    make(map[string][]eventDTO),
 
 		listedAffairs: make(map[string]map[int64]listedAffair),
 		adopted:       make(map[string]listedAffair),
@@ -146,6 +154,9 @@ func (c *Client) rememberVoting(v votingDTO) {
 	c.votingIDs[v.ExternalID] = v.ID
 	if u := deref(v.URLExternalDe); u != "" {
 		c.sourceURLs[v.ExternalID] = u
+	}
+	if m := strings.TrimSpace(deref(v.MeaningOfYesDe)); m != "" {
+		c.meanings[v.ExternalID] = m
 	}
 	c.rememberAffair(v)
 }

@@ -286,6 +286,9 @@ func buildReplyPosts(group []votes.Vote, signatories []string, linkLine string, 
 				prefix = voteformat.GetVoteResultEmoji(voteformat.Verdict(vote)) + " "
 			}
 			rest := "\n" + voteformat.FormatVoteCounts(counts)
+			if q := voteformat.VoteQuestion(vote); q != "" {
+				rest = "\n" + q + rest
+			}
 			voteTitle := voteformat.FitNumberedSubVoteLabel(vote, i, len(group),
 				maxGraphemes-graphemeLen(prefix+rest), graphemeLen, truncateText)
 			entry.WriteString(prefix + voteTitle + rest)
